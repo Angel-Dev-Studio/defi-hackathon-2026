@@ -1,0 +1,22 @@
+name: Submission check
+
+# Runs in your fork once you enable Actions there (Actions tab > "I understand
+# my workflows, go ahead and enable them"). Runs only in forks, so the template
+# itself, whose README is meant to be full of placeholders, is skipped.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    if: github.event.repository.fork
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/check-submission.mjs

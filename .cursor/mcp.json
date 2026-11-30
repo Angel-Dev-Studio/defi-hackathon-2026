@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "avalanche-mcp": {
+      "url": "https://build.avax.network/api/mcp"
+    }
+  }
+}

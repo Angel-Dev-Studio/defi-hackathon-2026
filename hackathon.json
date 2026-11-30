@@ -1,0 +1,37 @@
+{
+  "$schema": "https://avax-defi-hackathon.vercel.app/template/hackathon.schema.json",
+  "event": "defi-hackathon-2026-12",
+  "project": {
+    "name": "TODO",
+    "oneLiner": "TODO: one sentence, what it does and for whom",
+    "tracks": ["TODO: trading | lending | payments | infra | rwa | tokenization"]
+  },
+  "team": [
+    { "name": "TODO", "github": "TODO", "role": "TODO" }
+  ],
+  "links": {
+    "repository": "TODO: https://github.com/you/your-fork",
+    "demoVideo": "TODO: public link, 2.5 minutes at most",
+    "liveDemo": "",
+    "pitchDeck": ""
+  },
+  "network": "fuji",
+  "l1Bonus": false,
+  "l1": null,
+  "deployments": [
+    {
+      "name": "TODO: contract name",
+      "role": "TODO: what it does in the product",
+      "chainId": 43113,
+      "address": "0x0000000000000000000000000000000000000000",
+      "deployTx": "",
+      "verified": false,
+      "preExisting": false
+    }
+  ],
+  "demoTransactions": [
+    { "what": "TODO: the user action this transaction shows", "chainId": 43113, "txHash": "" }
+  ],
+  "mocked": [],
+  "priorWork": "TODO: none, or what existed before kickoff"
+}
