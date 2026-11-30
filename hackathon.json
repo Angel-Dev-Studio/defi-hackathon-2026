@@ -12,7 +12,7 @@
   "links": {
     "repository": "TODO: https://github.com/you/your-fork",
     "demoVideo": "TODO: public link, 2.5 minutes at most",
-    "liveDemo": "",
+    "liveDemo": "TODO: deployed frontend URL (Vercel or similar)",
     "pitchDeck": ""
   },
   "network": "fuji",
@@ -25,13 +25,12 @@
       "chainId": 43113,
       "address": "0x0000000000000000000000000000000000000000",
       "deployTx": "",
-      "verified": false,
-      "preExisting": false
+      "verified": false
     }
   ],
   "demoTransactions": [
     { "what": "TODO: the user action this transaction shows", "chainId": 43113, "txHash": "" }
   ],
   "mocked": [],
-  "priorWork": "TODO: none, or what existed before kickoff"
+  "aiTools": "TODO: which AI tools you used and what for, or None"
 }

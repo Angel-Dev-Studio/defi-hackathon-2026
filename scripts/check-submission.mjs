@@ -37,7 +37,7 @@ function checkReadme() {
   if (todos.length) fail("README", `${todos.length} TODO placeholder(s) left, first on line ${todos.slice(0, 5).map(([n]) => n).join(", ")}.`);
   else ok("README", "No TODO placeholders.");
   if (raw.includes("**Participant?** Fork this repo")) fail("README", "Delete the participant notice at the top.");
-  for (const row of ["Demo video", "Repository"]) {
+  for (const row of ["Demo video", "Repository", "Live demo"]) {
     const line = visible.split("\n").find((l) => l.startsWith(`| **${row}**`));
     if (!line) fail("README", `Row "${row}" is missing from the At a glance table.`);
     else if (!/https?:\/\//.test(line)) fail("README", `Row "${row}" has no link.`);
@@ -61,12 +61,14 @@ function checkManifest(m) {
   if (!Array.isArray(m.team) || !m.team.length || m.team.length > 3) fail("hackathon.json", "team needs 1 to 3 members.");
   if (!URL_RE.test(l.repository || "")) fail("hackathon.json", "links.repository must be the public repository URL.");
   if (!URL_RE.test(l.demoVideo || "")) fail("hackathon.json", "links.demoVideo is required (2.5 minutes at most).");
-  if (l.liveDemo && /localhost|127\.0\.0\.1|ngrok/.test(l.liveDemo)) fail("hackathon.json", "links.liveDemo must be a public URL, not localhost or a tunnel.");
+  if (!URL_RE.test(l.liveDemo || "")) fail("hackathon.json", "links.liveDemo is required: a deployed frontend that talks to your contracts (Q-012).");
+  else if (/localhost|127\.0\.0\.1|ngrok|trycloudflare|loca\.lt/.test(l.liveDemo)) fail("hackathon.json", "links.liveDemo must be a public deployment, not localhost or a tunnel.");
   if (!["fuji", "c-chain", "l1"].includes(m.network)) fail("hackathon.json", 'network must be "fuji", "c-chain" or "l1".');
   if (!Array.isArray(m.deployments) || !m.deployments.length) fail("hackathon.json", "deployments is empty. List every contract the product uses.");
   if (!Array.isArray(m.demoTransactions) || !m.demoTransactions.length) warn("hackathon.json", "demoTransactions is empty. Add the transactions your demo shows; judges use them to verify the flow.");
   if (!Array.isArray(m.mocked)) fail("hackathon.json", 'mocked must be a list (use [] if nothing is mocked).');
-  if (typeof m.priorWork !== "string" || !m.priorWork) fail("hackathon.json", 'priorWork must say what existed before kickoff, or "none".');
+  if (typeof m.aiTools !== "string" || !m.aiTools || /TODO/.test(m.aiTools)) fail("hackathon.json", 'aiTools must say which AI tools you used and what for, or "None".');
+  if ("priorWork" in m || (m.deployments || []).some((d) => d.preExisting)) fail("hackathon.json", "Existing projects and pre-kickoff code are not accepted (Q-001, Q-002); remove priorWork / preExisting.");
   if (m.l1Bonus) {
     const L = m.l1 || {};
     for (const k of ["name", "chainId", "rpcUrl", "explorer", "whyNotCChain"]) if (!L[k]) fail("L1", `l1Bonus is true but l1.${k} is missing.`);
@@ -75,7 +77,7 @@ function checkManifest(m) {
   for (const d of m.deployments || []) {
     if (!ADDR.test(d.address || "")) fail("deployments", `${d.name || "?"}: address is not a 0x… address.`);
     if (!d.chainId) fail("deployments", `${d.name || "?"}: chainId is missing.`);
-    if (d.deployTx && !TX.test(d.deployTx)) fail("deployments", `${d.name}: deployTx is not a 0x… transaction hash.`);
+    if (!TX.test(d.deployTx || "")) fail("deployments", `${d.name || "?"}: deployTx is required (the deploy transaction proves it was deployed after kickoff).`);
   }
   for (const t of m.demoTransactions || []) if (!TX.test(t.txHash || "")) fail("demoTransactions", `"${t.what || "?"}": txHash is not a 0x… transaction hash.`);
 }
@@ -88,7 +90,8 @@ function checkGit() {
   // A fork starts with the template's own commits; only pre-kickoff changes to project files count as earlier work.
   const TEMPLATE_FILES = /^(README\.md|AGENTS\.md|CLAUDE\.md|LICENSE|hackathon(\.schema)?\.json|\.gitignore|\.env\.example|\.mcp\.json|\.cursor\/|\.vscode\/|\.github\/|scripts\/|docs\/|contracts\/README\.md)/;
   const early = [...new Set(sh(`git log --until=${Math.floor(KICKOFF / 1000)} --name-only --format=`).split("\n").filter(Boolean))].filter((f) => !TEMPLATE_FILES.test(f));
-  if (early.length && !sh("git tag -l pre-hackathon")) warn("git", `${early.length} project file(s) were changed before kickoff (e.g. ${early.slice(0, 3).join(", ")}). Tag the last pre-kickoff commit \`pre-hackathon\` and describe it in hackathon.json priorWork.`);
+  if (early.length) fail("git", `${early.length} project file(s) were committed before kickoff (e.g. ${early.slice(0, 3).join(", ")}). Code from before kickoff is not accepted (Q-001).`);
+  else ok("git", "No project code committed before kickoff.");
   if (Date.now() > KICKOFF) (commits >= 5 ? ok : warn)("git", `${commits} commit(s) since kickoff.`);
   const tracked = sh("git ls-files").split("\n").filter(Boolean);
   if (tracked.some((f) => /(^|\/)\.env$/.test(f))) fail("secrets", ".env is committed. Remove it and rotate every key in it.");
@@ -114,6 +117,15 @@ function chainOf(m, chainId) {
 }
 async function blockTime(c, blockHex) { const b = await rpc(c.rpc, "eth_getBlockByNumber", [blockHex, false]); return parseInt(b.timestamp, 16) * 1000; }
 
+async function checkLiveDemo(m) {
+  const url = m.links && m.links.liveDemo;
+  if (!URL_RE.test(url || "")) return;
+  try {
+    const r = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(15000), headers: { "user-agent": "defi-hackathon-check" } });
+    r.ok ? ok("live demo", `${url} loads (HTTP ${r.status}).`) : fail("live demo", `${url} answered HTTP ${r.status}. Judges must be able to open it.`);
+  } catch (e) { fail("live demo", `${url} did not load: ${e.message}`); }
+}
+
 async function checkOnchain(m) {
   if (m.l1 && m.l1.rpcUrl) {
     try {
@@ -134,10 +146,10 @@ async function checkOnchain(m) {
         else {
           const t = await blockTime(c, rc.blockNumber);
           if (rc.contractAddress && rc.contractAddress.toLowerCase() !== d.address.toLowerCase()) warn("deployments", `${label}: deployTx created ${rc.contractAddress}, not this address (fine for proxies or factories; say so in README).`);
-          if (t < KICKOFF && !d.preExisting) warn("deployments", `${label}: deployed ${new Date(t).toISOString()}, before kickoff. Mark it "preExisting": true and list it in priorWork, or redeploy.`);
+          if (t < KICKOFF) fail("deployments", `${label}: deployed ${new Date(t).toISOString()}, before kickoff. Redeploy after kickoff (Q-002).`);
           if (t > DEADLINE) warn("deployments", `${label}: deployed after the submission deadline.`);
         }
-      } else warn("deployments", `${label}: add deployTx so judges can see when it was deployed.`);
+      }
       if (c.verify) {
         const r = await fetch(`${c.verify}?module=contract&action=getsourcecode&address=${d.address}`, { signal: AbortSignal.timeout(15000) }).then((x) => x.json()).catch(() => null);
         const verified = !!(r && Array.isArray(r.result) && r.result[0] && r.result[0].SourceCode);
@@ -155,7 +167,7 @@ async function checkOnchain(m) {
       if (rc.status !== "0x1") { fail("demoTransactions", `${label}: transaction reverted.`); continue; }
       const time = await blockTime(c, rc.blockNumber);
       ok("demoTransactions", `${label}: succeeded on ${c.name} at ${new Date(time).toISOString()}.`);
-      if (time < KICKOFF) warn("demoTransactions", `${label}: happened before kickoff.`);
+      if (time < KICKOFF) fail("demoTransactions", `${label}: happened before kickoff.`);
       if (m.l1Bonus && m.l1 && Number(t.chainId) === Number(m.l1.chainId)) ok("L1", `Real transaction on the L1: ${label}.`);
     } catch (e) { fail("demoTransactions", `${label}: ${e.message}`); }
   }
@@ -168,7 +180,7 @@ checkReadme();
 const m = loadManifest();
 if (m) checkManifest(m);
 checkGit();
-if (m && !OFFLINE) await checkOnchain(m);
+if (m && !OFFLINE) { await checkLiveDemo(m); await checkOnchain(m); }
 
 const failed = results.filter((r) => r.status === "fail").length, warned = results.filter((r) => r.status === "warn").length;
 if (JSON_OUT) {

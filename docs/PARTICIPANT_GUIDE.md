@@ -6,8 +6,8 @@ Every project at the DeFi Hackathon by 4Vision × Team1 Türkiye starts from thi
 
 1. **Apply first.** Every team member applies through the 4Vision form: https://4visiontalks.com/etkinlikler/hackathon. Luma registration is not an application.
 2. **Fork this repo** and build your project in your fork. Use the **Fork** button, not "Use this template": the fork is how the jury links your project to the event. You can rename the fork.
-3. **Build from kickoff**, 2 Dec 2026 19:00 Istanbul. Only work done from then on is scored. Earlier code is allowed if you declare it (README section 4, `hackathon.json` → `priorWork`).
-4. **Deploy on Avalanche.** Fuji testnet is enough. Every contract goes into README section 3 and `hackathon.json`.
+3. **Build from kickoff**, 2 Dec 2026 19:00 Istanbul, as much as you like. Code from before kickoff and existing projects are not accepted: the oldest project commit and every deployment must be after kickoff. An earlier idea is fine.
+4. **Deploy on Avalanche and ship a live demo.** Fuji testnet is enough (mainnet optional). Deploy a frontend (Vercel or similar) that talks to your contracts. Every contract goes into README section 3 and `hackathon.json`.
 5. **Keep the repo public** from submission until judging is over.
 6. **Fill in the README and `hackathon.json` completely**, then run the check (below).
 7. **Submit the link to your fork** on the submission dashboard (link shared at kickoff) before **5 Dec 2026 16:30 Istanbul**.
@@ -40,13 +40,13 @@ A small file with the facts the jury and the judge tool need, in a form a progra
 |---|---|
 | `project` | Name, one-line description, track ids |
 | `team` | 1 to 3 people: name, GitHub, role |
-| `links` | Repository and demo video (required); live demo and deck (optional) |
+| `links` | Repository, demo video and live demo (required); pitch deck (optional) |
 | `network` | `fuji`, `c-chain` or `l1` |
-| `deployments` | Every contract: name, role, `chainId`, `address`, `deployTx`, `verified` |
+| `deployments` | Every contract, deployed after kickoff: name, role, `chainId`, `address`, `deployTx`, `verified` |
 | `demoTransactions` | The transactions your demo shows: what happens, `chainId`, `txHash` |
 | `l1Bonus`, `l1` | Only if you claim the +5 L1 bonus: chain ID, RPC URL, explorer, why not C-Chain |
-| `mocked` | Every part of the demo that is not real (`[]` if none) |
-| `priorWork` | `"none"`, or what existed before kickoff |
+| `mocked` | Every part of the demo that is not real (`[]` if none; we want a live product) |
+| `aiTools` | Which AI tools you used and what for, or `"None"` |
 
 ## What the jury looks for
 
@@ -64,7 +64,7 @@ Scoring: Technical Execution & Security 25%, Market Need & Problem 20%, Avalanch
 ## Links that must work
 
 - **Demo video:** 2.5 minutes at most, viewable without asking for access.
-- **Live demo (optional):** a deployed URL that stays up through 5 Dec. Not `localhost`, not a temporary tunnel.
+- **Live demo (required):** a deployed frontend that talks to your contracts and stays up until results are announced. Not `localhost`, not a temporary tunnel.
 - **Explorer links:** every address and transaction in section 3.
 
 ## Secrets

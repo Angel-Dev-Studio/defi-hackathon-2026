@@ -70,9 +70,8 @@ N/A: we run on C-Chain. The L1 is a next step (section 2).
 ## 4. Built at the event
 
 - **First commit of the project:** 2 Dec 2026, 19:42 TRT (UTC+3)
-- **Pre-existing code you reused:** None
-- **Third-party templates / starter kits:** `forge init`, OpenZeppelin ERC-721 and AccessControl, `create-next-app`
-- **AI tools used while building:** Claude Code with the Avalanche MCP server for contracts and docs lookups; Cursor for the frontend
+- **Open-source libraries / starter kits:** `forge init`, OpenZeppelin ERC-721 and AccessControl, `create-next-app`
+- **How you used AI:** Claude Code with the Avalanche MCP server wrote most of the contracts and all of the Foundry tests; we reviewed every function that moves funds by hand. Cursor for the frontend. GLM via Boundless summarizes invoices inside the app.
 
 ---
 

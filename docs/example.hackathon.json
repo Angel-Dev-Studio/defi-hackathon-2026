@@ -4,11 +4,22 @@
   "project": {
     "name": "Kasa",
     "oneLiner": "Invoice financing for small Turkish suppliers: tokenized invoices used as collateral for USDC loans on Avalanche.",
-    "tracks": ["rwa", "lending"]
+    "tracks": [
+      "rwa",
+      "lending"
+    ]
   },
   "team": [
-    { "name": "Deniz Example", "github": "deniz-example", "role": "Contracts, risk model" },
-    { "name": "Ece Example", "github": "ece-example", "role": "Frontend, invoice flow" }
+    {
+      "name": "Deniz Example",
+      "github": "deniz-example",
+      "role": "Contracts, risk model"
+    },
+    {
+      "name": "Ece Example",
+      "github": "ece-example",
+      "role": "Frontend, invoice flow"
+    }
   ],
   "links": {
     "repository": "https://github.com/example-team/kasa",
@@ -20,14 +31,42 @@
   "l1Bonus": false,
   "l1": null,
   "deployments": [
-    { "name": "InvoiceNFT", "role": "ERC-721 per invoice, transfers limited to allowlisted addresses", "chainId": 43113, "address": "0x1111111111111111111111111111111111111111", "deployTx": "0x2222222222222222222222222222222222222222222222222222222222222222", "verified": true, "preExisting": false },
-    { "name": "KasaPool", "role": "Lends USDC against invoices at 70% LTV, liquidates overdue ones", "chainId": 43113, "address": "0x3333333333333333333333333333333333333333", "deployTx": "0x4444444444444444444444444444444444444444444444444444444444444444", "verified": true, "preExisting": false }
+    {
+      "name": "InvoiceNFT",
+      "role": "ERC-721 per invoice, transfers limited to allowlisted addresses",
+      "chainId": 43113,
+      "address": "0x1111111111111111111111111111111111111111",
+      "deployTx": "0x2222222222222222222222222222222222222222222222222222222222222222",
+      "verified": true
+    },
+    {
+      "name": "KasaPool",
+      "role": "Lends USDC against invoices at 70% LTV, liquidates overdue ones",
+      "chainId": 43113,
+      "address": "0x3333333333333333333333333333333333333333",
+      "deployTx": "0x4444444444444444444444444444444444444444444444444444444444444444",
+      "verified": true
+    }
   ],
   "demoTransactions": [
-    { "what": "Supplier tokenizes a 50,000 TRY invoice", "chainId": 43113, "txHash": "0x5555555555555555555555555555555555555555555555555555555555555555" },
-    { "what": "Supplier borrows 1,000 USDC against it", "chainId": 43113, "txHash": "0x6666666666666666666666666666666666666666666666666666666666666666" },
-    { "what": "Overdue invoice is liquidated", "chainId": 43113, "txHash": "0x7777777777777777777777777777777777777777777777777777777777777777" }
+    {
+      "what": "Supplier tokenizes a 50,000 TRY invoice",
+      "chainId": 43113,
+      "txHash": "0x5555555555555555555555555555555555555555555555555555555555555555"
+    },
+    {
+      "what": "Supplier borrows 1,000 USDC against it",
+      "chainId": 43113,
+      "txHash": "0x6666666666666666666666666666666666666666666666666666666666666666"
+    },
+    {
+      "what": "Overdue invoice is liquidated",
+      "chainId": 43113,
+      "txHash": "0x7777777777777777777777777777777777777777777777777777777777777777"
+    }
   ],
-  "mocked": ["Invoice validation against the Turkish e-fatura system is mocked; a signed JSON stands in for it."],
-  "priorWork": "none"
+  "mocked": [
+    "Invoice validation against the Turkish e-fatura system is mocked; a signed JSON stands in for it."
+  ],
+  "aiTools": "Claude Code with the Avalanche MCP server for the contracts and tests; Cursor for the frontend; GLM via Boundless for invoice summaries in the app."
 }

@@ -7,6 +7,8 @@
      "Use this template": the jury links your project to the event through
      the fork). Rename the fork to your project's name if you like.
   2. Build your project in the fork from kickoff, 2 Dec 2026 19:00 Istanbul.
+     No code from before kickoff and no existing projects; the oldest
+     project commit and every deployment must be after kickoff.
   3. Fill in every section of this README and hackathon.json. Replace each
      "TODO" with real content. A section that does not apply gets "N/A" plus
      one line saying why.
@@ -43,7 +45,7 @@
 | **Challenge / track** | TODO: Trading & Liquidity / Lending & Yield / Payments & Stablecoins / DeFi Infrastructure & Risk / Real-World Assets / Tokenization |
 | **Short description** | TODO: 2 to 3 sentences. The problem, what you built, why it matters. |
 | **Repository** | TODO: URL of this fork |
-| **Live demo** | TODO: URL of the deployed project, or "N/A" (optional; not localhost, not a tunnel that will close) |
+| **Live demo** | TODO: URL of the deployed frontend that talks to your contracts (required; Vercel or similar, not localhost, not a tunnel) |
 | **Demo video** | TODO: 2.5 minutes at most (YouTube, Loom, Drive with public access) |
 | **Pitch deck** | TODO: link with public access, or "N/A" (optional) |
 | **Network** | TODO: Avalanche Fuji (43113) / Avalanche C-Chain (43114) / own Avalanche L1 (name, chain ID) |
@@ -114,16 +116,16 @@ and the explorer for verified source. If your project deploys nothing, write
 ## 4. Built at the event
 
 <!--
-Only work done from kickoff (2 Dec 2026, 19:00 Istanbul) is scored. Be honest
-here: anything undeclared that turns out to predate the event can cost the
-project. Using libraries, frameworks, starter kits and AI coding tools is
-fine; just list them.
+The project starts at kickoff (2 Dec 2026, 19:00 Istanbul). Code written
+before kickoff and existing projects are not accepted; the oldest project
+commit and every deployment must be after kickoff, and the judge tool checks.
+An idea you had earlier is fine. Open-source libraries, frameworks and
+starter kits are fine; list them. AI use is unlimited; say how you used it.
 -->
 
-- **First commit of the project:** TODO: date and time, with timezone
-- **Pre-existing code you reused:** TODO: your own earlier code, boilerplates, starter templates, copied snippets. Or "None". If any, tag the last pre-kickoff commit `pre-hackathon` and link the diff here.
-- **Third-party templates / starter kits:** TODO: name and link, or "None".
-- **AI tools used while building:** TODO: e.g. Claude Code with the Avalanche MCP server, Cursor, Codex. Or "None".
+- **First commit of the project:** TODO: date and time, with timezone (after kickoff)
+- **Open-source libraries / starter kits:** TODO: name and link, e.g. OpenZeppelin, `forge init`, `create-next-app`. Or "None".
+- **How you used AI:** TODO: which tools (e.g. Claude Code with the Avalanche MCP server, Cursor, Codex) and what for (contracts, tests, frontend, docs, debugging).
 
 ---
 
@@ -261,7 +263,7 @@ TODO: a short tree of the important folders and files, e.g.
 
 ## 13. What works, what does not
 
-<!-- The jury rewards honesty here. Claiming mocked parts as real costs more than declaring them. Keep hackathon.json → mocked in sync. -->
+<!-- We want a real, live product. Mock data only for a feature that cannot run live yet, and always declared here and in hackathon.json → mocked. Claiming mocked parts as real costs more than declaring them. -->
 
 | Feature | Status | Notes |
 |---|---|---|
