@@ -42,8 +42,8 @@ function checkReadme() {
     if (!line) fail("README", `Row "${row}" is missing from the At a glance table.`);
     else if (!/https?:\/\//.test(line)) fail("README", `Row "${row}" has no link.`);
   }
-  for (const h of ["## 3. Onchain deployments", "## 10. Security and risks", "## 14. What works, what does not"])
-    if (!raw.includes(h)) fail("README", `Section "${h.slice(3)}" is missing; keep the template's sections.`);
+  for (const h of ["## 2. Event partner technologies", "## 3. Onchain deployments", "### 8.1 Security and risks", "## 13. What works, what does not"])
+    if (!raw.includes(h)) fail("README", `Section "${h.replace(/^#+ /, "")}" is missing; keep the template's sections.`);
 }
 
 // ── hackathon.json ────────────────────────────────────────────────────────

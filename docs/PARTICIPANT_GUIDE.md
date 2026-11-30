@@ -53,11 +53,11 @@ A small file with the facts the jury and the judge tool need, in a form a progra
 | Where | Why it matters |
 |---|---|
 | README section 1, At a glance | The first thing every judge reads. It must stand on its own. |
-| Section 2, Avalanche integration (20%) | What Avalanche does in the product. Checked against the code and the chain. |
+| Section 2, Event partner technologies (Avalanche Integration, 20%) | What Avalanche does in the product and what you would lose elsewhere. Checked against the code and the chain. |
 | Section 3, Onchain deployments | Contracts with code, verified source, deploy dates in the hackathon week, real demo transactions. |
-| Section 4, Built at the hackathon | Honesty about earlier code and tools. Declaring is fine; hiding is not. |
-| Section 10, Security and risks (part of 25%) | Reentrancy, oracles, liquidation, access control, rounding: handled and tested. |
-| Section 14, What works | Mocked parts declared as mocked are fine. Mocked parts presented as real are not. |
+| Section 4, Built at the event | Honesty about earlier code and tools. Declaring is fine; hiding is not. |
+| Section 8.1, Security and risks (part of 25%) | Reentrancy, oracles, liquidation, access control, rounding: handled and tested. |
+| Section 13, What works, what does not | Mocked parts declared as mocked are fine. Mocked parts presented as real are not. |
 
 Scoring: Technical Execution & Security 25%, Market Need & Problem 20%, Avalanche Integration 20%, Business Plan 10%, UI/UX 10%, Pitching 10%, Innovation 5%, plus a +5 L1 bonus. Details in HACKATHON.md.
 

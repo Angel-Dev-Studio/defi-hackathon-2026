@@ -16,41 +16,48 @@ The matching manifest is docs/example.hackathon.json.
 | | |
 |---|---|
 | **Event** | DeFi Hackathon · 4Vision × Team1 Türkiye · 2–5 Dec 2026 · Arkhaus İstanbul |
-| **Track** | Real-World Assets (also Lending & Yield) |
+| **Challenge / track** | Real-World Assets (also Lending & Yield) |
 | **Short description** | Small suppliers wait 60–90 days to be paid and pay high fees to factoring firms. Kasa turns an approved invoice into an NFT that can only move between allowlisted parties, and lends USDC against it at 70% LTV. Overdue invoices are liquidated to a buyer pool. |
 | **Repository** | https://github.com/example-team/kasa |
 | **Demo video** | https://www.youtube.com/watch?v=example123 |
 | **Live demo** | https://kasa.example.app |
+| **Pitch deck** | N/A |
 | **Network** | Avalanche Fuji (43113) |
 | **L1 bonus claimed** | No |
+| **Tech stack** | Solidity, Foundry, OpenZeppelin, Next.js, viem, Chainlink on Fuji |
 | **Status** | Working end to end on Fuji; invoice validation mocked |
-| **Team** | Deniz Example, Ece Example, see [Team](#15-team) |
+| **Team** | Deniz Example, Ece Example, see [Team](#14-team) |
 
-## 2. Avalanche integration
+## 2. Event partner technologies
+
+**Partner(s) of this event:** Avalanche (main). DT Cloud and Boundless (supporters).
+
+**Did you use the partner's products?** Yes: Avalanche C-Chain and Boundless inference.
 
 **What Avalanche does in this product:** the invoice NFT and the lending pool live on C-Chain; settlement in USDC is final in about a second, so a supplier sees the loan land while still on the page.
 
 **What you would lose on another EVM chain:** little today. The plan is a permissioned Avalanche L1 for the invoice registry once real e-fatura data is involved (KYC'd validators, no public invoice data); ICTT would then bridge the collateral to the C-Chain pool. We did not build the L1 this week.
 
-| Avalanche feature | What it does in your project | How central is it? |
-|---|---|---|
-| C-Chain (Fuji) | Hosts InvoiceNFT and KasaPool | Core |
-| Chainlink USDC/USD feed on Fuji | Prices the loan side | Supporting |
+| Partner | Product | What it does in your project | How central is it? |
+|---|---|---|---|
+| Avalanche | C-Chain (Fuji) | Hosts InvoiceNFT and KasaPool | Core |
+| Avalanche | Avalanche MCP server | Docs and CLI lookups while building | Minor |
+| Boundless | Inference (GLM) | Summarizes an uploaded invoice in the UI | Minor |
 
-**Supporters' products used:** Boundless inference (GLM) for the invoice-summary step in the UI.
+**Bonus tasks attempted:** None.
 
 ## 3. Onchain deployments
 
 ### 3.1 Contracts
 
-| Network | Contract | What it does | Address | Explorer | Verified source |
-|---|---|---|---|---|---|
-| Avalanche Fuji | InvoiceNFT | ERC-721 per invoice, allowlisted transfers | `0x1111111111111111111111111111111111111111` | https://testnet.snowtrace.io/address/0x1111111111111111111111111111111111111111 | Yes |
-| Avalanche Fuji | KasaPool | Lends USDC at 70% LTV, liquidates overdue invoices | `0x3333333333333333333333333333333333333333` | https://testnet.snowtrace.io/address/0x3333333333333333333333333333333333333333 | Yes |
+| Network | Contract / purpose | Address | Explorer link | Verified source |
+|---|---|---|---|---|
+| Avalanche Fuji | InvoiceNFT: ERC-721 per invoice, allowlisted transfers | `0x1111111111111111111111111111111111111111` | https://testnet.snowtrace.io/address/0x1111111111111111111111111111111111111111 | Yes |
+| Avalanche Fuji | KasaPool: lends USDC at 70% LTV, liquidates overdue invoices | `0x3333333333333333333333333333333333333333` | https://testnet.snowtrace.io/address/0x3333333333333333333333333333333333333333 | Yes |
 
 ### 3.2 Transactions the demo shows
 
-| What happens | Network | Transaction |
+| What happens | Network | Explorer link |
 |---|---|---|
 | Supplier tokenizes a 50,000 TRY invoice | Fuji | https://testnet.snowtrace.io/tx/0x5555555555555555555555555555555555555555555555555555555555555555 |
 | Supplier borrows 1,000 USDC | Fuji | https://testnet.snowtrace.io/tx/0x6666666666666666666666666666666666666666666666666666666666666666 |
@@ -60,7 +67,7 @@ The matching manifest is docs/example.hackathon.json.
 
 N/A: we run on C-Chain. The L1 is a next step (section 2).
 
-## 4. Built at the hackathon
+## 4. Built at the event
 
 - **First commit of the project:** 2 Dec 2026, 19:42 TRT (UTC+3)
 - **Pre-existing code you reused:** None
@@ -109,16 +116,7 @@ flowchart LR
 
 **Design decisions:** liquidation by time, not price, because the invoice value does not move; per-buyer caps because buyer default is the real risk.
 
-## 9. Tech stack
-
-| Layer | Technology | Why this choice |
-|---|---|---|
-| Contracts | Solidity, Foundry, OpenZeppelin | Fast tests, audited building blocks |
-| Frontend | Next.js, viem | Team knows it |
-| Oracles / data | Chainlink on Fuji | Only USDC needs a price |
-| Network | Avalanche Fuji | Fast finality for the borrow moment |
-
-## 10. Security and risks
+### 8.1 Security and risks
 
 | Risk | Applies? | How it is handled | Test |
 |---|---|---|---|
@@ -130,15 +128,22 @@ flowchart LR
 | Front-running / MEV | Low | Liquidation bonus is fixed, no auction | N/A |
 | First-depositor | N/A | Pool shares are not tradable this week | N/A |
 
-**Tests:** `forge test` → 31 tests, every function that moves funds, success and failure paths.
-
 **Static analysis:** `slither .`: 2 informational findings, both documented in `docs/slither.md`.
 
-## 11. AI and agents
+## 9. Tech stack
+
+| Layer | Technology | Why this choice |
+|---|---|---|
+| Contracts | Solidity, Foundry, OpenZeppelin | Fast tests, audited building blocks |
+| Frontend | Next.js, viem | Team knows it |
+| Oracles / data | Chainlink on Fuji | Only USDC needs a price |
+| Network | Avalanche Fuji | Fast finality for the borrow moment |
+
+## 10. AI and agents
 
 N/A for the protocol. The app uses a Boundless-hosted GLM model to summarize an uploaded invoice for the supplier; it never touches funds.
 
-## 12. Getting started
+## 11. Getting started
 
 **Prerequisites:** Node.js 22+, Foundry, a wallet with Fuji test AVAX from https://build.avax.network/console/primary-network/faucet.
 
@@ -157,7 +162,9 @@ npm run dev
 | `PRIVATE_KEY` | Only to deploy | Fuji-only deployer key |
 | `BOUNDLESS_API_KEY` | For invoice summaries | Inference |
 
-## 13. Project structure
+**Tests:** `forge test` → 31 tests, every function that moves funds, success and failure paths.
+
+## 12. Project structure
 
 ```text
 .
@@ -167,7 +174,7 @@ npm run dev
 └── docs/           screenshots, slither notes
 ```
 
-## 14. What works, what does not
+## 13. What works, what does not
 
 | Feature | Status | Notes |
 |---|---|---|
@@ -179,9 +186,9 @@ npm run dev
 
 **Known limitations:** one stablecoin; the allowlist is managed by hand.
 
-**Next 3 months:** pilot with three suppliers in Bursa, real e-fatura integration, and the permissioned L1. We need a factoring partner and a legal opinion on tokenized receivables.
+**Next steps:** pilot with three suppliers in Bursa, real e-fatura integration, and the permissioned L1. We need a factoring partner and a legal opinion on tokenized receivables.
 
-## 15. Team
+## 14. Team
 
 | Name | Role in this project | GitHub | Contact (X / LinkedIn) |
 |---|---|---|---|
@@ -190,11 +197,11 @@ npm run dev
 
 **After the hackathon:** both of us plan to continue part-time (about 15 hours a week each) through March.
 
-## 16. Anything else
+## 15. Anything else
 
 We talked to two suppliers and one factoring firm before kickoff; notes are in `docs/interviews.md`.
 
-## 17. License
+## 16. License
 
 MIT, see [LICENSE](LICENSE).
 
