@@ -155,9 +155,9 @@ contract DemoProofVault is ProofVaultDeployer {
     function _unapprovedAsset(Ctx memory c) internal {
         console2.log("== 3 allocate HIGH with its collateral unapproved (local check, expect AssetNotApproved)");
         uint256 snap = vm.snapshotState();
-        vm.prank(c.me);
+        vm.prank(c.reg.policyAdmin());
         c.reg.setAssetApproval(c.cols[HIGH], false);
-        vm.prank(c.me);
+        vm.prank(c.me); // the allocator (not the policy admin, which is the passkey receiver after the handover)
         try c.vault.allocate(c.ids[HIGH], c.D / 100) {
             revert("demo: unapproved collateral should have reverted");
         } catch (bytes memory err) {
