@@ -9,6 +9,7 @@ import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol
 import {IERC721} from "@openzeppelin/contracts/token/ERC721/IERC721.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
+import {IFloat402Collateral, IFloat402PoolCoverage} from "./IFloat402Collateral.sol";
 import {IFloat402Credit} from "./IFloat402Credit.sol";
 import {IFloat402ReceivablePool} from "./IFloat402ReceivablePool.sol";
 import {IFloat402Receivables} from "./IFloat402Receivables.sol";
@@ -16,7 +17,7 @@ import {IFloat402Settlement} from "./IFloat402Settlement.sol";
 import {IFloat402Treasury} from "./IFloat402Treasury.sol";
 
 /// @notice ERC-4626 pool that buys delivered vendor receivables at a discount and parks idle cash in ProofVault.
-contract Float402ReceivablePool is ERC4626, ReentrancyGuard, IFloat402ReceivablePool {
+contract Float402ReceivablePool is ERC4626, ReentrancyGuard, IFloat402ReceivablePool, IFloat402PoolCoverage {
     using SafeERC20 for IERC20;
 
     uint256 public constant override MAX_OPEN = 50;
@@ -197,12 +198,20 @@ contract Float402ReceivablePool is ERC4626, ReentrancyGuard, IFloat402Receivable
         emit Unparked(assets);
     }
 
+    function treasuryCoverage(address treasury) public view override returns (uint256) {
+        uint256 e = IFloat402Treasury(treasury).encumbered();
+        if (e == 0) return 1e18;
+        uint256 value = IFloat402Treasury(treasury).totalValue();
+        return value >= e ? 1e18 : Math.mulDiv(value, 1e18, e);
+    }
+
     function totalAssets() public view override returns (uint256) {
         uint256 gross = _cashAndParked();
         uint256 pendingRefunds;
         uint256 len = _openKeys.length;
         address lastTreasury;
         address lastRcv;
+        uint256 lastCoverage;
 
         for (uint256 i; i < len; ++i) {
             OpenKey storage k = _openKeys[i];
@@ -211,11 +220,12 @@ contract Float402ReceivablePool is ERC4626, ReentrancyGuard, IFloat402Receivable
             if (tr != lastTreasury) {
                 lastTreasury = tr;
                 lastRcv = IFloat402Credit(tr).receivables();
+                lastCoverage = treasuryCoverage(tr);
             }
 
             Position storage pos = _positions[tr][id];
             if (IFloat402Receivables(lastRcv).exists(id)) {
-                gross += _accruedValue(pos);
+                gross += lastCoverage == 1e18 ? _accruedValue(pos) : Math.mulDiv(_accruedValue(pos), lastCoverage, 1e18);
             } else {
                 uint256 paid = IFloat402Settlement(tr).settledPaid(id);
                 uint256 entitled = pos.entitled;
