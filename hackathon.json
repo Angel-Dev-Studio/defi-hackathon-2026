@@ -16,7 +16,7 @@
     "pitchDeck": ""
   },
   "network": "fuji",
-  "l1Bonus": true,
+  "l1Bonus": false,
   "l1": null,
   "deployments": [],
   "demoTransactions": [],
