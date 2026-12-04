@@ -20,6 +20,8 @@ MIN_BASELINE_HOURS = 3
 ADVICE_MIN_BPS = 7_000
 DEFAULT_SWEEP_BUFFER_BPS = 1_000
 DEFAULT_LOG_CHUNK = 2_000
+BPS = 10_000
+MIN_VAULT_COVERAGE_BPS = 11_000  # IFloat402Collateral.MIN_VAULT_COVERAGE_BPS (K-02): vault-held collateral must be 110% covered
 
 VELOCITY_CHOICES = ("Normal", "Brake")
 RECEIVABLE_CREATED_TOPIC = jev_keeper.summary_hash("ReceivableCreated(uint256,address,address,uint256,uint64)")
@@ -27,12 +29,41 @@ RECEIVABLE_SETTLED_TOPIC = jev_keeper.summary_hash("ReceivableSettled(uint256,ad
 AGENT_SET_TOPIC = jev_keeper.summary_hash("AgentSet(address,uint128,uint128,uint128,uint256)")
 
 
-def float_plan(cash, target, withdrawable, buffer_bps=DEFAULT_SWEEP_BUFFER_BPS):
+def _covered(encumbered, cash, vault_value):
+    """The treasury's coverage rule (K-02), integer math: CV == 0 or V * 10_000 >= CV * 11_000."""
+    cv = max(0, encumbered - cash)
+    return cv == 0 or vault_value * BPS >= cv * MIN_VAULT_COVERAGE_BPS
+
+
+def safe_sweep_cap(encumbered, cash, vault_value):
+    """Largest sweep s (0 <= s <= cash) that leaves the coverage rule intact; 0 if the rule is already broken.
+
+    After a sweep of s: C' = C - s, V' = V + s (1:1 deposit estimate), CV' = max(0, E - C').
+    With D = C - E: s <= D keeps CV' == 0; beyond that V' * 10_000 >= (s - D) * 11_000 gives
+    s <= floor((10_000 * V + 11_000 * D) / 1_000), the same inclusive comparison and floor direction as the contract.
+    """
+    if not _covered(encumbered, cash, vault_value):
+        return 0
+    d = cash - encumbered
+    bound = (BPS * vault_value + MIN_VAULT_COVERAGE_BPS * d) // (MIN_VAULT_COVERAGE_BPS - BPS)
+    return max(0, min(cash, max(d, bound)))
+
+
+def float_plan(cash, target, withdrawable, buffer_bps=DEFAULT_SWEEP_BUFFER_BPS, encumbered=0, vault_assets=0):
     if cash < target:
         assets = min(target - cash, withdrawable)
         return {"kind": "refill", "assets": assets} if assets > 0 else None
     if (cash - target) * 10_000 > target * buffer_bps:
-        return {"kind": "sweep", "assets": cash - target}
+        wanted = cash - target
+        assets = min(wanted, safe_sweep_cap(encumbered, cash, vault_assets))
+        if assets > 0:
+            return {"kind": "sweep", "assets": assets}
+        return {
+            "kind": "sweep_skipped",
+            "assets": 0,
+            "wanted": wanted,
+            "reason": "collateral buffer: a sweep would push the vault-held collateral under 110% coverage",
+        }
     return None
 
 
@@ -365,6 +396,15 @@ class CastChain:
     def float_target(self):
         return self._call_words(self.treasury, "floatTarget()", 1)[0]
 
+    def encumbered(self):
+        return self._call_words(self.treasury, "encumbered()", 1)[0]
+
+    def vault_assets(self):
+        return self._call_words(self.treasury, "vaultAssets()", 1)[0]
+
+    def rebalance_needed(self):
+        return self._call_words(self.treasury, "rebalanceNeeded()", 1)[0]
+
     def vault_withdrawable(self):
         vault = self._call_address(self.treasury, "vault()")
         return self._call_words(vault, "maxWithdraw(address)", 1, self.treasury)[0]
@@ -434,6 +474,9 @@ class CastChain:
             self.config, self.treasury, "sweep(uint256)", [str(assets)], self.run
         )
 
+    def rebalance(self):
+        return jev_keeper.send_transaction(self.config, self.treasury, "rebalance()", [], self.run)
+
     def brake(self, agent):
         return jev_keeper.send_transaction(
             self.config, self.treasury, "brake(address)", [agent], self.run
@@ -459,6 +502,20 @@ def run_float402(chain, *, send=False, advisor=None, buffer_bps=DEFAULT_SWEEP_BU
         except (OSError, ValueError, RuntimeError) as exc:
             actions.append({"kind": "brake", "agent": agent, "reason": reason, "status": "failed", "error": str(exc)})
 
+    needed = chain.rebalance_needed()
+    pulled_estimate = 0
+    if needed > 0:
+        print(f"{mode} rebalance {needed}")
+        if not send:
+            actions.append({"kind": "rebalance", "assets": needed, "status": "planned"})
+            pulled_estimate = min(needed, chain.vault_withdrawable())
+        else:
+            try:
+                tx = chain.rebalance()
+                actions.append({"kind": "rebalance", "assets": needed, "status": "sent", "tx": tx})
+            except (OSError, ValueError, RuntimeError) as exc:
+                actions.append({"kind": "rebalance", "assets": needed, "status": "failed", "error": str(exc)})
+
     created, settled = chain.receivable_events()
     for rid in due_receivables(created, settled, now):
         print(f"{mode} settle {rid}")
@@ -471,15 +528,34 @@ def run_float402(chain, *, send=False, advisor=None, buffer_bps=DEFAULT_SWEEP_BU
         except (OSError, ValueError, RuntimeError) as exc:
             actions.append({"kind": "settle", "id": rid, "status": "failed", "error": str(exc)})
 
+    cash = chain.float_balance()
+    vault_value = chain.vault_assets()
+    if not send:  # nothing was really moved: apply the planned rebalance to the numbers
+        cash += pulled_estimate
+        vault_value -= pulled_estimate
     cash_op = float_plan(
-        chain.float_balance(),
+        cash,
         chain.float_target(),
         chain.vault_withdrawable(),
         buffer_bps=buffer_bps,
+        encumbered=chain.encumbered(),
+        vault_assets=vault_value,
     )
     if cash_op is not None:
         kind = cash_op["kind"]
         assets = cash_op["assets"]
+        if kind == "sweep_skipped":
+            print(f"{mode} sweep skipped (wanted {cash_op['wanted']}): {cash_op['reason']}")
+            actions.append(
+                {
+                    "kind": kind,
+                    "assets": 0,
+                    "wanted": cash_op["wanted"],
+                    "reason": cash_op["reason"],
+                    "status": "skipped",
+                }
+            )
+            return actions
         print(f"{mode} {kind} {assets}")
         if not send:
             actions.append({"kind": kind, "assets": assets, "status": "planned"})

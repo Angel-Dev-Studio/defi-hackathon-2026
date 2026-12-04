@@ -60,6 +60,7 @@ Float402 keeper tek çalıştırmada hazine sözleşmesi üzerinde üç görevi 
 
 1. **Hız freni (`brake`):** Önce aktif ve henüz frenlenmemiş ajanların zincir üstü harcama hızını denetler. Yalnız kural tetiklendiğinde Jev'e danışır; Jev en az `%70` güvenle `Brake` derse ajanı frenler. Normal çalışmada hiçbir LLM çağrısı yapılmaz. Jev tek başına ya da kural tek başına keeper freni çektirmez (zincirdeki saatlik harcama kapısı zaten sert durdurucudur).
 2. **Vadesi gelen alacaklar (`settle`):** `ReceivableCreated` ve `ReceivableSettled` olaylarından vadesi dolmuş (`dueAt <= block.timestamp`) ve kapatılmamış alacakları en eskiden (`(dueAt, id)`) başlayarak sırayla öder.
+2b. **Teminat kuralı (K-02):** Her koşuda `rebalanceNeeded() > 0` ise izinsiz `rebalance()` önce (frenlerden sonra, `settle`'lerden önce) çağrılır. `sweep` tutarı, işlem sonrası durum `V·10000 ≥ CV·11000` (CV = max(0, encumbered − nakit)) kuralını bozmayacak şekilde, sözleşmeyle aynı tamsayı mantığıyla (alta yuvarlama, eşitlik serbest) kısılır; güvenli tutar 0 ise `sweep` gönderilmez, `sweep skipped` günlüğü yazılır.
 3. **Nakit çekmecesi bandı (`refill` / `sweep`):** Alacak ödemeleri nakit çekmecesinden çıktığı için bakiyeleri `settle` işlemlerinden **sonra** yeniden okur. Nakit `floatTarget` altındaysa farkı (ProofVault `maxWithdraw(treasury)` sınırına kadar) kasadan çekmeceye doldurur (`refill`). Nakit `floatTarget + buffer` bandının üstündeyse fazlayı `floatTarget` düzeyine kadar kasaya yatırır (`sweep`).
 
 ### Hız kuralı (yalnız zincir görünümleriyle herkesçe doğrulanabilir)
