@@ -307,6 +307,17 @@ contract LienLinkFlowTest is Test {
         escrow.publishNav(1e8);
     }
 
+    function test_zeroAddress_rejected() public {
+        vm.startPrank(admin);
+        vm.expectRevert(LienReceiver.ZeroAddress.selector);
+        receiver.setMarket(address(0));
+        vm.expectRevert(NavGuardOracle.ZeroAddress.selector);
+        oracle.setUpdater(address(0));
+        vm.expectRevert(LienEscrow.ZeroAddress.selector);
+        escrow.setIssuer(address(0));
+        vm.stopPrank();
+    }
+
     function test_kycRevocation_mirrored() public {
         vm.prank(admin);
         rwa.setAllowed(kycLiq, false);

@@ -41,6 +41,7 @@ contract LienReceiver is ERC20, IcmPeer {
     error AlreadyCredited(uint256 lienId);
     error ZeroAmount();
     error MarketAlreadySet();
+    error ZeroAddress();
 
     constructor(address teleporter_, address owner_, string memory name_, string memory symbol_)
         ERC20(name_, symbol_)
@@ -51,6 +52,7 @@ contract LienReceiver is ERC20, IcmPeer {
 
     /// @notice One-time wiring of the lending market (set before any receipt exists).
     function setMarket(address market_) external onlyOwner {
+        if (market_ == address(0)) revert ZeroAddress();
         if (market != address(0)) revert MarketAlreadySet();
         market = market_;
         emit MarketSet(market_);

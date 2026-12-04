@@ -35,11 +35,13 @@ contract LienEscrow is IcmPeer, ReentrancyGuard {
 
     error NotIssuer();
     error ZeroAmount();
+    error ZeroAddress();
     error NotAllowlisted(address account);
     error RedeemReplayed(uint256 redeemId);
 
     constructor(address teleporter_, address owner_, address asset_, address issuer_) IcmPeer(teleporter_, owner_) {
         asset = IERC20(asset_);
+        if (issuer_ == address(0)) revert ZeroAddress();
         issuer = issuer_;
         emit IssuerSet(issuer_);
     }
@@ -50,6 +52,7 @@ contract LienEscrow is IcmPeer, ReentrancyGuard {
     }
 
     function setIssuer(address issuer_) external onlyOwner {
+        if (issuer_ == address(0)) revert ZeroAddress();
         issuer = issuer_;
         emit IssuerSet(issuer_);
     }

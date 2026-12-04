@@ -46,6 +46,7 @@ contract NavGuardOracle is IOracle, Ownable2Step {
     event FuseResolved(bool accepted, uint256 nav);
 
     error NotUpdater();
+    error ZeroAddress();
     error OracleStale(uint64 navAsOf, uint64 maxAge);
     error OracleFused(uint256 nav, uint256 pendingNav);
     error OracleNotInitialized();
@@ -70,6 +71,7 @@ contract NavGuardOracle is IOracle, Ownable2Step {
     // ---------------------------------------------------------------- admin
 
     function setUpdater(address updater_) external onlyOwner {
+        if (updater_ == address(0)) revert ZeroAddress();
         updater = updater_;
         emit UpdaterSet(updater_);
     }
