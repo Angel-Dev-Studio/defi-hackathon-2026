@@ -9,7 +9,8 @@ pragma solidity ^0.8.24;
 ///         The ERC-721 surface (ownerOf, transferFrom, approve, ...) is the standard OpenZeppelin one and is not repeated here.
 interface IFloat402Receivables {
     /// @param agent the agent whose receipt created the claim
-    /// @param vendor the original creditor (stats and the holdback refund in the pool follow the vendor, not the holder)
+    /// @param vendor the original creditor (stats and the pool's risk premium follow the vendor, not the holder; the pool
+    ///        refunds the unused holdback to whoever sold it the token)
     /// @param amount face value at creation, in asset units
     /// @param disputed total cut by the payer's disputes; always <= amount * holdbackBps / 10_000
     /// @param holdbackBps the share of `amount` the payer may still dispute before `dueAt` (copied from the vendor's terms)
