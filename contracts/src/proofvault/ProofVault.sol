@@ -65,15 +65,16 @@ contract ProofVault is ERC4626, ReentrancyGuard, IProofVault {
     ) private view returns (uint256) {
         try breaker.check(marketId) returns (TripCause cause) {
             if (cause == TripCause.None && !registry.isMarketPaused(marketId)) return marketAssets;
-        } catch {
-            return marketAssets;
-        }
+        } catch {}
 
-        try risk.stressLossBps(marketId) returns (uint256 lossBps) {
-            return Math.mulDiv(marketAssets, BPS - Math.min(BPS, lossBps), BPS);
+        uint256 lossBps;
+        try risk.stressLossBps(marketId) returns (uint256 stressBps) {
+            lossBps = Math.min(BPS, stressBps);
         } catch {
-            return marketAssets;
+            MarketConfig memory config = registry.marketConfig(marketId);
+            lossBps = Math.min(BPS, uint256(config.shockBps) + config.liquidityPenaltyBps);
         }
+        return Math.mulDiv(marketAssets, BPS - lossBps, BPS);
     }
 
     function maxWithdraw(address owner) public view override returns (uint256) {
