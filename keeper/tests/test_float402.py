@@ -50,8 +50,9 @@ def aword(address):
 
 
 def stats(hourly=1_000, spent_hour=0, spent_day=0, daily=10_000, brake=0):
-    return {"dailyLimit": daily, "hourlyLimit": hourly, "spentInHour": spent_hour,
-            "spentInDay": spent_day, "brakeCause": brake}
+    """Token-bucket reading (K-05): spent_* is the used capacity, the keeper sees limit - available."""
+    return {"dailyLimit": daily, "hourlyLimit": hourly, "hourlyAvailable": hourly - spent_hour,
+            "dailyAvailable": daily - spent_day, "brakeCause": brake}
 
 
 def rc(rid, due, amount=100, agent=A, vendor=V):
@@ -99,8 +100,10 @@ class DueReceivables(unittest.TestCase):
 class VelocityRule(unittest.TestCase):
     def test_constants_of_the_rule(self):
         f = _f()
-        self.assertEqual((f.NEAR_LIMIT_BPS, f.SPIKE_MULTIPLE, f.SPIKE_MIN_BPS, f.MIN_BASELINE_HOURS, f.ADVICE_MIN_BPS),
-                         (8_000, 5, 2_000, 3, 7_000))
+        self.assertEqual((f.NEAR_LIMIT_BPS, f.SPIKE_MIN_BPS, f.SPIKE_RECENT_BPS, f.ADVICE_MIN_BPS),
+                         (8_000, 2_000, 8_000, 7_000))
+        for gone in ("SPIKE_MULTIPLE", "MIN_BASELINE_HOURS"):
+            self.assertFalse(hasattr(f, gone), gone + " belonged to the fixed UTC-hour rule")
 
     def test_near_limit_is_80_percent_of_the_hourly_limit(self):
         f = _f()
@@ -110,17 +113,26 @@ class VelocityRule(unittest.TestCase):
         self.assertEqual(f.velocity_check(stats(spent_hour=900, spent_day=950), NOW), "near_limit",
                          "near_limit wins when the spike rule also holds")
 
-    def test_spike_is_five_times_the_average_of_todays_completed_hours(self):
+    def test_spike_is_a_burst_the_hourly_bucket_holds_most_of_the_daily_drain_in(self):
         f = _f()
-        # 05:30 UTC -> 5 completed hours; baseline = spentInDay - spentInHour
-        self.assertEqual(f.velocity_check(stats(spent_hour=200, spent_day=400), NOW), "spike")  # avg 40, 5x = 200
-        self.assertIsNone(f.velocity_check(stats(spent_hour=199, spent_day=399), NOW), "just under 5x")
-        self.assertIsNone(f.velocity_check(stats(spent_hour=150, spent_day=160), NOW), "under 20% of the hourly limit")
-        self.assertIsNone(f.velocity_check(stats(spent_hour=700, spent_day=700), NOW), "no baseline spend today")
-        early = DAY0 + 2 * 3600 + 1800  # 02:30 -> only 2 completed hours
-        self.assertIsNone(f.velocity_check(stats(spent_hour=700, spent_day=710), early))
-        self.assertEqual(f.velocity_check(stats(spent_hour=700, spent_day=760), DAY0 + 3 * 3600), "spike",
-                         "03:00:00 has exactly 3 completed hours")
+        # used = limit - available. spike: hourly used >= 20% of hourlyLimit AND hourly used >= 80% of daily used
+        self.assertEqual(f.velocity_check(stats(spent_hour=200, spent_day=250), NOW), "spike")  # 200/250 = 80%
+        self.assertIsNone(f.velocity_check(stats(spent_hour=200, spent_day=251), NOW), "just under 80% of the daily drain")
+        self.assertIsNone(f.velocity_check(stats(spent_hour=199, spent_day=199), NOW), "just under 20% of the hourly limit")
+        self.assertEqual(f.velocity_check(stats(spent_hour=200, spent_day=200), NOW), "spike")
+        self.assertIsNone(f.velocity_check(stats(spent_hour=200, spent_day=1_000), NOW), "steady use: most of the drain is older")
+        self.assertEqual(f.velocity_check(stats(spent_hour=700, spent_day=700), NOW), "spike",
+                         "all of the day's drain inside the last hour, no history needed")
+
+    def test_spike_does_not_depend_on_the_utc_hour(self):
+        f = _f()
+        for now in (DAY0, DAY0 + 2 * 3600 + 1800, NOW, DAY0 + 23 * 3600 + 3599):
+            self.assertEqual(f.velocity_check(stats(spent_hour=200, spent_day=250), now), "spike", now)
+            self.assertIsNone(f.velocity_check(stats(spent_hour=200, spent_day=251), now), now)
+
+    def test_a_drained_daily_bucket_with_a_cool_hourly_bucket_is_not_a_spike(self):
+        f = _f()
+        self.assertIsNone(f.velocity_check(stats(spent_hour=100, spent_day=9_000), NOW))
 
     def test_inactive_agents_are_ignored(self):
         f = _f()
@@ -141,7 +153,7 @@ class Brakes(unittest.TestCase):
         asked = []
 
         def advisor(agent, agent_stats, reason):
-            asked.append((agent, reason, agent_stats["spentInHour"]))
+            asked.append((agent, reason, agent_stats["hourlyLimit"] - agent_stats["hourlyAvailable"]))
             return {A: True, D: False, E: None}[agent]
 
         self.assertEqual(f.plan_brakes(agents, NOW, advisor), [{"kind": "brake", "agent": A, "reason": "near_limit"}])
@@ -554,8 +566,8 @@ class FakeCast:
             (T, _calldata("vault()")): aword(VAULT),
             (VAULT, _calldata("maxWithdraw(address)", T)): word(777),
             (T, _calldata("agentConfig(address)", A)): word(10_000) + word(1_000) + word(500) + word(42),
-            (T, _calldata("spentInHour(address)", A)): word(900),
-            (T, _calldata("spentInDay(address)", A)): word(950),
+            (T, _calldata("hourlyAvailable(address)", A)): word(100),
+            (T, _calldata("dailyAvailable(address)", A)): word(9_050),
             (T, _calldata("brakeCause(address)", A)): word(0),
         }
         self.logs = [
@@ -595,8 +607,8 @@ class Cast(unittest.TestCase):
         self.assertEqual(chain.vault_assets(), 600)
         self.assertEqual(chain.rebalance_needed(), 321)
         self.assertEqual(chain.vault_withdrawable(), 777, "vault.maxWithdraw(treasury): what refill can really pull")
-        self.assertEqual(chain.agent_stats(A), {"dailyLimit": 10_000, "hourlyLimit": 1_000, "spentInHour": 900,
-                                                "spentInDay": 950, "brakeCause": 0})
+        self.assertEqual(chain.agent_stats(A), {"dailyLimit": 10_000, "hourlyLimit": 1_000,
+                                                "hourlyAvailable": 100, "dailyAvailable": 9_050, "brakeCause": 0})
         self.assertEqual(chain.agents(), [A], "AgentSet logs, one entry per agent")
         created, settled = chain.receivable_events()
         self.assertEqual([(c["id"], c["dueAt"], c["amount"]) for c in created], [(7, DUE, 1_500)])
