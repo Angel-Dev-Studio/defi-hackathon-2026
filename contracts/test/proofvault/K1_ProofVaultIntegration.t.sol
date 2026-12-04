@@ -11,6 +11,8 @@ import {ProofVault} from "../../src/proofvault/ProofVault.sol";
 import {MorphoMarketAdapter} from "../../src/proofvault/MorphoMarketAdapter.sol";
 import {RiskEngine} from "../../src/proofvault/RiskEngine.sol";
 import {CircuitBreaker} from "../../src/proofvault/CircuitBreaker.sol";
+import {ProofVaultLens} from "../../src/proofvault/ProofVaultLens.sol";
+import {VaultView, MarketView} from "../../src/proofvault/IProofVaultLens.sol";
 import "../../src/proofvault/ProofVaultTypes.sol";
 import {MockERC20, MockOracle} from "./mocks/MockTokens.sol";
 
@@ -196,5 +198,23 @@ contract K1_ProofVaultIntegrationTest is Test {
         vm.expectRevert(_viol(Violation.NotBreaker));
         vault.breakerWithdraw(LOW);
         vm.stopPrank();
+    }
+
+    /// @dev Added by hack chief 2 after GPT review GPT-20261204-180129 (P0): the Lens was only tested against a mock risk
+    ///      engine. On the real stack, stressLossAfter(bytes32(0), 0) must not query the unlisted zero market id
+    ///      (the adapter reverts UnknownMorphoMarket for it), otherwise vaultView reverts on every funded vault.
+    function test_lens_vaultView_realStack_fundedVault() public {
+        ProofVaultLens lens = new ProofVaultLens(address(vault), address(reg), address(adapter), address(risk), address(cb));
+        _allocate(LOW, 400_000e6); // 400k * 5% shock = 20k stressed loss
+        assertEq(risk.stressLossAfter(bytes32(0), 0), 20_000e6);
+
+        VaultView memory v = lens.vaultView();
+        assertApproxEqAbs(v.totalAssets, D, 5);
+        assertEq(v.idle, 600_000e6);
+        assertEq(v.reserveBps, 6000);
+        assertEq(v.portfolioStressBps, 200); // 20k / 1M
+
+        MarketView[] memory all = lens.allMarkets();
+        assertEq(all.length, 3);
     }
 }

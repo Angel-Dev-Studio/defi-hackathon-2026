@@ -10,7 +10,7 @@ katmanlar:
   - n: 1
     etiket: katman-1-bas
     kapi: "{python} scripts/kapi.py test --no-match-path \"test/proofvault/K2_*\" && {python} scripts/kapi.py script script/DeployProofVault.s.sol && cd web && npm ci --no-audit --no-fund && npm run build"
-    kartlar: [G1B-01, G1B-02]
+    kartlar: [G1B-01, G1B-02, G1B-03]
   - n: 2
     etiket: katman-2-bas
     kapi: "{python} scripts/kapi.py test && {python} -I -B -m unittest discover -s keeper/tests"
@@ -62,6 +62,7 @@ sonra: `katman-1-bas`
 |---|---|---|---|---|
 | G1B-01 | Fuji deploy + demo betiği | contracts/script/DeployProofVault.s.sol, DemoProofVault.s.sol | - | entegrasyon + yerel simülasyon |
 | G1B-02 | /proofvault ekranları | web/src/{app,lib,abi}/proofvault/** | - | `npm run build` |
+| G1B-03 | RiskEngine düzeltmesi (GPT P0: vaultView dolu kasada revert) | contracts/src/proofvault/RiskEngine.sol | - | K1_ProofVaultIntegration (lens testi, şef ekledi) |
 Sonra (şef + Serdar, kart değil): Fuji deploy, README §2/§3/§8.1/§13 ve hackathon.json güncellemesi, video (K10).
 Kapı: forge test (K2 dışı) + script simülasyonu + web build · etiket sonra: `katman-2-bas`
 
