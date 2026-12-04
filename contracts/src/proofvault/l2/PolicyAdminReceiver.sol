@@ -5,6 +5,9 @@ import {IcmPeer} from "../../icm/IcmPeer.sol";
 import {IPolicyRegistry} from "../IPolicyRegistry.sol";
 
 /// @notice Applies the trusted L1 governor's orders to the C-Chain registry or circuit breaker.
+/// @dev To rotate a passkey, deploy a new governor with the new passkey. Its owner sets its peer to this receiver,
+///      then this receiver's owner sets its peer to the new governor. In-flight orders from the old governor revert
+///      with `UnknownSource`.
 contract PolicyAdminReceiver is IcmPeer {
     address public immutable registry;
     address public immutable breaker;
@@ -16,6 +19,7 @@ contract PolicyAdminReceiver is IcmPeer {
 
     event PolicyOrderApplied(uint256 indexed nonce, address indexed target, bytes4 selector);
     event PolicyOrderRejected(uint256 indexed nonce, address indexed target, bytes reason);
+    event PeerNonceReset(bytes32 indexed chainId, address indexed peer, uint256 previousNextNonce);
 
     constructor(address teleporter_, address owner_, address registry_, address breaker_) IcmPeer(teleporter_, owner_) {
         if (registry_ == address(0) || breaker_ == address(0)) revert ZeroAddress();
@@ -25,6 +29,13 @@ contract PolicyAdminReceiver is IcmPeer {
 
     function acceptRegistryAdmin() external onlyOwner {
         IPolicyRegistry(registry).acceptPolicyAdmin();
+    }
+
+    function _beforePeerChange(bytes32 newChainId, address newPeer) internal override {
+        if (newChainId != peerChainId || newPeer != peer) {
+            emit PeerNonceReset(newChainId, newPeer, nextNonce);
+            nextNonce = 0;
+        }
     }
 
     function _onPeerMessage(bytes calldata message) internal override {
