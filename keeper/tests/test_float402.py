@@ -107,7 +107,7 @@ class VelocityRule(unittest.TestCase):
 
     def test_near_limit_is_80_percent_of_the_hourly_limit(self):
         f = _f()
-        self.assertIsNone(f.velocity_check(stats(spent_hour=799, spent_day=799), NOW))
+        self.assertIsNone(f.velocity_check(stats(spent_hour=799, spent_day=5_000), NOW))
         self.assertEqual(f.velocity_check(stats(spent_hour=800, spent_day=800), NOW), "near_limit")
         self.assertEqual(f.velocity_check(stats(spent_hour=1_000, spent_day=1_000), NOW), "near_limit")
         self.assertEqual(f.velocity_check(stats(spent_hour=900, spent_day=950), NOW), "near_limit",
