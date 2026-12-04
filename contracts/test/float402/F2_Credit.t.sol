@@ -290,8 +290,10 @@ contract F2_CreditTest is Test {
             for (uint256 i; i < 5; i++) _receivable(PER_RECEIPT);
             vm.warp(block.timestamp + 1 hours);
         }
-        assertEq(t.spentInDay(agent), DAILY);
-        IFloat402Treasury.Receipt memory r = _receipt(netVendor, netCumulative + 1e6);
+        // K-05: the daily bucket refills continuously; after the 4 x 50 above and one more hour it holds 33.33 of 200
+        assertEq(t.spentInDay(agent), 166_666_667);
+        for (uint256 i; i < 3; i++) _receivable(PER_RECEIPT);
+        IFloat402Treasury.Receipt memory r = _receipt(netVendor, netCumulative + PER_RECEIPT);
         bytes memory sig = _sign(r);
         vm.expectRevert(IFloat402Treasury.OverDailyLimit.selector);
         t.redeem(r, sig);

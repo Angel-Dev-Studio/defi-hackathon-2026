@@ -189,9 +189,13 @@ contract K1_CrisisTest is Test {
         _redeem(netVendor, netCum);
     }
 
+    /// K-05: raising limits does not refill the buckets (no free tokens), so a test that wants a big FULL budget right now
+    /// deactivates and re-activates the agent (the owner reset: a re-activated bucket starts full).
     function _bigAgent(uint128 cap) internal {
-        vm.prank(cfo);
+        vm.startPrank(cfo);
+        t.setAgent(agent, IFloat402Treasury.AgentConfig(0, 0, 0, 0));
         t.setAgent(agent, IFloat402Treasury.AgentConfig(cap, cap, cap, 7));
+        vm.stopPrank();
     }
 
     function _sweepAll() internal {
@@ -234,65 +238,84 @@ contract K1_CrisisTest is Test {
         assertEq(usdc.balanceOf(cashVendor), HOURLY, "max loss = one hourly cap until a human unbrakes");
     }
 
+    // K-05: the limits are token buckets (hourly refills 50 per 3600 s, i.e. one 10-USDC receipt per 720 s), no clock boundary.
+    // Changed from the fixed-window version, which pinned "minus 1 s still brakes, the clock hour resets the window".
     function test_crisis_rogueAgent_hourBoundary_minus1_exact_plus1() public {
-        _payCash(5);
-        _warp(H + 1 hours - 1); // last second of the hour: still counted in the old window
+        _payCash(5); // bucket empty at H
+        _warp(H + 719);
         cashCum += PER_RECEIPT;
-        assertEq(_redeem(cashVendor, cashCum), 0, "boundary-1: still the same hour -> brake");
-        assertEq(t.spentInHour(agent), HOURLY);
+        assertEq(_redeem(cashVendor, cashCum), 0, "719 s: 9.98 USDC refilled, not enough for 10 -> brake");
+        assertEq(t.spentInHour(agent), HOURLY - 9_986_111);
 
         vm.prank(cfo);
         t.unbrake(agent);
-        _warp(H + 1 hours); // boundary: new hour, the window is empty
-        assertEq(t.spentInHour(agent), 0);
-        assertEq(_redeem(cashVendor, cashCum), PER_RECEIPT, "boundary: paid again");
-        assertEq(t.spentInHour(agent), PER_RECEIPT);
-        assertEq(t.spentInDay(agent), HOURLY + PER_RECEIPT);
-        _warp(H + 1 hours + 1);
+        _warp(H + 720); // exactly one receipt of refill
+        assertEq(t.spentInHour(agent), HOURLY - PER_RECEIPT);
+        assertEq(_redeem(cashVendor, cashCum), PER_RECEIPT, "720 s: paid again");
+        assertEq(t.spentInHour(agent), HOURLY);
+        assertEq(t.spentInDay(agent), 58_333_334, "daily bucket: 200 - 60 spent + 1.67 refilled in 720 s");
+        _warp(H + 721);
         cashCum += PER_RECEIPT;
-        assertEq(_redeem(cashVendor, cashCum), PER_RECEIPT, "boundary+1: normal");
+        assertEq(_redeem(cashVendor, cashCum), 0, "721 s: nothing new to spend");
     }
 
+    // K-05: the daily wall is a bucket too (it refills 8.33 per hour); midnight UTC is not a reset any more.
     function test_crisis_rogueAgent_dailyCap_neverExceeded_evenIfCfoKeepsUnbraking() public {
-        // the CFO (or a buggy script) unbrakes every hour: the DAY cap is the second wall
+        // the CFO (or a buggy script) unbrakes every hour: the DAY bucket is the second wall
         for (uint256 h; h < 4; h++) {
             _warp(H + h * 1 hours);
             _payCash(5);
         }
         assertEq(usdc.balanceOf(cashVendor), DAILY);
-        _warp(H + 4 hours);
+        _warp(H + 4 hours); // 25 left + 8.33 refilled = 33.33: three receipts, then the wall
+        _payCash(3);
         _expectRedeemRevert(abi.encodePacked(IFloat402Treasury.OverDailyLimit.selector), cashVendor, cashCum + PER_RECEIPT);
-        _warp(DAY0 + 1 days - 1); // day boundary - 1: still day 0
-        _expectRedeemRevert(abi.encodePacked(IFloat402Treasury.OverDailyLimit.selector), cashVendor, cashCum + PER_RECEIPT);
-        assertEq(usdc.balanceOf(cashVendor), DAILY);
-        _warp(DAY0 + 1 days); // day boundary: fresh day
-        assertEq(t.spentInDay(agent), 0);
-        cashCum += PER_RECEIPT;
-        assertEq(_redeem(cashVendor, cashCum), PER_RECEIPT, "day boundary+0 pays");
-        assertEq(t.spentInDay(agent), PER_RECEIPT);
+        assertEq(usdc.balanceOf(cashVendor), DAILY + 3 * PER_RECEIPT);
+        _warp(DAY0 + 1 days); // midnight is not a reset: still bounded by bucket + refill since H (22 h)
+        assertGt(t.spentInDay(agent), 0, "no reset at midnight");
+        assertLe(usdc.balanceOf(cashVendor) * 1 days, uint256(DAILY) * 1 days + (block.timestamp - H) * DAILY);
     }
 
-    // LIMITATION: windows are fixed clock hours / days, not rolling. Worst case across a boundary is 2x the cap.
-    function test_crisis_rogueAgent_boundaryStraddle_isTwiceTheHourlyCap() public {
+    /// pay up to `n` receipts of PER_RECEIPT to the cash vendor; stops at the first refusal (OverDailyLimit revert, or a brake,
+    /// which is cleared); returns what was paid
+    function _payCashGreedy(uint256 n) internal returns (uint256 total) {
+        for (uint256 i; i < n; i++) {
+            (IFloat402Treasury.Receipt memory r, bytes memory sig) = _sign(cashVendor, cashCum + PER_RECEIPT);
+            try t.redeem(r, sig) returns (uint256 paid) {
+                if (paid == 0) {
+                    vm.prank(cfo);
+                    t.unbrake(agent);
+                    break;
+                }
+                cashCum += paid;
+                total += paid;
+            } catch {
+                break;
+            }
+        }
+    }
+
+    // FIXED (K-05, was LIMITATION): a full hourly cap at :59:59 and again at :00:00 used to pay 2x within 2 seconds.
+    function test_crisis_rogueAgent_boundaryStraddle_noDoubleBurst() public {
         _warp(H + 1 hours - 1);
         _payCash(5);
         _warp(H + 1 hours);
-        _payCash(5);
-        assertEq(usdc.balanceOf(cashVendor), 2 * HOURLY, "LIMITATION: 2x hourly cap within 2 seconds");
-        assertLe(usdc.balanceOf(cashVendor), DAILY, "but never above the daily cap");
+        cashCum += PER_RECEIPT;
+        assertEq(_redeem(cashVendor, cashCum), 0, "second burst refused: only 1 s of refill");
+        assertEq(uint8(t.brakeCause(agent)), uint8(IFloat402Treasury.BrakeCause.Velocity));
+        assertEq(usdc.balanceOf(cashVendor), HOURLY, "one hourly cap, not two");
     }
 
-    // LIMITATION: same at the day boundary; worst case in any 24h window is 2x the daily cap (400 of a 200 cap).
-    function test_crisis_rogueAgent_dayStraddle_isTwiceTheDailyCap() public {
-        for (uint256 h; h < 4; h++) {
+    // FIXED (K-05, was LIMITATION): across midnight UTC the old windows paid 2x the daily cap (400) in 8 hours; the bucket pays
+    // the 200 cap plus 6 hours of refill (6 x 8.33) = 250 for the same greedy attack.
+    function test_crisis_rogueAgent_dayStraddle_boundedByBucketPlusRefill() public {
+        uint256 total;
+        for (uint256 h; h < 8; h++) {
             _warp(DAY0 + 20 hours + h * 1 hours);
-            _payCash(5);
+            total += _payCashGreedy(5);
         }
-        for (uint256 h; h < 4; h++) {
-            _warp(DAY0 + 1 days + h * 1 hours);
-            _payCash(5);
-        }
-        assertEq(usdc.balanceOf(cashVendor), 2 * DAILY, "LIMITATION: 2x daily cap in 8 hours across midnight UTC");
+        assertEq(total, 250e6);
+        assertEq(usdc.balanceOf(cashVendor), 250e6);
     }
 
     function test_crisis_stolenAgentKey_cannotPayItself_cannotChangeRules_sentinelStopsIt() public {
@@ -1022,8 +1045,7 @@ contract K1_CrisisTest is Test {
     // ================================================================== 11. rounding, dust, extremes
 
     function test_crisis_dust_oneWei_zero_andMaxUint() public {
-        vm.prank(cfo);
-        t.setAgent(agent, IFloat402Treasury.AgentConfig(type(uint128).max, type(uint128).max, type(uint128).max, 7));
+        _bigAgent(type(uint128).max); // full buckets of uint128.max (K-05: a plain raise would not refill)
         assertEq(_redeem(cashVendor, 1), 1, "1 wei is paid");
         assertEq(usdc.balanceOf(cashVendor), 1);
         _expectRedeemRevert(abi.encodePacked(IFloat402Treasury.NothingToPay.selector), cashVendor, 1);
