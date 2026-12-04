@@ -12,9 +12,10 @@ değiştirir ve raporda `katalog_guncelleme`ye yazar. Numara bir kez verilir. K�
 - Roller: policy admin (politikayı yazar, para taşımaz), allocator (para taşır, politikayı değiştiremez), breaker kontratı (yalnız durdurur
   ve rezerve çeker), herkes (`poke`). Keeper'a güvenilmez; karar kontratta.
 - Katman 2 (büyük olasılıkla): ACP-204 passkey ile politika onayı, kurumun izinli L1'inde politika/denetim + ICM ile C-Chain'e emir,
-  DT Cloud keeper. Katman 3 (açılır-kapanır): eERC gizli pozisyon, Boundless risk hesabı kanıtı.
+  DT Cloud keeper, Jev yapay zekâ risk analisti (tek yönlü kapı: yalnız durdur + rezerve çek, K11). Katman 3 (açılır-kapanır): eERC
+  gizli pozisyon, Boundless risk hesabı kanıtı.
 - Dışarıda: ana ağ, gerçek para, getiri optimizasyonu, çoklu varlık kasası.
-- İlişkili: K02, K03, K10
+- İlişkili: K02, K03, K10, K11
 - Son güncelleyen: şef
 
 ## K02 · Politika modeli ve sebep kodları
@@ -32,7 +33,8 @@ değiştirir ve raporda `katalog_guncelleme`ye yazar. Numara bir kez verilir. K�
   BelowReserve (idle - assets < minReserveBps·TA) → ExceedsPolicyCap (assetsIn + assets > capBps·TA) → ExceedsStressCap (> stressCapBps·TA)
   → StressBudgetExceeded (risk.stressLossAfter(m, assets) > stressBudgetBps·TA). TA = işlem öncesi totalAssets, ·X = X·TA/10_000.
 - Violation enum: None, NotPolicyAdmin, NotAllocator, NotBreaker, InvalidBps, MarketNotApproved, AssetNotApproved, MarketPaused,
-  InsufficientIdle, BelowReserve, ExceedsPolicyCap, ExceedsStressCap, StressBudgetExceeded.
+  InsufficientIdle, BelowReserve, ExceedsPolicyCap, ExceedsStressCap, StressBudgetExceeded, NotSentinel, NotAnalyst (son ikisi K11,
+  sona eklendi; önceki kodların numarası değişmez).
 - İlişkili: K03, K05, K07
 - Son güncelleyen: şef
 
@@ -92,7 +94,9 @@ değiştirir ve raporda `katalog_guncelleme`ye yazar. Numara bir kez verilir. K�
   `ExitProgress`, döner (None, w, s). (c) aksi halde durum değişmez, OLAY YOK, döner (None, 0, 0).
 - Kısmi çekimde kalan (`shortfall`) hem `ExitProgress`'te hem kasanın `AuditMove(CircuitBreaker)` olayında yazılır; sonraki poke kalanı dener.
 - Yeniden açma: admin `unpauseMarket` + `arm` (katman 2'de passkey onayı).
-- İlişkili: K02, K03, K04, K07
+- Katman 2 eki (K11, G2-02, `ICircuitBreakerSentinel`): `sentinel` rolü + `sentinelTrip(m)` = koşulsuz poke, cause `AiSignal`;
+  `check` asla AiSignal döndürmez. G1-03 bu bloğa dokunmaz; poke davranışı değişmez.
+- İlişkili: K02, K03, K04, K07, K11
 - Son güncelleyen: şef
 
 ## K07 · Olaylar ve denetim kaydı
@@ -105,8 +109,10 @@ değiştirir ve raporda `katalog_guncelleme`ye yazar. Numara bir kez verilir. K�
   alanlar için, struct sırasıyla birer olay. `setMarketRisk` önce shock sonra penalty.
 - Diğer: `MarketPaused(m, cause, by)`, `MarketUnpaused(m, by)`, `PolicyAdminTransferStarted`, adaptör `VaultSet/Supplied/Withdrawn`,
   kesici `Armed/Tripped/ExitProgress`.
+- Katman 2 (K11): `JevDecision(m, modelId, confidenceBps, summaryHash, action, executed, reason)` her Jev kararında; ayar olayları
+  `AnalystSet`, `MinConfidenceSet` (JevSentinel), `SentinelSet` (kesici). PolicyField'e eklenmedi (registry değişmez).
 - Frontend denetim akışı bu olaylardan okunur (K08).
-- İlişkili: K02, K03, K06, K08
+- İlişkili: K02, K03, K06, K08, K11
 - Son güncelleyen: şef
 
 ## K08 · Frontend sözleşmesi
@@ -127,13 +133,15 @@ değiştirir ve raporda `katalog_guncelleme`ye yazar. Numara bir kez verilir. K�
 - Forge: `C:/Users/Serdar Arif/.foundry/bin/forge.exe` (PATH'te `forge`). Hepsi `contracts/` içinden.
 - Katman 0 kapısı: `forge test --match-path "test/proofvault/K0_*"`. Katman 1: `forge test --match-path "test/proofvault/K[01]_*"`.
   Eski ürün: `forge test --no-match-path "test/proofvault/*"` yeşil kalmalı (LienLink, NavGuardOracle).
+- Katman 2 testleri `K2_*` önceden yazıldı (Jev, K11): kit 1-2 kapıları bunları `--no-match-path` ile dışlar, kit 3 kapısı kapsar.
+  Python keeper testi: `python -I -B -m unittest discover -s keeper/tests -v` (depo kökünden, ağsız).
 - Kart testi: kartın `testler` komutu (`--match-contract K0_PolicyRegistryTest` vb.).
 - Kart bağımsızlığı: kasa/risk/kesici/lens testleri `test/proofvault/mocks/` ile koşar; gerçek yığın yalnız
   `K1_ProofVaultIntegration.t.sol`'da (kapı testi, kart sahibi yok; kırmızıysa şef düzeltir ya da kart açar).
 - Morpho `deployCode("Morpho.sol:Morpho")` ister: `foundry.toml` `fs_permissions`'ta `./out` okuma izni var.
 - Kurallar: test dosyaları kimsenin `sahip_dosyalar`'ında değil; `vm.expectRevert()` çıplak kullanılmaz (iskelet NotImplemented ile
   yanlışlıkla yeşil olmasın).
-- İlişkili: K02, K03, K10
+- İlişkili: K02, K03, K10, K11
 - Son güncelleyen: şef
 
 ## K10 · Deploy ve demo akışı
@@ -149,4 +157,32 @@ değiştirir ve raporda `katalog_guncelleme`ye yazar. Numara bir kez verilir. K�
   2000→1200 daralır · 1:45 demo oracle fiyatı -%25; jüri "Poke"a basar; piyasa durur, 100k rezerve döner, 300k eksik olayda · 2:10
   denetim akışı + Snowtrace işlemleri · 2:25 slogan.
 - İlişkili: K01, K04, K08, K09
+- Son güncelleyen: şef
+
+## K11 · Jev risk analisti (katman 2, tek yönlü kapı)
+Özet: Jev (TypeSafe System One) piyasa başına Hold/Reduce/Exit + güven verir; JevSentinel kararı zincire yazar, yalnız Exit + güven ≥ eşik ise kesiciden durdur + rezerve çek.
+- Dosyalar: `IJevSentinel.sol`, `ICircuitBreakerSentinel.sol` (şef); `JevSentinel.sol` + `CircuitBreaker.sol` sentinel bloğu (G2-02);
+  `keeper/jev_keeper.py` (G2-03). Testler (sahipsiz): `contracts/test/proofvault/K2_JevSentinel.t.sol`, `keeper/tests/test_jev_keeper.py`.
+- Roller: `analyst` = Jev keeper adresi (policy admin atar, 0 = Jev kapalı). JevSentinel kesicinin `sentinel`'i (policy admin atar).
+  `minConfidenceBps` (policy admin; başlangıç 10_000; > 10_000 `InvalidBps`).
+- `submitDecision(m, action, confidenceBps, modelId, summaryHash)`, yalnız analyst. Sıra: NotAnalyst → InvalidBps → MarketNotApproved.
+  Hold → kayıt (HoldAction). Güven < eşik → kayıt (BelowConfidence, advisory). Reduce → kayıt (ReduceAdvisory). Exit ≥ eşik →
+  `cb.sentinelTrip(m)`: AiSignal → Exited; çekim/eksik > 0 → ExitRetried; boş → NothingToDo (executed false). Her çağrı: decisionCount++,
+  `lastDecision[m]` (JevRecord + timestamp), tek `JevDecision` (kesici olaylarından sonra).
+- `sentinelTrip(m)`, yalnız sentinel (`NotSentinel`): poke'un üç dalı, koşul denetimi yok; Tripped'de caller = JevSentinel.
+- Tek yönlü kapı kanıtı (yetki yapısı): JevSentinel'in tek dış yazma çağrısı `sentinelTrip`; kesicinin tek gücü `pauseMarket` +
+  `breakerWithdraw` (para yalnız Morpho → kasa rezervi). Jev tarafında YOK: allocate/deallocate (NotAllocator), deposit/mint, transfer/
+  approve, unpauseMarket ve her politika ayarı (NotPolicyAdmin), kendi eşiği/analyst/sentinel ayarı, `arm`. Test bunu çağrıyla ve
+  bytecode'da seçici aramayla doğrular.
+- Reduce neden advisory: kısmi çekim kesicide yok; eklemek kasaya yeni para yolu demek. Allocator olaya bakıp `deallocate` edebilir.
+- Yedek: Jev yok/yanıtsız → kural aynen: `poke` herkese açık, Jev'den bağımsız (analyst 0 ya da sentinel 0 olsa da). Keeper Jev başarısızsa
+  `lens.marketView(m).wouldTrip` true ise `poke`; Jev yanıt verse de wouldTrip true ise önce `poke`, sonra kararı yazar.
+- Keeper akışı (G2-03): her piyasa → `marketView` → `jev.py raw` (choice {Hold, Reduce, Exit}; `answers.risk.choice/confidence`, `model`)
+  → güven·10_000 aşağı yuvarla → özet metni (durum + yanıt) `keeper/kararlar/<zaman>-<m>.json`, summaryHash = keccak256(metin UTF-8)
+  → `cast send submitDecision`. modelId = bytes32 metin ("jev-latest"). Anahtar `.env`'den; yazdırılmaz, hata metinlerinde maskelenir.
+  Varsayılan kuru koşu (yalnız plan yazdırır); `--send` ile gönderir (yalnız Serdar).
+- Olaylar: `JevDecision(m, modelId, confidenceBps, summaryHash, action, executed, reason)`, `AnalystSet`, `MinConfidenceSet`,
+  `SentinelSet`; Exit'te ayrıca registry `MarketPaused(m, AiSignal, cb)`, kesici `Tripped/ExitProgress`, kasa `AuditMove(CircuitBreaker)`.
+- Demo (K10'a eklenir, kart değil): eşik %70; Jev "Exit 0.81" → piyasa durur, JevDecision + denetim akışında model/güven/hash görünür.
+- İlişkili: K01, K02, K06, K07, K08
 - Son güncelleyen: şef

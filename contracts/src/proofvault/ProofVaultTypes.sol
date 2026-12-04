@@ -20,7 +20,10 @@ enum Violation {
     BelowReserve,
     ExceedsPolicyCap,
     ExceedsStressCap,
-    StressBudgetExceeded
+    StressBudgetExceeded,
+    // ---- layer 2 · Jev risk analyst (K11), appended: earlier codes keep their numbers
+    NotSentinel,
+    NotAnalyst
 }
 
 /// @notice Reason code of every money movement (event `AuditMove`, K07).
@@ -55,7 +58,8 @@ enum PolicyField {
 enum TripCause {
     None,
     PriceDrop,
-    Utilization
+    Utilization,
+    AiSignal // layer 2 (K11): JevSentinel Exit via CircuitBreaker.sentinelTrip; never returned by check()
 }
 
 /// @notice Global policy, all values in basis points of vault total assets (or of price / utilization).

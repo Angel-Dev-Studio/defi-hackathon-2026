@@ -9,19 +9,19 @@ katmanlar:
     kartlar: [G0-01, G0-02]
   - n: 1
     etiket: katman-1-bas
-    kapi: "cd contracts && forge test"
+    kapi: "cd contracts && forge test --no-match-path \"test/proofvault/K2_*\""
     kartlar: [G1-01, G1-02, G1-03, G1-04]
   - n: 2
     etiket: katman-2-bas
-    kapi: "cd contracts && forge test && forge script script/DeployProofVault.s.sol && cd ../web && npm run build"
+    kapi: "cd contracts && forge test --no-match-path \"test/proofvault/K2_*\" && forge script script/DeployProofVault.s.sol && cd ../web && npm run build"
     kartlar: [G1B-01, G1B-02]
   - n: 3
     etiket: katman-3-bas
-    kapi: "cd contracts && forge test"
-    kartlar: [G2-01]
+    kapi: "cd contracts && forge test && cd .. && python -I -B -m unittest discover -s keeper/tests"
+    kartlar: [G2-01, G2-02, G2-03]
   - n: 4
     etiket: katman-4-bas
-    kapi: "cd contracts && forge test"
+    kapi: "cd contracts && forge test && cd .. && python -I -B -m unittest discover -s keeper/tests"
     kartlar: [G3-01]
 ---
 
@@ -57,7 +57,7 @@ Kapı: `forge test --match-path "test/proofvault/K0_*"` + eski testler yeşil ·
 | G1-03 | CircuitBreaker | contracts/src/proofvault/CircuitBreaker.sol | - | K1_CircuitBreaker.t.sol (7) |
 | G1-04 | ProofVaultLens | contracts/src/proofvault/ProofVaultLens.sol | - | K1_ProofVaultLens.t.sol (3) |
 Kapı testi (sahipsiz): K1_ProofVaultIntegration.t.sol (6): 3 Morpho piyasası, gerçek yığın, fiyat düşüşü/kullanım tetikleri, kısmi çıkış.
-Kapı: `forge test` (bütün testler) · etiket sonra: `katman-2-bas`
+Kapı: `forge test --no-match-path "test/proofvault/K2_*"` (K2 dışı bütün testler) · etiket sonra: `katman-2-bas`
 
 ## Katman 1b · Deploy, frontend, demo (kit n=2)
 | Kart | Başlık | Sahip dosyalar | Bağımlı | Testler |
@@ -65,10 +65,20 @@ Kapı: `forge test` (bütün testler) · etiket sonra: `katman-2-bas`
 | G1B-01 | Fuji deploy + demo betiği | contracts/script/DeployProofVault.s.sol, DemoProofVault.s.sol | - | entegrasyon + yerel simülasyon |
 | G1B-02 | /proofvault ekranları | web/src/{app,lib,abi}/proofvault/** | - | `npm run build` |
 Sonra (şef + Serdar, kart değil): Fuji deploy, README §2/§3/§8.1/§13 ve hackathon.json güncellemesi, video (K10).
-Kapı: forge test + script simülasyonu + web build · etiket sonra: `katman-3-bas`
+Kapı: forge test (K2 dışı) + script simülasyonu + web build · etiket sonra: `katman-3-bas`
 
-## Katman 2 · Passkey, politika L1 + ICM, DT Cloud keeper (kit n=3)
-Başlık kartı G2-01; testler (`K2_*`) ve bölünmüş kartlar katman 1b yeşil olunca yazılır.
+## Katman 2 · Passkey, politika L1 + ICM, DT Cloud keeper, Jev risk analisti (kit n=3)
+| Kart | Başlık | Sahip dosyalar | Bağımlı | Testler |
+|---|---|---|---|---|
+| G2-01 | BAŞLIK: passkey, politika L1 + ICM, DT Cloud keeper | contracts/src/proofvault/l2/**, relayer/proofvault/** | - | bölününce yazılır |
+| G2-02 | JevSentinel + CircuitBreaker sentinel eki (K11) | contracts/src/proofvault/JevSentinel.sol, CircuitBreaker.sol | - | K2_JevSentinel.t.sol (13) + K1_CircuitBreaker yeşil kalır |
+| G2-03 | jev_keeper (Python, stdlib + cast) | keeper/jev_keeper.py, keeper/README.md | - | keeper/tests/test_jev_keeper.py (10, ağsız) |
+Jev testleri önceden yazıldı (şef, sahipsiz): `K2_JevSentinel.t.sol`, `keeper/tests/test_jev_keeper.py`. Şef dosyaları: `IJevSentinel`,
+`ICircuitBreakerSentinel`, `ProofVaultTypes` (Violation sonuna NotSentinel/NotAnalyst, TripCause sonuna AiSignal eklendi).
+`CircuitBreaker.sol` katman 1'de G1-03'ün, katman 2'de G2-02'nin: G1-03 yalnız `ICircuitBreaker`'ı yazar, "layer 2" bloğu iskelet kalır.
+Kit 1-2 kapıları `K2_*`'i dışlar (kırmızı Jev testleri erken kapıları kapatmasın); kit 3 kapısı hepsini + keeper testini koşar.
+G2-01 bölününce passkey/ICM testleri `K2_*` adıyla yazılır; kendi kartları `--match-contract` ile koşar (Jev testine bağlanmasın).
+Kapı: `forge test` (K0-K2) + `python -I -B -m unittest discover -s keeper/tests` · etiket sonra: `katman-4-bas`
 
 ## Katman 3 · eERC, Boundless (kit n=4, açılır-kapanır)
 Başlık kartı G3-01; yetişmezse README'de yol haritası.
@@ -89,7 +99,9 @@ G1B-01,1.0,KAPI-1,ajan
 G1B-02,2.0,KAPI-1,ajan
 KAPI-2,0.25,G1B-01;G1B-02,sef
 G2-01,4.0,KAPI-2,ajan
-KAPI-3,0.25,G2-01,sef
+G2-02,1.0,KAPI-2,ajan
+G2-03,1.0,KAPI-2,ajan
+KAPI-3,0.25,G2-01;G2-02;G2-03,sef
 G3-01,4.0,KAPI-3,ajan
 KAPI-4,0.25,G3-01,sef
 ```
