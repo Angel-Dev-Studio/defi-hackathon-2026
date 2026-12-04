@@ -2,35 +2,28 @@
   "$schema": "https://avax-defi-hackathon.vercel.app/template/hackathon.schema.json",
   "event": "defi-hackathon-2026-12",
   "project": {
-    "name": "TODO",
-    "oneLiner": "TODO: one sentence, what it does and for whom",
-    "tracks": ["TODO: trading | lending | payments | infra | rwa | tokenization"]
+    "name": "LienLink",
+    "oneLiner": "Borrow USDC on Avalanche C-Chain against a permissioned RWA that never leaves its issuer's L1: ICM carries the lien, NAV and KYC; liquidations release the asset only to KYC'd buyers.",
+    "tracks": ["rwa", "lending"]
   },
   "team": [
-    { "name": "TODO", "github": "TODO", "role": "TODO" }
+    { "name": "Serdar Arif", "github": "WalAngeL06", "role": "Founder, product and pitch; directed the AI agent team" }
   ],
   "links": {
-    "repository": "TODO: https://github.com/you/your-fork",
+    "repository": "https://github.com/Angel-Dev-Studio/defi-hackathon-2026",
     "demoVideo": "TODO: public link, 2.5 minutes at most",
     "liveDemo": "TODO: deployed frontend URL (Vercel or similar)",
     "pitchDeck": ""
   },
   "network": "fuji",
-  "l1Bonus": false,
+  "l1Bonus": true,
   "l1": null,
-  "deployments": [
-    {
-      "name": "TODO: contract name",
-      "role": "TODO: what it does in the product",
-      "chainId": 43113,
-      "address": "0x0000000000000000000000000000000000000000",
-      "deployTx": "",
-      "verified": false
-    }
+  "deployments": [],
+  "demoTransactions": [],
+  "mocked": [
+    "Issuer NAV: published by the issuer test key on the L1 (no real fund administrator)",
+    "KYC: an allowlist kept by the issuer on the L1 (no identity provider)",
+    "tBOND: a test token standing in for a tokenized bond"
   ],
-  "demoTransactions": [
-    { "what": "TODO: the user action this transaction shows", "chainId": 43113, "txHash": "" }
-  ],
-  "mocked": [],
-  "aiTools": "TODO: which AI tools you used and what for, or None"
+  "aiTools": "Claude Code with the Avalanche MCP server and research sub-agents (contracts, tests, relayer-lite, deploy scripts, README); Codex (web app from a task card); Slither for static analysis."
 }
