@@ -83,12 +83,35 @@ for (const script of ["DeployProofVault.s.sol"]) {
   }
 }
 
+// Float402 stack (DeployFloat402.s.sol + scripts/float402-deployments.mjs): real chains only, never the local anvil rehearsal.
+for (const chainId of [43113, 43114]) {
+  const f = join(root, "contracts", "deployments", `${chainId}-float402.json`);
+  if (!existsSync(f)) continue;
+  for (const d of JSON.parse(readFileSync(f, "utf8")).deployments ?? []) {
+    deployments.push({
+      name: d.name,
+      role: d.role,
+      chainId,
+      address: d.address,
+      deployTx: d.deployTx,
+      verified: await verifiedOnRoutescan(chainId, d.address),
+    });
+  }
+}
+
 let demoTransactions = manifest.demoTransactions;
 const logPath = join(root, "relayer", "demo-log.json");
 if (existsSync(logPath)) {
   const steps = JSON.parse(readFileSync(logPath, "utf8")).steps.filter((s) => s.txHash);
   const select = process.argv.includes("--all") ? null : (s) => !/approve|claims|gets USDC|Lender mints/i.test(s.what);
   demoTransactions = steps.filter((s) => !select || select(s)).map((s) => ({ what: s.what, chainId: s.chainId, txHash: s.txHash }));
+}
+
+// Float402 demo driver log (x402/demo/driver.ts --log contracts/deployments/43113-float402-demo.json): real Fuji transactions only.
+const f402Log = join(root, "contracts", "deployments", "43113-float402-demo.json");
+if (existsSync(f402Log)) {
+  const extra = JSON.parse(readFileSync(f402Log, "utf8")).steps.filter((s) => s.txHash && s.chainId === 43113 && !/approve|mint/i.test(s.what));
+  demoTransactions = [...(demoTransactions ?? []), ...extra.map((s) => ({ what: s.what, chainId: s.chainId, txHash: s.txHash }))];
 }
 
 manifest.deployments = deployments.length ? deployments : manifest.deployments;

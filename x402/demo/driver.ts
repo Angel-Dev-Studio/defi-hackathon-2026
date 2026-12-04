@@ -15,7 +15,7 @@
 //   keeper     python keeper (dry run, then --send): sweeps idle cash into the ProofVault under the 110% collateral rule
 //   govern     two passkeys schedule a pool change on the timelock, anyone executes it after the delay
 //   maturity   (local only: anvil time travel) the receivables mature, keeper settles, pool collects, ERC-8004 feedback
-//   rate       a manual ERC-8004 rating by two passkeys (payment-proof gated)
+//   rate       a manual ERC-8004 rating of the pay-now vendor by two passkeys (payment-proof gated: it was paid, so it works on day 1)
 // Keys: local (chain 31337) = anvil default accounts; any other chain reads the key from the environment variable NAMES
 // DEPLOYER_PRIVATE_KEY KEEPER_PRIVATE_KEY AGENT_PRIVATE_KEY TERM_VENDOR_PRIVATE_KEY SETUP_P256_KEY CEO_P256_KEY.
 // The receipt feed (what the web reads as receiptFeedUrl) is served at GET http://127.0.0.1:<feed-port>/receipts.
@@ -313,7 +313,7 @@ async function startVendor(label: string, payTo: Address, port: number, relayer:
   return { label, payTo, port, proxy, upstream: up.upstream, stop: () => { server.close(); up.close(); } };
 }
 
-const client = new Float402Client({ privateKey: agentKey, maxAmountPerRequest: PRICE, now, extraChainIds: local ? [chainId] : [] });
+const client = new Float402Client({ privateKey: agentKey, maxAmountPerRequest: PRICE, now, extraChainIds: [43113, 43114].includes(chainId) ? [] : [chainId] });
 const pay = float402Fetch(client);
 
 type CallResult = { served: boolean; status: number; reason?: string };
@@ -360,6 +360,7 @@ async function runKeeper(dir: string, mode: string[], note: string) {
   for (let n = fromBlock + 1n; n <= toBlock; n++) {
     const block = await pub.getBlock({ blockNumber: n, includeTransactions: true });
     for (const tx of block.transactions) {
+      if (tx.from.toLowerCase() !== keeper.address.toLowerCase()) continue; // other people's transactions in the same block
       const rc = await pub.getTransactionReceipt({ hash: tx.hash });
       record(`keeper tx to ${tx.to?.toLowerCase() === T.toLowerCase() ? "treasury" : tx.to}`, tx.hash, rc.gasUsed, note);
     }
@@ -538,8 +539,18 @@ async function main() {
     say(`    pool base rate before: ${await pub.readContract({ address: P, abi: poolAbi, functionName: "baseRateBps" })} bps`);
     if (local) await timeTravel(Number(delay) + 5);
     else {
-      say(`    waiting ${delay}s for the delay (real time)`);
-      await new Promise((ok) => setTimeout(ok, (Number(delay) + 5) * 1000));
+      // wait on CHAIN time (a busy dev node runs ahead of the wall clock; a real chain does not): ready when block time >= the operation's timestamp
+      const tlAbi = parseAbi(["function getTimestamp(bytes32) view returns (uint256)", "function hashOperation(address,uint256,bytes,bytes32,bytes32) view returns (bytes32)"]);
+      const id = await pub.readContract({ address: TL, abi: tlAbi, functionName: "hashOperation", args: [P, 0n, payload, zeroHash, salt] });
+      const ready = await pub.readContract({ address: TL, abi: tlAbi, functionName: "getTimestamp", args: [id] });
+      for (;;) {
+        await pub.request({ method: "evm_mine", params: [] } as never).catch(() => {}); // dev nodes mine on demand; a real chain just keeps producing blocks
+        const blk = await pub.getBlock({ blockTag: "latest" });
+        if (blk.timestamp >= ready) break;
+        const wait = Number(ready - blk.timestamp) + 2;
+        say(`    waiting ${wait}s for the delay (chain time ${blk.timestamp}, ready at ${ready})`);
+        await new Promise((ok) => setTimeout(ok, wait * 1000));
+      }
     }
     await send("anyone executes the matured timelock call", keeper, { address: TL, abi: timelockAbi, functionName: "execute", args: [P, 0n, payload, zeroHash, salt] });
     say(`    pool base rate after: ${await pub.readContract({ address: P, abi: poolAbi, functionName: "baseRateBps" })} bps`);
@@ -566,8 +577,8 @@ async function main() {
 
   await phase("rate", "manual ERC-8004 rating (two passkeys, only after a payment proof exists)", async () => {
     if (!setupKey || !ceoKey) throw new Error("SETUP_P256_KEY and CEO_P256_KEY are required for this phase");
-    const data = encodeFunctionData({ abi: treasuryAbi, functionName: "rateVendor", args: [termVendor.address, 90n, "quality"] });
-    await viaApprover("approver.execute(treasury.rateVendor(termVendor, 90, quality))", T, data, [setupKey, ceoKey]);
+    const data = encodeFunctionData({ abi: treasuryAbi, functionName: "rateVendor", args: [VT, 90n, "quality"] });
+    await viaApprover("approver.execute(treasury.rateVendor(payNowVendor, 90, quality))", T, data, [setupKey, ceoKey]);
     if (local) {
       const reg = (fn: "calls" | "lastValue") => pub.readContract({ address: REGISTRY, abi: registryAbi, functionName: fn });
       say(`    registry (mock): calls ${await reg("calls")}, last value ${await reg("lastValue")}`);

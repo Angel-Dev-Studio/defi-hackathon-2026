@@ -239,6 +239,8 @@ contract DeployFloat402 is Script {
         // pay-now vendor: its income goes to its own Float402 treasury (no terms = pay now)
         t.setVendor(address(o.vendorTreasury), true);
         t.setAgentVendor(q.agent, address(o.vendorTreasury), true);
+        // agentId only (pay-now stays pay-now): lets the CFO write a payment-proof-gated ERC-8004 rating for this vendor the same day
+        t.setVendorTerms(address(o.vendorTreasury), IFloat402Credit.VendorTerms(0, 0, q.vendorAgentId));
         // term vendor: a plain wallet paid after TERM_DAYS; the receivable it gets can be sold to the pool
         t.setVendor(q.termVendor, true);
         t.setAgentVendor(q.agent, q.termVendor, true);
