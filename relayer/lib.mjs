@@ -111,7 +111,12 @@ export function warpLogsFor(receipt, dst) {
  */
 export async function deliverLog(dst, wallet, warpLog, { signingSubnetId, dryRun = false, log = console.log } = {}) {
   const { args } = decodeEventLog({ abi: warpAbi, data: warpLog.data, topics: warpLog.topics });
-  const signed = await aggregate(args.message, signingSubnetId, log);
+  let signed = await aggregate(args.message, signingSubnetId, log);
+  if (process.env.CORRUPT_SIG === "1") {
+    // Negative control for dry runs: flip the last signature byte; the Warp precompile must reject it.
+    const last = parseInt(signed.slice(-2), 16) ^ 0xff;
+    signed = signed.slice(0, -2) + last.toString(16).padStart(2, "0");
+  }
   const accessList = packWarpIntoAccessList(signed);
   const data = encodeFunctionData({
     abi: teleporterAbi,
