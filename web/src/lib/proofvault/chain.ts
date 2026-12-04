@@ -1,6 +1,6 @@
 "use client";
 
-import { BaseError, ContractFunctionRevertedError, createPublicClient, http, type Abi, type Address, type Hex } from "viem";
+import { BaseError, CallExecutionError, ContractFunctionRevertedError, ContractFunctionZeroDataError, createPublicClient, http, type Abi, type Address, type Hex } from "viem";
 import lensJson from "@/abi/proofvault/ProofVaultLens.json";
 import vaultJson from "@/abi/proofvault/ProofVault.json";
 import registryJson from "@/abi/proofvault/PolicyRegistry.json";
@@ -124,4 +124,97 @@ export async function readGovernance(): Promise<Governance> {
     read<Policy>(registry, registryAbi, "policy"),
   ]);
   return { policyAdmin, policy };
+}
+
+const ZERO_ADDRESS_RE = /^0x0{40}$/i;
+
+const referenceOracleAbi = [
+  {
+    type: "function",
+    name: "price",
+    inputs: [],
+    outputs: [{ name: "", type: "uint256" }],
+    stateMutability: "view",
+  },
+] as const satisfies Abi;
+
+export type PriceGateInfo = {
+  oracle: Address;
+  maxDeviationBps: number;
+  referencePrice: bigint | null;
+};
+
+export type PriceGateRead =
+  | { supported: false }
+  | ({ supported: true } & PriceGateInfo);
+
+export type PriceGatesSnapshot =
+  | { supported: false }
+  | { supported: true; byMarket: Record<string, PriceGateInfo> };
+
+function isContractRevert(error: unknown): boolean {
+  if (!(error instanceof BaseError)) return false;
+  if (error.walk((e) => e instanceof ContractFunctionRevertedError || e instanceof ContractFunctionZeroDataError)) return true;
+  const callErr = error.walk((e) => e instanceof CallExecutionError);
+  if (callErr instanceof CallExecutionError) {
+    return /revert|invalid opcode|execution/i.test(`${callErr.shortMessage} ${callErr.details ?? ""}`);
+  }
+  return false;
+}
+
+/** Price Gate read (G2-07): reads CircuitBreaker.referenceOracle(marketId) and, if set, reference.price(). */
+export async function readPriceGate(marketId: Hex): Promise<PriceGateRead> {
+  const breaker = address("CircuitBreaker");
+  if (!breaker) return { supported: false };
+
+  let oracle: Address;
+  let maxDeviationBps: number;
+  try {
+    const [addr, maxDev] = await publicClient.readContract({
+      address: breaker,
+      abi: breakerAbi,
+      functionName: "referenceOracle",
+      args: [marketId],
+    }) as readonly [Address, number | bigint];
+    oracle = addr;
+    maxDeviationBps = Number(maxDev);
+  } catch (error) {
+    if (isContractRevert(error)) return { supported: false };
+    throw error;
+  }
+
+  if (ZERO_ADDRESS_RE.test(oracle)) {
+    return { supported: true, oracle, maxDeviationBps, referencePrice: null };
+  }
+
+  let referencePrice: bigint | null = null;
+  try {
+    referencePrice = await publicClient.readContract({
+      address: oracle,
+      abi: referenceOracleAbi,
+      functionName: "price",
+    }) as bigint;
+  } catch {
+    referencePrice = null;
+  }
+
+  return { supported: true, oracle, maxDeviationBps, referencePrice };
+}
+
+/** Batch Price Gate reads for all listed markets; stops immediately if the breaker lacks referenceOracle. */
+export async function readPriceGates(marketIds: readonly Hex[]): Promise<PriceGatesSnapshot> {
+  if (marketIds.length === 0) return { supported: true, byMarket: {} };
+  const first = await readPriceGate(marketIds[0]);
+  if (!first.supported) return { supported: false };
+
+  const rest = await Promise.all(marketIds.slice(1).map((id) => readPriceGate(id)));
+  const byMarket: Record<string, PriceGateInfo> = {
+    [marketIds[0]]: { oracle: first.oracle, maxDeviationBps: first.maxDeviationBps, referencePrice: first.referencePrice },
+  };
+  for (let i = 0; i < rest.length; i++) {
+    const entry = rest[i];
+    if (!entry.supported) return { supported: false };
+    byMarket[marketIds[i + 1]] = { oracle: entry.oracle, maxDeviationBps: entry.maxDeviationBps, referencePrice: entry.referencePrice };
+  }
+  return { supported: true, byMarket };
 }

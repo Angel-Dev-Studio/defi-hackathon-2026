@@ -1,4 +1,4 @@
-import { fixed } from "@/lib/format";
+import { fixed } from "../format.ts";
 
 /** USDC and the vault share both use 6 decimals (K08). */
 export const USDC_DECIMALS = 6;
@@ -21,6 +21,11 @@ export function barWidth(bps: bigint) {
 
 export function capText(bps: bigint) {
   return bps >= BPS ? "≥ 100%" : pct(bps);
+}
+
+/** Morpho oracle price (1e36 + loanDecimals - collateralDecimals; 1e24 for 6-dec USDC & 18-dec collateral) in USD. */
+export function usdPrice(price: bigint, collateralDecimals = 18, places = 2) {
+  return `$${fixed(price, 36 + USDC_DECIMALS - collateralDecimals, places)}`;
 }
 
 /** Price drop vs the breaker reference, in bps. Scale-free, so the 1e36 oracle scale never shows. */
@@ -65,6 +70,7 @@ export const TRIP_CAUSES: Label[] = [
   { en: "Price drop", tr: "Fiyat düştü" },
   { en: "Utilization", tr: "Kullanım çok yüksek" },
   { en: "AI signal", tr: "Yapay zekâ sinyali" },
+  { en: "Oracle deviation", tr: "Fiyat kaynakları uyuşmuyor" },
 ];
 
 /** Violation codes of PolicyViolation(code) (K02), same order as ProofVaultTypes.sol. */
@@ -84,6 +90,7 @@ export const VIOLATIONS: Label[] = [
   { en: "Stress budget exceeded", tr: "Stres bütçesi aşıldı" },
   { en: "Not the sentinel", tr: "Gözcü değil" },
   { en: "Not the analyst", tr: "Analist değil" },
+  { en: "Trip condition active", tr: "Fren koşulu var" },
 ];
 
 export function label(list: Label[], index: number): Label {
