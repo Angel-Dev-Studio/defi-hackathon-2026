@@ -1,0 +1,330 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+
+import {IERC4626} from "@openzeppelin/contracts/interfaces/IERC4626.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
+import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
+import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
+import {IFloat402Treasury} from "./IFloat402Treasury.sol";
+
+interface IFloat402PriceFeed {
+    function decimals() external view returns (uint8);
+    function latestRoundData() external view returns (uint80, int256, uint256, uint256, uint80);
+}
+
+/// @notice Settles cumulative agent receipts from cash and holds surplus assets in an ERC-4626 vault.
+contract Float402Treasury is IFloat402Treasury, EIP712, ReentrancyGuard {
+    using SafeERC20 for IERC20;
+
+    uint256 private constant BPS = 10_000;
+    bytes32 public constant override RECEIPT_TYPEHASH =
+        keccak256("Receipt(address agent,address vendor,uint256 cumulative,bytes32 requestHash,uint64 deadline)");
+
+    address public immutable override asset;
+    address public immutable override vault;
+    address public override owner;
+    address public override operator;
+    address public override sentinel;
+    uint256 public override floatTarget;
+    uint256 public override encumbered;
+    bool public override paymentsPaused;
+
+    struct PriceGateConfig {
+        address feed;
+        uint16 maxDeviationBps;
+        uint32 maxStaleness;
+    }
+
+    struct Spend {
+        uint256 lastPaidAt;
+        uint128 dayAmount;
+        uint128 hourAmount;
+    }
+
+    PriceGateConfig public override priceGate;
+    mapping(address => AgentConfig) private _agents;
+    mapping(address => bool) private _vendors;
+    mapping(address => mapping(address => bool)) private _agentVendors;
+    mapping(address => BrakeCause) public override brakeCause;
+    mapping(address => mapping(address => uint256)) public override paidCumulative;
+    mapping(address => Spend) private _spend;
+
+    constructor(address asset_, address vault_, address owner_) EIP712("Float402", "1") {
+        if (owner_ == address(0) || IERC4626(vault_).asset() != asset_) revert InvalidConfig();
+        asset = asset_;
+        vault = vault_;
+        owner = owner_;
+        emit OwnershipTransferred(address(0), owner_);
+    }
+
+    modifier onlyOwner() {
+        if (msg.sender != owner) revert NotOwner();
+        _;
+    }
+
+    modifier onlyOperator() {
+        if (msg.sender != operator) revert NotOperator();
+        _;
+    }
+
+    function transferOwnership(address newOwner) external override onlyOwner {
+        if (newOwner == address(0)) revert InvalidConfig();
+        emit OwnershipTransferred(owner, newOwner);
+        owner = newOwner;
+    }
+
+    function setRoles(address operator_, address sentinel_) external override onlyOwner {
+        operator = operator_;
+        sentinel = sentinel_;
+        emit RolesSet(operator_, sentinel_);
+    }
+
+    function setAgent(address agent, AgentConfig calldata cfg) external override onlyOwner {
+        if (agent == address(0)) revert InvalidConfig();
+        if (cfg.dailyLimit != 0) {
+            if (cfg.perReceiptMax == 0 || cfg.perReceiptMax > cfg.hourlyLimit || cfg.hourlyLimit > cfg.dailyLimit) {
+                revert InvalidConfig();
+            }
+        }
+        floatTarget = floatTarget - _agents[agent].dailyLimit + cfg.dailyLimit;
+        _agents[agent] = cfg;
+        emit AgentSet(agent, cfg.dailyLimit, cfg.hourlyLimit, cfg.perReceiptMax, cfg.agentId);
+    }
+
+    function agentConfig(address agent) external view override returns (AgentConfig memory) {
+        return _agents[agent];
+    }
+
+    function setVendor(address vendor, bool allowed) external override onlyOwner {
+        _vendors[vendor] = allowed;
+        emit VendorSet(vendor, allowed);
+    }
+
+    function setAgentVendor(address agent, address vendor, bool allowed) external override onlyOwner {
+        _agentVendors[agent][vendor] = allowed;
+        emit AgentVendorSet(agent, vendor, allowed);
+    }
+
+    function isVendorAllowed(address agent, address vendor) public view override returns (bool) {
+        return _vendors[vendor] && _agentVendors[agent][vendor];
+    }
+
+    function setPriceGate(address feed, uint16 maxDeviationBps, uint32 maxStaleness) external override onlyOwner {
+        if (feed == address(0)) {
+            maxDeviationBps = 0;
+            maxStaleness = 0;
+        } else if (maxDeviationBps == 0 || maxDeviationBps > BPS || maxStaleness == 0) {
+            revert InvalidConfig();
+        }
+        priceGate = PriceGateConfig(feed, maxDeviationBps, maxStaleness);
+        emit PriceGateSet(feed, maxDeviationBps, maxStaleness);
+    }
+
+    /// @dev Isolate both calls and ABI decoding so even malformed feed responses are caught by priceGateStatus.
+    function readPriceFeed() external view returns (uint8 decimals, int256 answer, uint256 updatedAt) {
+        IFloat402PriceFeed feed = IFloat402PriceFeed(priceGate.feed);
+        decimals = feed.decimals();
+        (, answer,, updatedAt,) = feed.latestRoundData();
+    }
+
+    function priceGateStatus() public view override returns (bool ok, uint256 deviationBps) {
+        PriceGateConfig memory gate = priceGate;
+        if (gate.feed == address(0)) return (true, 0);
+        try this.readPriceFeed() returns (uint8 decimals, int256 answer, uint256 updatedAt) {
+            if (
+                answer <= 0 || updatedAt == 0 || updatedAt > block.timestamp
+                    || block.timestamp - updatedAt > gate.maxStaleness
+            ) {
+                return (false, type(uint256).max);
+            }
+            deviationBps = _deviationBps(uint256(answer), decimals);
+            return (deviationBps <= gate.maxDeviationBps, deviationBps);
+        } catch {
+            return (false, type(uint256).max);
+        }
+    }
+
+    function _deviationBps(uint256 price, uint8 decimals) private pure returns (uint256) {
+        if (decimals < 4) {
+            uint256 peg = 10 ** uint256(decimals);
+            uint256 delta = price > peg ? price - peg : peg - price;
+            uint256 scale = BPS / peg;
+            return delta > type(uint256).max / scale ? type(uint256).max : delta * scale;
+        }
+        // One basis point is 10**(decimals - 4) feed units. If that cannot fit,
+        // every positive int256 price is strictly between zero and one basis point.
+        if (decimals > 81) return BPS - 1;
+        uint256 unitsPerBps = 10 ** uint256(decimals - 4);
+        uint256 priceBps = price / unitsPerBps;
+        if (priceBps >= BPS) return priceBps - BPS;
+        return BPS - Math.ceilDiv(price, unitsPerBps);
+    }
+
+    function pokePriceGate() external override returns (bool paused) {
+        if (!paymentsPaused) {
+            (bool ok, uint256 deviationBps) = priceGateStatus();
+            if (!ok) {
+                paymentsPaused = true;
+                emit PaymentsPaused(msg.sender, deviationBps);
+            }
+        }
+        return paymentsPaused;
+    }
+
+    function resumePayments() external override onlyOwner {
+        (bool ok,) = priceGateStatus();
+        if (!ok) revert GateStillFailing();
+        if (paymentsPaused) {
+            paymentsPaused = false;
+            emit PaymentsResumed(msg.sender);
+        }
+    }
+
+    function brake(address agent) external override {
+        if (msg.sender != owner && msg.sender != sentinel) revert NotSentinelOrOwner();
+        if (brakeCause[agent] == BrakeCause.None) {
+            _brake(agent, msg.sender == owner ? BrakeCause.Owner : BrakeCause.Sentinel, 0);
+        }
+    }
+
+    function _brake(address agent, BrakeCause cause, uint256 attemptedAmount) private {
+        brakeCause[agent] = cause;
+        emit AgentBraked(agent, cause, msg.sender, attemptedAmount);
+    }
+
+    function unbrake(address agent) external override onlyOwner {
+        if (brakeCause[agent] != BrakeCause.None) {
+            delete brakeCause[agent];
+            emit AgentUnbraked(agent, msg.sender);
+        }
+    }
+
+    function hashReceipt(Receipt calldata r) public view override returns (bytes32) {
+        return _hashTypedDataV4(
+            keccak256(abi.encode(RECEIPT_TYPEHASH, r.agent, r.vendor, r.cumulative, r.requestHash, r.deadline))
+        );
+    }
+
+    function spentInDay(address agent) public view override returns (uint256) {
+        Spend storage spend = _spend[agent];
+        return spend.lastPaidAt / 1 days == block.timestamp / 1 days ? spend.dayAmount : 0;
+    }
+
+    function spentInHour(address agent) public view override returns (uint256) {
+        Spend storage spend = _spend[agent];
+        return spend.lastPaidAt / 1 hours == block.timestamp / 1 hours ? spend.hourAmount : 0;
+    }
+
+    function _paymentsOpen() private view returns (bool) {
+        if (paymentsPaused) return false;
+        (bool ok,) = priceGateStatus();
+        return ok;
+    }
+
+    function _remaining(uint256 limit, uint256 used) private pure returns (uint256) {
+        return limit > used ? limit - used : 0;
+    }
+
+    function available(address agent, address vendor) external view override returns (uint256) {
+        AgentConfig storage cfg = _agents[agent];
+        if (
+            cfg.dailyLimit == 0 || !isVendorAllowed(agent, vendor) || brakeCause[agent] != BrakeCause.None
+                || !_paymentsOpen()
+        ) {
+            return 0;
+        }
+        uint256 dailyLeft = _remaining(cfg.dailyLimit, spentInDay(agent));
+        uint256 hourlyLeft = _remaining(cfg.hourlyLimit, spentInHour(agent));
+        return Math.min(Math.min(dailyLeft, hourlyLeft), Math.min(cfg.perReceiptMax, floatBalance()));
+    }
+
+    function _receiptIncrement(Receipt calldata r, bytes calldata signature) private view returns (uint256) {
+        (address signer, ECDSA.RecoverError err,) = ECDSA.tryRecover(hashReceipt(r), signature);
+        if (err != ECDSA.RecoverError.NoError || signer != r.agent) revert InvalidSignature();
+        if (block.timestamp > r.deadline) revert ReceiptExpired();
+        AgentConfig storage cfg = _agents[r.agent];
+        if (cfg.dailyLimit == 0) revert UnknownAgent();
+        if (!isVendorAllowed(r.agent, r.vendor)) revert VendorNotAllowed();
+        uint256 previous = paidCumulative[r.agent][r.vendor];
+        if (r.cumulative <= previous) revert NothingToPay();
+        uint256 increment = r.cumulative - previous;
+        if (increment > cfg.perReceiptMax) revert OverReceiptMax();
+        return increment;
+    }
+
+    function redeem(Receipt calldata r, bytes calldata signature)
+        external
+        override
+        nonReentrant
+        returns (uint256 paid)
+    {
+        paid = _receiptIncrement(r, signature);
+        if (!_paymentsOpen()) revert PaymentsArePaused();
+        BrakeCause cause = brakeCause[r.agent];
+        if (cause != BrakeCause.None) revert AgentIsBraked(cause);
+
+        AgentConfig storage cfg = _agents[r.agent];
+        uint256 dayAmount = spentInDay(r.agent) + paid;
+        if (dayAmount > cfg.dailyLimit) revert OverDailyLimit();
+        uint256 hourAmount = spentInHour(r.agent) + paid;
+        if (hourAmount > cfg.hourlyLimit) {
+            _brake(r.agent, BrakeCause.Velocity, paid);
+            return 0;
+        }
+        if (floatBalance() < paid) revert InsufficientFloat();
+
+        paidCumulative[r.agent][r.vendor] = r.cumulative;
+        // Both totals are bounded by the uint128 limits checked above.
+        _spend[r.agent] = Spend(block.timestamp, uint128(dayAmount), uint128(hourAmount));
+        IERC20(asset).safeTransfer(r.vendor, paid);
+        emit Redeemed(r.agent, r.vendor, r.cumulative, paid, r.requestHash);
+    }
+
+    function fund(uint256 assets) external override nonReentrant {
+        IERC20(asset).safeTransferFrom(msg.sender, address(this), assets);
+        emit Funded(msg.sender, assets);
+    }
+
+    function floatBalance() public view override returns (uint256) {
+        return IERC20(asset).balanceOf(address(this));
+    }
+
+    function vaultShares() public view override returns (uint256) {
+        return IERC4626(vault).balanceOf(address(this));
+    }
+
+    function vaultAssets() public view override returns (uint256) {
+        return IERC4626(vault).previewRedeem(vaultShares());
+    }
+
+    function totalValue() public view override returns (uint256) {
+        return floatBalance() + vaultAssets();
+    }
+
+    function freeAssets() public view override returns (uint256) {
+        return _remaining(totalValue(), encumbered);
+    }
+
+    function sweep(uint256 assets) external override onlyOperator nonReentrant {
+        uint256 cash = floatBalance();
+        if (assets > cash || cash - assets < floatTarget) revert BelowFloatTarget();
+        IERC20(asset).forceApprove(vault, assets);
+        uint256 shares = IERC4626(vault).deposit(assets, address(this));
+        emit Swept(assets, shares);
+    }
+
+    function refill(uint256 assets) external override onlyOperator nonReentrant {
+        IERC4626(vault).withdraw(assets, address(this), address(this));
+        emit Refilled(assets);
+    }
+
+    function ownerWithdraw(address to, uint256 assets) external override onlyOwner nonReentrant {
+        if (assets > freeAssets()) revert ExceedsFree();
+        if (assets > floatBalance()) revert InsufficientFloat();
+        IERC20(asset).safeTransfer(to, assets);
+        emit OwnerWithdrawn(to, assets);
+    }
+}
