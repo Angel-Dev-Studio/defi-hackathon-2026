@@ -150,7 +150,7 @@
     "name": "referenceOracle",
     "inputs": [
       {
-        "name": "marketId",
+        "name": "",
         "type": "bytes32",
         "internalType": "bytes32"
       }
@@ -180,36 +180,36 @@
         "internalType": "address"
       }
     ],
-    "stateMutability": "pure"
+    "stateMutability": "view"
   },
   {
     "type": "function",
     "name": "sentinelTrip",
     "inputs": [
       {
-        "name": "",
+        "name": "marketId",
         "type": "bytes32",
         "internalType": "bytes32"
       }
     ],
     "outputs": [
       {
-        "name": "",
+        "name": "cause",
         "type": "uint8",
         "internalType": "enum TripCause"
       },
       {
-        "name": "",
+        "name": "withdrawn",
         "type": "uint256",
         "internalType": "uint256"
       },
       {
-        "name": "",
+        "name": "shortfall",
         "type": "uint256",
         "internalType": "uint256"
       }
     ],
-    "stateMutability": "pure"
+    "stateMutability": "nonpayable"
   },
   {
     "type": "function",
@@ -239,13 +239,13 @@
     "name": "setSentinel",
     "inputs": [
       {
-        "name": "",
+        "name": "newSentinel",
         "type": "address",
         "internalType": "address"
       }
     ],
     "outputs": [],
-    "stateMutability": "pure"
+    "stateMutability": "nonpayable"
   },
   {
     "type": "function",
@@ -408,11 +408,6 @@
       }
     ],
     "anonymous": false
-  },
-  {
-    "type": "error",
-    "name": "NotImplemented",
-    "inputs": []
   },
   {
     "type": "error",
