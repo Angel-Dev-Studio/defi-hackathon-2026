@@ -1,0 +1,12 @@
+{
+  "name": "lienlink-relayer-lite",
+  "private": true,
+  "type": "module",
+  "description": "Hand-delivery of Avalanche ICM (Teleporter v1) messages using the public Glacier signature aggregator. Backup for the managed relayer.",
+  "scripts": {
+    "relay": "node relay.mjs"
+  },
+  "dependencies": {
+    "viem": "^2.21.0"
+  }
+}
