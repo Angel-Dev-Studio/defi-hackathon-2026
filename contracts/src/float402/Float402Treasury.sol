@@ -10,6 +10,7 @@ import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {Float402Receivables} from "./Float402Receivables.sol";
 import {IERC8004Reputation} from "./IERC8004Reputation.sol";
+import {IFloat402Collateral} from "./IFloat402Collateral.sol";
 import {IFloat402Credit} from "./IFloat402Credit.sol";
 import {IFloat402Receivables} from "./IFloat402Receivables.sol";
 import {IFloat402Settlement} from "./IFloat402Settlement.sol";
@@ -21,10 +22,11 @@ interface IFloat402PriceFeed {
 }
 
 /// @notice Pays agent receipts in cash or issues transferable claims backed by cash and ERC-4626 shares.
-contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settlement, EIP712, ReentrancyGuard {
+contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settlement, IFloat402Collateral, EIP712, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     uint256 private constant BPS = 10_000;
+    uint256 public constant override MIN_VAULT_COVERAGE_BPS = 11_000;
     bytes32 public constant override RECEIPT_TYPEHASH =
         keccak256("Receipt(address agent,address vendor,uint256 cumulative,bytes32 requestHash,uint64 deadline)");
 
@@ -263,7 +265,8 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
         }
         uint256 dailyLeft = _remaining(cfg.dailyLimit, spentInDay(agent));
         uint256 hourlyLeft = _remaining(cfg.hourlyLimit, spentInHour(agent));
-        return Math.min(Math.min(dailyLeft, hourlyLeft), Math.min(cfg.perReceiptMax, floatBalance()));
+        uint256 cap = Math.min(Math.min(dailyLeft, hourlyLeft), Math.min(cfg.perReceiptMax, floatBalance()));
+        return encumbered == 0 ? cap : Math.min(cap, freeAssets());
     }
 
     function _receiptIncrement(Receipt calldata r, bytes calldata signature) private view returns (uint256) {
@@ -440,6 +443,7 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
         if (assets > cash || cash - assets < floatTarget) revert BelowFloatTarget();
         IERC20(asset).forceApprove(vault, assets);
         uint256 shares = IERC4626(vault).deposit(assets, address(this));
+        if (!_covered(floatBalance(), vaultAssets())) revert CollateralBuffer();
         emit Swept(assets, shares);
     }
 
@@ -456,6 +460,42 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
         if (assets > freeAssets()) revert ExceedsFree();
         if (assets > floatBalance()) revert InsufficientFloat();
         IERC20(asset).safeTransfer(to, assets);
+        if (!_covered(floatBalance(), vaultAssets())) revert CollateralBuffer();
         emit OwnerWithdrawn(to, assets);
+    }
+
+    /// @dev Coverage rule (see IFloat402Collateral): healthy when no collateral sits in the vault (E <= cash) or
+    ///      vaultValue * 10_000 >= (E - cash) * MIN_VAULT_COVERAGE_BPS.
+    function _covered(uint256 cash, uint256 vaultValue) private view returns (bool) {
+        uint256 e = encumbered;
+        return e <= cash || vaultValue * BPS >= (e - cash) * MIN_VAULT_COVERAGE_BPS;
+    }
+
+    function collateralInVault() public view override returns (uint256) {
+        return _remaining(encumbered, floatBalance());
+    }
+
+    function vaultCoverageBps() external view override returns (uint256) {
+        uint256 cv = collateralInVault();
+        return cv == 0 ? type(uint256).max : vaultAssets() * BPS / cv;
+    }
+
+    function rebalanceNeeded() public view override returns (uint256) {
+        uint256 cv = collateralInVault();
+        if (cv == 0) return 0;
+        uint256 v = vaultAssets();
+        uint256 need = cv * MIN_VAULT_COVERAGE_BPS;
+        uint256 have = v * BPS;
+        if (have >= need) return 0;
+        return Math.min(Math.ceilDiv(need - have, MIN_VAULT_COVERAGE_BPS - BPS), Math.min(cv, v));
+    }
+
+    function rebalance() external override nonReentrant returns (uint256 pulled) {
+        uint256 needed = rebalanceNeeded();
+        if (needed == 0) return 0;
+        pulled = Math.min(needed, IERC4626(vault).maxWithdraw(address(this)));
+        if (pulled == 0) return 0;
+        IERC4626(vault).withdraw(pulled, address(this), address(this));
+        emit Rebalanced(msg.sender, pulled);
     }
 }
