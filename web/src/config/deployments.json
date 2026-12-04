@@ -1,0 +1,27 @@
+{
+  "cChain": {
+    "chainId": 43113,
+    "name": "Avalanche Fuji C-Chain",
+    "rpcUrl": "https://api.avax-test.network/ext/bc/C/rpc",
+    "explorer": "https://testnet.snowtrace.io",
+    "contracts": {
+      "TestUSDC": null,
+      "NavGuardOracle": null,
+      "LienReceiver": null,
+      "Morpho": null,
+      "AdaptiveCurveIrm": null
+    },
+    "marketId": null,
+    "lltv": "770000000000000000"
+  },
+  "l1": {
+    "chainId": null,
+    "name": "LienLink RWA L1 (permissioned)",
+    "rpcUrl": null,
+    "explorer": null,
+    "contracts": {
+      "PermissionedRWA": null,
+      "LienEscrow": null
+    }
+  }
+}
