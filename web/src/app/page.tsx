@@ -88,7 +88,7 @@ export default function Home() {
   const marketMissing = !config.cChain.marketId;
   return <main>
     <header className="topbar"><a className="brand" href="/" aria-label="LienLink home"><span className="brand-mark" aria-hidden="true"><i /><i /></span>LienLink<span className="brand-divider" /><span className="console-label">Collateral console</span></a>
-      <div className="testnet"><i />Fuji testnet <span>· tUSDC is a mock test token</span></div></header>
+      <div className="testnet"><i />Fuji testnet <span>· USDC is the hackathon test token · NAV, KYC and tBOND are test stand-ins</span></div></header>
     <div className="intro"><div><span className="eyebrow">Institutional assets. Connected liquidity.</span><h1>The asset never left its chain.<br /><span>The liquidity came from C-Chain.</span></h1></div>
       <div className="read-only"><span className="small-lock" aria-hidden="true" />Read-only overview<small>No wallet required</small></div></div>
     <div className="dashboard">
@@ -104,10 +104,10 @@ export default function Home() {
       <section className="network cchain-panel" aria-label="Fuji liquidity network">
         <NetworkHead network={config.cChain} title="Avalanche C-Chain (Fuji)" index="02" block={data.cChainBlock} now={now} />
         <Oracle state={data.oracle} now={now} />
-        <section className="card market" aria-labelledby="market-heading"><div className="card-heading"><h3 id="market-heading">Morpho Blue market</h3><span className="asset-tag">tUSDC / llBOND</span></div>
+        <section className="card market" aria-labelledby="market-heading"><div className="card-heading"><h3 id="market-heading">Morpho Blue market</h3><span className="asset-tag">USDC / llBOND</span></div>
           {marketMissing && <p className="market-notice">Market not deployed yet</p>}
-          <div className="market-metrics"><Metric label="Total supplied" state={supply} network={config.cChain} address={config.cChain.contracts.Morpho} decimals={6} symbol="tUSDC" />
-            <Metric label="Total borrowed" state={borrowed} network={config.cChain} address={config.cChain.contracts.Morpho} decimals={6} symbol="tUSDC" /></div>
+          <div className="market-metrics"><Metric label="Total supplied" state={supply} network={config.cChain} address={config.cChain.contracts.Morpho} decimals={6} symbol="USDC" />
+            <Metric label="Total borrowed" state={borrowed} network={config.cChain} address={config.cChain.contracts.Morpho} decimals={6} symbol="USDC" /></div>
           <div className="utilization"><span>Utilization <b>{usage === null ? "—" : usage === "Unavailable" ? usage : `${usage}%`}</b></span><span>LLTV <b>{fixed(BigInt(config.cChain.lltv), 16, 0)}%</b></span></div>
           <div className="util-track" aria-hidden="true"><span style={{ width: `${usage && usage !== "Unavailable" ? Math.min(100, Number(usage.replaceAll(",", ""))) : 0}%` }} /></div>
           <div className="receipt"><span>Collateral receipts <small>Non-transferable · llBOND</small></span><div>{data.receipts.data === undefined ? "—" : fixed(data.receipts.data, 18)}<small>{data.receipts.data === undefined ? emptyText(data.receipts, config.cChain, config.cChain.contracts.LienReceiver) : "llBOND total supply"}</small></div></div>

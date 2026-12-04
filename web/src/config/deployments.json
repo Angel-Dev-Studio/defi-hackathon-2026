@@ -5,7 +5,7 @@
     "rpcUrl": "https://api.avax-test.network/ext/bc/C/rpc",
     "explorer": "https://testnet.snowtrace.io",
     "contracts": {
-      "TestUSDC": null,
+      "LoanToken": "0x4B0a3494DfE605bEDD545c5c16e6282Ad79e562a",
       "NavGuardOracle": null,
       "LienReceiver": null,
       "Morpho": null,
