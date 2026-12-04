@@ -5,22 +5,18 @@ ana_dal: gelistirme
 katmanlar:
   - n: 0
     etiket: katman-0-bas
-    kapi: "{python} scripts/kapi.py test --match-path \"test/proofvault/K0_*\" && {python} scripts/kapi.py test --no-match-path \"test/proofvault/*\""
-    kartlar: [G0-01, G0-02]
+    kapi: "{python} scripts/kapi.py test --no-match-path \"test/proofvault/K2_*\""
+    kartlar: [G0-01, G0-02, G1-01, G1-02, G1-03, G1-04]
   - n: 1
     etiket: katman-1-bas
-    kapi: "{python} scripts/kapi.py test --no-match-path \"test/proofvault/K2_*\""
-    kartlar: [G1-01, G1-02, G1-03, G1-04]
-  - n: 2
-    etiket: katman-2-bas
     kapi: "{python} scripts/kapi.py test --no-match-path \"test/proofvault/K2_*\" && {python} scripts/kapi.py script script/DeployProofVault.s.sol && cd web && npm ci --no-audit --no-fund && npm run build"
     kartlar: [G1B-01, G1B-02]
-  - n: 3
-    etiket: katman-3-bas
+  - n: 2
+    etiket: katman-2-bas
     kapi: "{python} scripts/kapi.py test && {python} -I -B -m unittest discover -s keeper/tests"
     kartlar: [G2-01, G2-02, G2-03]
-  - n: 4
-    etiket: katman-4-bas
+  - n: 3
+    etiket: katman-3-bas
     kapi: "{python} scripts/kapi.py test && {python} -I -B -m unittest discover -s keeper/tests"
     kartlar: [G3-01]
 ---
@@ -30,8 +26,10 @@ katmanlar:
 Kural: bütün katman 0-1 testleri baştan yazıldı (şef), `katman-0-bas` etiketiyle başlar. Katman n'in kapısı 0..n testlerini koşar.
 Kapı yeşil olmadan katman n+1'in kartı dağıtılmaz. Etiketi kit atar (`katman-kapisi . <n> --kok plan --uygula`).
 
-Ürün katmanı ↔ kit numarası (kit tam sayı ister): **0 = K0**, **1 = K1**, **2 = K1b**, **3 = K2**, **4 = K3**. Kart id'leri ürün
-katmanını taşır (G1B-xx, G2-xx, G3-xx); etiketler kit numarasıyla (`katman-2-bas` = K1b başı).
+Ürün katmanı ↔ kit numarası (kit tam sayı ister): **0 = K0 + K1**, **1 = K1b**, **2 = K2**, **3 = K3**. Kart id'leri ürün
+katmanını taşır (G1-xx, G1B-xx, G2-xx, G3-xx); etiketler kit numarasıyla (`katman-1-bas` = K1b başı).
+Değişiklik (4 Ara ~17:35, şef 24 önerisi, hack şefi 2): K1 kartları K0 ile aynı anda `katman-0-bas`'tan dağıtıldı (testleri mock'lu,
+sahip dosyalar ayrık), bu yüzden K0 ve K1 tek kit katmanı (n=0, 6 kart, tek kapı). Entegrasyon testi de bu kapıda.
 
 Ortak notlar
 - Kapılar `scripts/kapi.py` üzerinden koşar: kitin geçici worktree'sine `contracts/lib`'i ana checkout'tan kopyalar, forge PATH'te
@@ -48,9 +46,7 @@ Ortak notlar
 | G0-02 | ProofVault ERC-4626 + tahsis denetimi | contracts/src/proofvault/ProofVault.sol | - | test/proofvault/K0_ProofVault.t.sol (19, mock'larla) |
 Şef dosyaları (hazır, değişmez): `IPolicyRegistry`, `IProofVault`, `IMarketAdapter`, `IRiskEngine`, `ICircuitBreaker`, `IProofVaultLens`,
 `ProofVaultTypes`, `test/proofvault/**`.
-Kapı: `forge test --match-path "test/proofvault/K0_*"` + eski testler yeşil · etiket sonra: `katman-1-bas`
-
-## Katman 1 · Morpho adaptörü, dinamik limit, devre kesici, denetim (K1)
+## K1 · Morpho adaptörü, dinamik limit, devre kesici, denetim (kit n=0, K0 ile aynı kapı)
 | Kart | Başlık | Sahip dosyalar | Bağımlı | Testler |
 |---|---|---|---|---|
 | G1-01 | MorphoMarketAdapter | contracts/src/proofvault/MorphoMarketAdapter.sol | - | K1_MorphoMarketAdapter.t.sol (7, gerçek Morpho) |
@@ -58,17 +54,18 @@ Kapı: `forge test --match-path "test/proofvault/K0_*"` + eski testler yeşil ·
 | G1-03 | CircuitBreaker | contracts/src/proofvault/CircuitBreaker.sol | - | K1_CircuitBreaker.t.sol (7) |
 | G1-04 | ProofVaultLens | contracts/src/proofvault/ProofVaultLens.sol | - | K1_ProofVaultLens.t.sol (3) |
 Kapı testi (sahipsiz): K1_ProofVaultIntegration.t.sol (6): 3 Morpho piyasası, gerçek yığın, fiyat düşüşü/kullanım tetikleri, kısmi çıkış.
-Kapı: `forge test --no-match-path "test/proofvault/K2_*"` (K2 dışı bütün testler) · etiket sonra: `katman-2-bas`
+Kit n=0 kapısı (K0 + K1): `forge test --no-match-path "test/proofvault/K2_*"` (K2 dışı bütün testler, eski testler dahil) · etiket
+sonra: `katman-1-bas`
 
-## Katman 1b · Deploy, frontend, demo (kit n=2)
+## Katman 1b · Deploy, frontend, demo (kit n=1)
 | Kart | Başlık | Sahip dosyalar | Bağımlı | Testler |
 |---|---|---|---|---|
 | G1B-01 | Fuji deploy + demo betiği | contracts/script/DeployProofVault.s.sol, DemoProofVault.s.sol | - | entegrasyon + yerel simülasyon |
 | G1B-02 | /proofvault ekranları | web/src/{app,lib,abi}/proofvault/** | - | `npm run build` |
 Sonra (şef + Serdar, kart değil): Fuji deploy, README §2/§3/§8.1/§13 ve hackathon.json güncellemesi, video (K10).
-Kapı: forge test (K2 dışı) + script simülasyonu + web build · etiket sonra: `katman-3-bas`
+Kapı: forge test (K2 dışı) + script simülasyonu + web build · etiket sonra: `katman-2-bas`
 
-## Katman 2 · Passkey, politika L1 + ICM, DT Cloud keeper, Jev risk analisti (kit n=3)
+## Katman 2 · Passkey, politika L1 + ICM, DT Cloud keeper, Jev risk analisti (kit n=2)
 | Kart | Başlık | Sahip dosyalar | Bağımlı | Testler |
 |---|---|---|---|---|
 | G2-01 | BAŞLIK: passkey, politika L1 + ICM, DT Cloud keeper | contracts/src/proofvault/l2/**, relayer/proofvault/** | - | bölününce yazılır |
@@ -76,12 +73,12 @@ Kapı: forge test (K2 dışı) + script simülasyonu + web build · etiket sonra
 | G2-03 | jev_keeper (Python, stdlib + cast) | keeper/jev_keeper.py, keeper/README.md | - | keeper/tests/test_jev_keeper.py (10, ağsız) |
 Jev testleri önceden yazıldı (şef, sahipsiz): `K2_JevSentinel.t.sol`, `keeper/tests/test_jev_keeper.py`. Şef dosyaları: `IJevSentinel`,
 `ICircuitBreakerSentinel`, `ProofVaultTypes` (Violation sonuna NotSentinel/NotAnalyst, TripCause sonuna AiSignal eklendi).
-`CircuitBreaker.sol` katman 1'de G1-03'ün, katman 2'de G2-02'nin: G1-03 yalnız `ICircuitBreaker`'ı yazar, "layer 2" bloğu iskelet kalır.
-Kit 1-2 kapıları `K2_*`'i dışlar (kırmızı Jev testleri erken kapıları kapatmasın); kit 3 kapısı hepsini + keeper testini koşar.
+`CircuitBreaker.sol` kit n=0'da G1-03'ün, n=2'de G2-02'nin: G1-03 yalnız `ICircuitBreaker`'ı yazar, "layer 2" bloğu iskelet kalır.
+Kit 0-1 kapıları `K2_*`'i dışlar (kırmızı Jev testleri erken kapıları kapatmasın); kit 2 kapısı hepsini + keeper testini koşar.
 G2-01 bölününce passkey/ICM testleri `K2_*` adıyla yazılır; kendi kartları `--match-contract` ile koşar (Jev testine bağlanmasın).
-Kapı: `forge test` (K0-K2) + `python -I -B -m unittest discover -s keeper/tests` · etiket sonra: `katman-4-bas`
+Kapı: `forge test` (K0-K2) + `python -I -B -m unittest discover -s keeper/tests` · etiket sonra: `katman-3-bas`
 
-## Katman 3 · eERC, Boundless (kit n=4, açılır-kapanır)
+## Katman 3 · eERC, Boundless (kit n=3, açılır-kapanır)
 Başlık kartı G3-01; yetişmezse README'de yol haritası.
 
 ## futures-sim iş listesi

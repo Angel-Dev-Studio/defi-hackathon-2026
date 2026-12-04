@@ -131,9 +131,9 @@ değiştirir ve raporda `katalog_guncelleme`ye yazar. Numara bir kez verilir. K�
 ## K09 · Test ve komutlar
 Özet: Bütün testler şefin; `contracts/test/proofvault/K0_*` ve `K1_*`; forge (Windows tam yol), ağsız; ajan testi değiştirmez.
 - Forge: `C:/Users/Serdar Arif/.foundry/bin/forge.exe` (PATH'te `forge`). Hepsi `contracts/` içinden.
-- Katman 0 kapısı: `forge test --match-path "test/proofvault/K0_*"`. Katman 1: `forge test --match-path "test/proofvault/K[01]_*"`.
+- K0 + K1 tek kit kapısı (n=0): `forge test --no-match-path "test/proofvault/K2_*"` (K0, K1, entegrasyon ve eski testler).
   Eski ürün: `forge test --no-match-path "test/proofvault/*"` yeşil kalmalı (LienLink, NavGuardOracle).
-- Katman 2 testleri `K2_*` önceden yazıldı (Jev, K11): kit 1-2 kapıları bunları `--no-match-path` ile dışlar, kit 3 kapısı kapsar.
+- Katman 2 testleri `K2_*` önceden yazıldı (Jev, K11): kit 0-1 kapıları bunları `--no-match-path` ile dışlar, kit 2 kapısı kapsar.
   Python keeper testi: `python -I -B -m unittest discover -s keeper/tests -v` (depo kökünden, ağsız).
 - Kart testi: kartın `testler` komutu (`--match-contract K0_PolicyRegistryTest` vb.).
 - Kart bağımsızlığı: kasa/risk/kesici/lens testleri `test/proofvault/mocks/` ile koşar; gerçek yığın yalnız
