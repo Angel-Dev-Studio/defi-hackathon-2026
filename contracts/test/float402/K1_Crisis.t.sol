@@ -509,7 +509,7 @@ contract K1_CrisisTest is Test {
         assertEq(usdc.balanceOf(address(p)), 0);
         // behaviour that is already fine: the redeem reverts cleanly and nothing is burned
         vm.startPrank(lp);
-        vm.expectPartialRevert(ERC4626.ERC4626ExceededMaxWithdraw.selector);
+        vm.expectPartialRevert(ERC4626.ERC4626ExceededMaxRedeem.selector);
         p.redeem(1e6, lp, lp);
         vm.stopPrank();
         assertEq(p.balanceOf(lp), LP_DEPOSIT);
@@ -524,7 +524,7 @@ contract K1_CrisisTest is Test {
         pv.setMaxLiquid(0);
         vm.startPrank(netVendor);
         IERC721(address(rcv)).approve(address(p), id);
-        vm.expectPartialRevert(ERC4626.ERC4626ExceededMaxWithdraw.selector);
+        vm.expectRevert(IFloat402ReceivablePool.InsufficientLiquidity.selector);
         p.sell(address(t), id, 0);
         vm.stopPrank();
         assertEq(IERC721(address(rcv)).ownerOf(id), netVendor, "token stays with the vendor");
@@ -1100,10 +1100,9 @@ contract K1_CrisisTest is Test {
         t.ownerWithdraw(cfo, 0); // zero is a harmless no-op
     }
 
-    // FINDING: a pay-now (cash) redeem only checks floatBalance(); it ignores `encumbered`. Cash payments can spend the same
-    // dollars that back outstanding receivables, so cash + vault claim can fall BELOW encumbered with no vault loss at all.
-    // (Term receivables correctly check freeAssets() before they are created; the pool's sell() guard TreasuryUnderwater only
-    // protects future purchases, not claims already issued.)
+    // FIXED (d605794): a pay-now (cash) redeem used to check only floatBalance() and ignore `encumbered`, so cash payments
+    // could spend the dollars backing outstanding receivables. The cash path now also reverts ExceedsFree when
+    // paid > freeAssets(); this test pins that guard: the 11th payment fits, the 12th would eat the promised 10 and reverts.
     function test_crisis_FINDING_cashVendorPayment_mustNotSpendCashThatBacksReceivables() public {
         uint256 id = _receivable(PER_RECEIPT); // 10 USDC is promised to the holder
         assertEq(t.encumbered(), PER_RECEIPT);
@@ -1115,8 +1114,9 @@ contract K1_CrisisTest is Test {
         _warp(DAY0 + 1 days + 1 hours);
         _payCash(5);
         _warp(DAY0 + 1 days + 2 hours);
-        _payCash(2); // the 12th payment takes the last 10 that backed the receivable
-        assertGe(t.totalValue(), t.encumbered(), "FINDING: cash payments spent the money promised to the receivable holder");
+        _payCash(1); // the 11th payment still fits inside freeAssets
+        _expectRedeemRevert(abi.encodeWithSelector(IFloat402Treasury.ExceedsFree.selector), cashVendor, cashCum + PER_RECEIPT); // the 12th would take the last 10 that backs the receivable
+        assertGe(t.totalValue(), t.encumbered(), "cash payments must not spend the money promised to the receivable holder");
         assertTrue(rcv.exists(id));
     }
 
