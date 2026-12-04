@@ -14,7 +14,7 @@ katmanlar:
   - n: 2
     etiket: katman-2-bas
     kapi: "{python} scripts/kapi.py test && {python} -I -B -m unittest discover -s keeper/tests"
-    kartlar: [G2-01, G2-02, G2-03]
+    kartlar: [G2-01, G2-02, G2-03, G2-04]
   - n: 3
     etiket: katman-3-bas
     kapi: "{python} scripts/kapi.py test && {python} -I -B -m unittest discover -s keeper/tests"
@@ -70,8 +70,9 @@ Kapı: forge test (K2 dışı) + script simülasyonu + web build · etiket sonra
 | Kart | Başlık | Sahip dosyalar | Bağımlı | Testler |
 |---|---|---|---|---|
 | G2-01 | BAŞLIK: passkey, politika L1 + ICM, DT Cloud keeper | contracts/src/proofvault/l2/**, relayer/proofvault/** | - | bölününce yazılır |
-| G2-02 | JevSentinel + CircuitBreaker sentinel eki (K11) | contracts/src/proofvault/JevSentinel.sol, CircuitBreaker.sol | - | K2_JevSentinel.t.sol (13) + K1_CircuitBreaker yeşil kalır |
+| G2-02 | JevSentinel + CircuitBreaker sentinel eki (K11) + çekim revert P0 | contracts/src/proofvault/JevSentinel.sol, CircuitBreaker.sol | - | K2_JevSentinel.t.sol (14) + K1_CircuitBreaker yeşil kalır |
 | G2-03 | jev_keeper (Python, stdlib + cast) | keeper/jev_keeper.py, keeper/README.md | - | keeper/tests/test_jev_keeper.py (10, ağsız) |
+| G2-04 | Web: ProofVault ana sayfa + Jev paneli | web/src/app/page.tsx, web/src/app/proofvault/**, web/src/lib/proofvault/{jev,config,use-audit-feed,labels}.ts, web/src/abi/proofvault/JevSentinel.json | - | web/src/lib/proofvault/jev.test.ts (6) + lint + build |
 Jev testleri önceden yazıldı (şef, sahipsiz): `K2_JevSentinel.t.sol`, `keeper/tests/test_jev_keeper.py`. Şef dosyaları: `IJevSentinel`,
 `ICircuitBreakerSentinel`, `ProofVaultTypes` (Violation sonuna NotSentinel/NotAnalyst, TripCause sonuna AiSignal eklendi).
 `CircuitBreaker.sol` kit n=0'da G1-03'ün, n=2'de G2-02'nin: G1-03 yalnız `ICircuitBreaker`'ı yazar, "layer 2" bloğu iskelet kalır.
