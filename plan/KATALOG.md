@@ -186,3 +186,16 @@ değiştirir ve raporda `katalog_guncelleme`ye yazar. Numara bir kez verilir. K�
 - Demo (K10'a eklenir, kart değil): eşik %70; Jev "Exit 0.81" → piyasa durur, JevDecision + denetim akışında model/güven/hash görünür.
 - İlişkili: K01, K02, K06, K07, K08
 - Son güncelleyen: şef
+
+## F1 · Float402 hazinesi (ajan bütçesi, makbuz ödemesi, Harcama Kapısı, Fiyat Kapısı)
+- Şartname: `contracts/src/float402/IFloat402Treasury.sol` NatSpec (redeem kontrol sırası dahil). Testler `contracts/test/float402/F1_Treasury.t.sol`.
+- x402 `batch-settlement` şemasının zincir üstü kredi destekli bağlaması: güven çapası aracı değil, kurallı hazine.
+- Para: nakit çekmecesi (floatTarget = aktif günlük limitlerin toplamı) + ProofVault payı (sweep/refill, operatör).
+- Hız aşımı geri dönmez: ajan frenlenir, ödeme yapılmaz, makbuz geçerli kalır (sahip inceleyip freni çözer).
+- Mimari: `../hazirlik/FLOAT402-MIMARI.md` (repo dışı, şef notu).
+- Son güncelleyen: şef 6
+
+## F5 · Float402 x402 bağlaması (TypeScript)
+- Şartname: kart F-04 + `x402/test/float402.test.ts`. Biçim x402 v2 (PAYMENT-REQUIRED / PAYMENT-SIGNATURE / PAYMENT-RESPONSE, base64 JSON).
+- Şema `float402`; makbuz özeti F1 ile aynı (ortak test vektörü). Teslim kanıtı: istek/yanıt özet zinciri.
+- Son güncelleyen: şef 6
