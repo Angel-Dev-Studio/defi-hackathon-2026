@@ -136,6 +136,10 @@ contract ProofVault is ERC4626, ReentrancyGuard, IProofVault {
             }
         }
         if (config.paused) revert PolicyViolation(Violation.MarketPaused);
+        ICircuitBreaker breaker = ICircuitBreaker(registry.breaker());
+        if (address(breaker).code.length != 0 && breaker.check(marketId) != TripCause.None) {
+            revert PolicyViolation(Violation.TripConditionActive);
+        }
 
         uint256 reserve = idle();
         if (assets > reserve) revert PolicyViolation(Violation.InsufficientIdle);

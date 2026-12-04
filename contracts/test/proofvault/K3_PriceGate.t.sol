@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import {K1_ProofVaultIntegrationTest} from "./K1_ProofVaultIntegration.t.sol";
 import {MockOracle} from "./mocks/MockTokens.sol";
+import {ICircuitBreaker} from "../../src/proofvault/ICircuitBreaker.sol";
 import "../../src/proofvault/ProofVaultTypes.sol";
 
 /// @dev Reference feed that is down (reverts on every read).
@@ -59,7 +60,7 @@ contract K3_PriceGateTest is K1_ProofVaultIntegrationTest {
     function test_setReference_storedAndEmitted() public {
         refFeed = new MockOracle(10e24);
         vm.expectEmit(true, false, false, true, address(cb));
-        emit ReferenceOracleSetMirror(LOW, address(refFeed), 200, admin);
+        emit ICircuitBreaker.ReferenceOracleSet(LOW, address(refFeed), 200, admin);
         vm.prank(admin);
         cb.setReferenceOracle(LOW, address(refFeed), 200);
         (address o, uint16 bps) = cb.referenceOracle(LOW);
@@ -67,7 +68,6 @@ contract K3_PriceGateTest is K1_ProofVaultIntegrationTest {
         assertEq(bps, 200);
     }
 
-    event ReferenceOracleSetMirror(bytes32 indexed marketId, address oracle, uint16 maxDeviationBps, address indexed by);
 
     // ---- the problem, reproduced: no gate -> money goes into a market whose oracle lies
 
@@ -131,7 +131,7 @@ contract K3_PriceGateTest is K1_ProofVaultIntegrationTest {
         refFeed.setPrice(1e24);
 
         vm.expectEmit(true, false, false, true, address(cb));
-        emit TrippedMirror(LOW, TripCause.OracleDeviation, 10e24, 1e24, 0, keeper);
+        emit ICircuitBreaker.Tripped(LOW, TripCause.OracleDeviation, 10e24, 1e24, 0, keeper);
         vm.prank(keeper);
         (TripCause c, uint256 w, uint256 s) = cb.poke(LOW);
         assertEq(uint8(c), uint8(TripCause.OracleDeviation));
@@ -141,14 +141,6 @@ contract K3_PriceGateTest is K1_ProofVaultIntegrationTest {
         assertLe(vault.allocation(LOW), 2);
     }
 
-    event TrippedMirror(
-        bytes32 indexed marketId,
-        TripCause cause,
-        uint256 price,
-        uint256 refPrice,
-        uint256 utilizationBps,
-        address indexed caller
-    );
 
     function test_gate_priorityOverPriceDrop() public {
         _bindRef(10e24, 200);

@@ -23,7 +23,8 @@ enum Violation {
     StressBudgetExceeded,
     // ---- layer 2 · Jev risk analyst (K11), appended: earlier codes keep their numbers
     NotSentinel,
-    NotAnalyst
+    NotAnalyst,
+    TripConditionActive
 }
 
 /// @notice Reason code of every money movement (event `AuditMove`, K07).
@@ -59,7 +60,8 @@ enum TripCause {
     None,
     PriceDrop,
     Utilization,
-    AiSignal // layer 2 (K11): JevSentinel Exit via CircuitBreaker.sentinelTrip; never returned by check()
+    AiSignal, // layer 2 (K11): JevSentinel Exit via CircuitBreaker.sentinelTrip; never returned by check()
+    OracleDeviation
 }
 
 /// @notice Global policy, all values in basis points of vault total assets (or of price / utilization).
