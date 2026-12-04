@@ -228,8 +228,9 @@ class FakeChain:
     """Chain object the adapter talks to. Writes change the state like the treasury would."""
 
     def __init__(self, *, now=NOW, cash=1_000, target=1_000, withdrawable=10_000, created=(), settled=(),
-                 agents=None, fail=()):
+                 agents=None, fail=(), encumbered=0, vault_value=0):
         self.now, self.cash, self.target, self.withdrawable = now, cash, target, withdrawable
+        self.enc, self.vault_value = encumbered, vault_value  # K-02b: E and V of the collateral rule
         self.created, self.settled = list(created), list(settled)
         self.agent_map = {k: dict(v) for k, v in (agents or {}).items()}
         self.fail, self.writes = set(fail), []
@@ -245,6 +246,26 @@ class FakeChain:
 
     def vault_withdrawable(self):
         return self.withdrawable
+
+    def encumbered(self):
+        return self.enc
+
+    def vault_assets(self):
+        return self.vault_value
+
+    def rebalance_needed(self):
+        cv = max(0, self.enc - self.cash)
+        if cv == 0 or self.vault_value * 10_000 >= cv * 11_000:
+            return 0
+        x = -(-(cv * 11_000 - self.vault_value * 10_000) // 1_000)  # ceil
+        return min(x, cv, self.vault_value)
+
+    def rebalance(self):
+        tx = self._write("rebalance", None)
+        pulled = min(self.rebalance_needed(), self.withdrawable)
+        self.cash, self.vault_value, self.withdrawable = (
+            self.cash + pulled, self.vault_value - pulled, self.withdrawable - pulled)
+        return tx
 
     def receivable_events(self):
         return list(self.created), list(self.settled)
@@ -275,7 +296,11 @@ class FakeChain:
 
     def sweep(self, assets):
         tx = self._write("sweep", assets)
-        self.cash, self.withdrawable = self.cash - assets, self.withdrawable + assets
+        cash, vault = self.cash - assets, self.vault_value + assets
+        cv = max(0, self.enc - cash)
+        if cv != 0 and vault * 10_000 < cv * 11_000:
+            raise RuntimeError("CollateralBuffer")  # what the treasury does (K-02)
+        self.cash, self.vault_value, self.withdrawable = cash, vault, self.withdrawable + assets
         return tx
 
     def brake(self, agent):
@@ -348,6 +373,128 @@ class Adapter(unittest.TestCase):
         self.assertIn("reverted", actions[0]["error"])
 
 
+def _healthy(enc, cash, vault):
+    """The K-02 coverage rule, written out independently of the keeper."""
+    cv = max(0, enc - cash)
+    return cv == 0 or vault * 10_000 >= cv * 11_000
+
+
+class CollateralRule(unittest.TestCase):
+    """Card K-02b: the keeper respects the 110% vault coverage rule (IFloat402Collateral)."""
+
+    def test_cap_is_the_largest_sweep_that_keeps_the_rule_brute_force(self):
+        f = _f()
+        for enc in range(0, 13):
+            for cash in range(0, 13):
+                for vault in range(0, 30):
+                    want = max((s for s in range(0, cash + 1) if _healthy(enc, cash - s, vault + s)), default=0)
+                    if not _healthy(enc, cash, vault):
+                        want = 0  # a broken rule allows no sweep at all (rebalance comes first)
+                    self.assertEqual(f.safe_sweep_cap(enc, cash, vault), want, (enc, cash, vault))
+
+    def test_rounding_edge_exactly_110_percent(self):
+        f = _f()
+        # E=2000, C=1500, V=600: CV=500, healthy. Sweeping 500 leaves C=1000, V=1100, CV=1000: 11,000,000 >= 11,000,000.
+        self.assertEqual(f.safe_sweep_cap(2_000, 1_500, 600), 500)
+        self.assertTrue(_healthy(2_000, 1_000, 1_100))
+        self.assertFalse(_healthy(2_000, 999, 1_101), "one more unit breaks the rule")
+        # V=550 sits exactly on 110% already: nothing more may go in.
+        self.assertEqual(f.safe_sweep_cap(2_000, 1_500, 550), 0)
+        self.assertEqual(f.safe_sweep_cap(2_000, 1_500, 549), 0, "broken rule: no sweep")
+
+    def test_no_encumbrance_means_no_limit(self):
+        f = _f()
+        self.assertEqual(f.safe_sweep_cap(0, 5_000, 0), 5_000)
+        self.assertEqual(f.safe_sweep_cap(4_000, 5_000, 0), 5_000, "E < C: the part above E is free, the rest still passes the 110% check")
+        self.assertEqual(f.float_plan(cash=5_000, target=1_000, withdrawable=0, encumbered=0, vault_assets=777),
+                         {"kind": "sweep", "assets": 4_000}, "E == 0 behaves exactly as before")
+
+    def test_float_plan_sizes_the_sweep_under_the_rule_or_skips(self):
+        f = _f()
+        sized = f.float_plan(cash=1_500, target=500, withdrawable=0, encumbered=2_000, vault_assets=600)
+        self.assertEqual(sized, {"kind": "sweep", "assets": 500})
+        skipped = f.float_plan(cash=1_500, target=500, withdrawable=0, encumbered=2_000, vault_assets=550)
+        self.assertEqual(skipped["kind"], "sweep_skipped")
+        self.assertEqual(skipped["assets"], 0)
+        self.assertEqual(skipped["wanted"], 1_000)
+        self.assertIn("collateral", skipped["reason"])
+        self.assertEqual(f.float_plan(cash=600, target=1_000, withdrawable=250, encumbered=2_000, vault_assets=10),
+                         {"kind": "refill", "assets": 250}, "refill is never limited by the rule")
+        self.assertIsNone(f.float_plan(cash=1_100, target=1_000, withdrawable=0, encumbered=2_000, vault_assets=0),
+                          "inside the band: nothing to do, nothing to skip")
+
+    def test_rebalance_is_called_when_needed_and_before_the_sweep(self):
+        f = _f()
+        # E=1000, C=100, V=900: CV=900 needs V >= 990 -> rebalanceNeeded = 900 (capped by V); all of it comes back.
+        chain = FakeChain(cash=100, target=100, encumbered=1_000, vault_value=900)
+        self.assertEqual(chain.rebalance_needed(), 900)
+        actions, out = _quiet(f.run_float402, chain, send=True, advisor=None)
+        self.assertEqual(chain.writes, [("rebalance", None)])
+        self.assertEqual((chain.cash, chain.vault_value), (1_000, 0))
+        self.assertEqual([(a["kind"], a["status"]) for a in actions], [("rebalance", "sent")])
+        self.assertEqual(actions[0]["assets"], 900)
+        self.assertIn("rebalance", out)
+
+    def test_rebalance_runs_after_brakes_and_before_settles_and_cash_ops(self):
+        f = _f()
+        chain = FakeChain(cash=100, target=100, encumbered=1_000, vault_value=900, created=[rc(1, NOW - 100, amount=50)],
+                          agents={A: stats(spent_hour=900, spent_day=900)})
+        _quiet(f.run_float402, chain, send=True, advisor=lambda *a: True)
+        self.assertEqual([w[0] for w in chain.writes][:3], ["brake", "rebalance", "settle"])
+
+    def test_rebalance_is_not_called_when_nothing_is_needed(self):
+        f = _f()
+        chain = FakeChain(cash=100, target=100, encumbered=1_000, vault_value=1_500)  # 15M >= 9.9M: healthy
+        self.assertEqual(chain.rebalance_needed(), 0)
+        actions, _ = _quiet(f.run_float402, chain, send=True, advisor=None)
+        self.assertEqual((chain.writes, actions), ([], []))
+
+    def test_sweep_amount_is_sized_so_the_post_sweep_state_is_healthy(self):
+        f = _f()
+        chain = FakeChain(cash=1_500, target=500, encumbered=2_000, vault_value=600)
+        actions, _ = _quiet(f.run_float402, chain, send=True, advisor=None)
+        self.assertEqual(chain.writes, [("sweep", 500)], "wanted 1,000, the rule allows 500; no reverting tx")
+        self.assertEqual(_brief(actions), [("sweep", 500, "sent")])
+        self.assertTrue(_healthy(chain.enc, chain.cash, chain.vault_value))
+
+    def test_sweep_is_skipped_with_a_reason_when_no_amount_is_safe(self):
+        f = _f()
+        chain = FakeChain(cash=1_500, target=500, encumbered=2_000, vault_value=550)
+        actions, out = _quiet(f.run_float402, chain, send=True, advisor=None)
+        self.assertEqual(chain.writes, [], "no transaction that would revert CollateralBuffer")
+        self.assertEqual(len(actions), 1)
+        self.assertEqual((actions[0]["kind"], actions[0]["status"]), ("sweep_skipped", "skipped"))
+        self.assertIn("collateral", actions[0]["reason"])
+        self.assertIn("skip", out.lower())
+        self.assertIn("collateral", out.lower())
+
+    def test_sweep_is_sized_after_the_rebalance_has_moved_the_state(self):
+        f = _f()
+        # E=2000, C=300, V=1500 (CV=1700 needs 1870 -> broken): rebalance pulls ceil((18.7M-15M)/1000)=1700 capped by V=1500.
+        chain = FakeChain(cash=300, target=300, encumbered=2_000, vault_value=1_500)
+        actions, _ = _quiet(f.run_float402, chain, send=True, advisor=None)
+        self.assertEqual(chain.writes, [("rebalance", None)])
+        self.assertEqual(chain.cash, 1_800)
+        self.assertEqual([a["kind"] for a in actions], ["rebalance", "sweep_skipped"])
+
+    def test_dry_run_plans_rebalance_and_a_sized_sweep_without_writing(self):
+        f = _f()
+        chain = FakeChain(cash=1_500, target=500, encumbered=2_000, vault_value=600)
+        actions, out = _quiet(f.run_float402, chain, send=False, advisor=None)
+        self.assertEqual(chain.writes, [])
+        self.assertEqual(_brief(actions), [("sweep", 500, "planned")])
+        self.assertIn("sweep 500", out)
+
+    def test_failed_rebalance_does_not_stop_the_run(self):
+        f = _f()
+        chain = FakeChain(cash=100, target=100, encumbered=1_000, vault_value=900, fail=[("rebalance", None)],
+                          created=[rc(1, NOW - 100, amount=50)])
+        actions, _ = _quiet(f.run_float402, chain, send=True, advisor=None)
+        self.assertEqual([w[0] for w in chain.writes][:2], ["rebalance", "settle"])
+        self.assertEqual(actions[0]["status"], "failed")
+        self.assertIn("reverted", actions[0]["error"])
+
+
 def _log(signature, topics, data_words, block=0x64):
     return {
         "address": T, "topics": [_keccak_hex(signature), *topics], "data": "0x" + "".join(data_words),
@@ -398,6 +545,9 @@ class FakeCast:
         self.reads = {
             (T, _calldata("floatBalance()")): word(1_234),
             (T, _calldata("floatTarget()")): word(1_000),
+            (T, _calldata("encumbered()")): word(2_000),
+            (T, _calldata("vaultAssets()")): word(600),
+            (T, _calldata("rebalanceNeeded()")): word(321),
             (T, _calldata("vault()")): aword(VAULT),
             (VAULT, _calldata("maxWithdraw(address)", T)): word(777),
             (T, _calldata("agentConfig(address)", A)): word(10_000) + word(1_000) + word(500) + word(42),
@@ -438,6 +588,9 @@ class Cast(unittest.TestCase):
         self.assertEqual(chain.block_time(), NOW)
         self.assertEqual(chain.float_balance(), 1_234)
         self.assertEqual(chain.float_target(), 1_000)
+        self.assertEqual(chain.encumbered(), 2_000)
+        self.assertEqual(chain.vault_assets(), 600)
+        self.assertEqual(chain.rebalance_needed(), 321)
         self.assertEqual(chain.vault_withdrawable(), 777, "vault.maxWithdraw(treasury): what refill can really pull")
         self.assertEqual(chain.agent_stats(A), {"dailyLimit": 10_000, "hourlyLimit": 1_000, "spentInHour": 900,
                                                 "spentInDay": 950, "brakeCause": 0})
@@ -457,9 +610,11 @@ class Cast(unittest.TestCase):
         self.assertEqual(chain.settle(7), TXH)
         self.assertEqual(chain.refill(55), TXH)
         self.assertEqual(chain.sweep(66), TXH)
+        self.assertEqual(chain.rebalance(), TXH)
         sends = [c for c in run.calls if c[:2] == ["cast", "send"]]
         self.assertEqual([c[2:5] for c in sends], [[T, "brake(address)", A], [T, "settle(uint256)", "7"],
-                                                   [T, "refill(uint256)", "55"], [T, "sweep(uint256)", "66"]])
+                                                   [T, "refill(uint256)", "55"], [T, "sweep(uint256)", "66"],
+                                                   [T, "rebalance()"]])
         self.assertTrue(all("--private-key" in c for c in sends))
 
     def test_configuration_errors_name_the_variable_before_any_call(self):
