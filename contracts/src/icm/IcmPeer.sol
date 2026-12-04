@@ -34,6 +34,7 @@ abstract contract IcmPeer is ITeleporterReceiver, Ownable2Step {
     }
 
     function setPeer(bytes32 chainId, address peer_) external onlyOwner {
+        _beforePeerChange(chainId, peer_);
         peerChainId = chainId;
         peer = peer_;
         emit PeerSet(chainId, peer_);
@@ -69,6 +70,8 @@ abstract contract IcmPeer is ITeleporterReceiver, Ownable2Step {
         );
         emit IcmSent(messageId, kind);
     }
+
+    function _beforePeerChange(bytes32 newChainId, address newPeer) internal virtual {}
 
     function _onPeerMessage(bytes calldata message) internal virtual;
 }
