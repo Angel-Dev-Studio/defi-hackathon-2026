@@ -56,6 +56,12 @@ const morphoAbi = parseAbi([
 ]);
 
 const STATUS = ["NORMAL", "STALE", "FUSED"];
+const LOCK = 1_000n * 10n ** 18n; // tBOND locked on the L1 (NAV $1 -> $1,000)
+const SUPPLY = 1_000n * 10n ** 6n; // lender USDC (hackathon faucet gives 1,000 per wallet per day)
+const BORROW = 600n * 10n ** 6n; // 60% LTV
+const SEIZE = 200n * 10n ** 18n; // receipts seized in the liquidation
+const FAUCET = "0x68Eb26CF201262cAd4cdE1749783027CD0b8b539"; // hackathon Fuji faucet (USDC + 0.1 AVAX)
+const faucetAbi = parseAbi(["function claim() returns (uint256)", "function nextClaimAt(address) view returns (uint256)"]);
 const log = existsSync(logPath) ? JSON.parse(readFileSync(logPath, "utf8")) : { steps: [] };
 const save = () => writeFileSync(logPath, JSON.stringify(log, null, 2) + "\n");
 
@@ -75,7 +81,7 @@ async function init() {
   const lDep = JSON.parse(readFileSync(join(depDir, `${L.chain.id}.json`), "utf8"));
   D = { ...cDep, ...lDep };
   D.mp = {
-    loanToken: cDep.TestUSDC,
+    loanToken: cDep.LoanToken,
     collateralToken: cDep.LienReceiver,
     oracle: cDep.NavGuardOracle,
     irm: cDep.AdaptiveCurveIrm,
@@ -92,6 +98,16 @@ async function init() {
 }
 
 const w = (chain, who) => walletFor(chain, keys[who].pk);
+
+/** Claim the hackathon faucet (1,000 USDC + 0.1 AVAX) unless this wallet already claimed in the last 24 h. */
+async function claimUsdc(who) {
+  const next = await C.client.readContract({ address: FAUCET, abi: faucetAbi, functionName: "nextClaimAt", args: [keys[who].addr] });
+  if (next > BigInt(Math.floor(Date.now() / 1000))) {
+    console.log(`  ${who} already claimed the hackathon faucet today`);
+    return;
+  }
+  await send(C, who, FAUCET, faucetAbi, "claim", [], `${who} claims 1,000 test USDC from the hackathon faucet`);
+}
 
 async function send(chain, who, address, abi, functionName, args, what, value) {
   const wallet = w(chain, who);
@@ -134,7 +150,7 @@ const steps = {
     // Gas for the demo actors on both chains (tiny; Fuji gas is cheap).
     for (const who of ["borrower", "liquidator", "outsider"]) {
       for (const [chain, amt] of [
-        [C, "0.05"],
+        [C, "0.03"],
         [L, "1"],
       ]) {
         const bal = await chain.client.getBalance({ address: keys[who].addr });
@@ -148,13 +164,13 @@ const steps = {
 
   async setup() {
     // Lender liquidity on C-Chain
-    await send(C, "issuer", D.TestUSDC, erc20, "faucet", [keys.issuer.addr, 100_000n * 10n ** 6n], "Lender mints 100,000 tUSDC (mock faucet)");
-    await send(C, "issuer", D.TestUSDC, erc20, "approve", [D.Morpho, 2n ** 255n], "Lender approves Morpho");
-    await send(C, "issuer", D.Morpho, morphoAbi, "supply", [D.mp, 100_000n * 10n ** 6n, 0n, keys.issuer.addr, "0x"], "Lender supplies 100,000 tUSDC to the LienLink market");
+    await claimUsdc("issuer");
+    await send(C, "issuer", D.LoanToken, erc20, "approve", [D.Morpho, 2n ** 255n], "Lender approves Morpho");
+    await send(C, "issuer", D.Morpho, morphoAbi, "supply", [D.mp, SUPPLY, 0n, keys.issuer.addr, "0x"], "Lender supplies 1,000 USDC (hackathon test USDC) to the LienLink market");
     // L1: KYC + issuance
     await send(L, "issuer", D.PermissionedRWA, rwaAbi, "setAllowed", [keys.borrower.addr, true], "Issuer allowlists the borrowing institution on the L1");
     await send(L, "issuer", D.PermissionedRWA, rwaAbi, "setAllowed", [keys.liquidator.addr, true], "Issuer allowlists a KYC'd liquidator on the L1");
-    await send(L, "issuer", D.PermissionedRWA, rwaAbi, "mint", [keys.borrower.addr, 100_000n * 10n ** 18n], "Issuer issues 100,000 tBOND to the institution on the L1");
+    await send(L, "issuer", D.PermissionedRWA, rwaAbi, "mint", [keys.borrower.addr, LOCK], "Issuer issues 1,000 tBOND to the institution on the L1");
     for (const who of ["borrower", "liquidator", "outsider"]) {
       const r = await send(L, "issuer", D.LienEscrow, escrowAbi, "syncKyc", [keys[who].addr], `L1 -> C-Chain: KYC status of ${who} (ICM)`);
       await relay(L, C, r, `KYC ${who}`);
@@ -164,15 +180,15 @@ const steps = {
   },
 
   async lock() {
-    await send(L, "borrower", D.PermissionedRWA, erc20, "approve", [D.LienEscrow, 100_000n * 10n ** 18n], "Institution approves the escrow on the L1");
-    const r = await send(L, "borrower", D.LienEscrow, escrowAbi, "lock", [100_000n * 10n ** 18n], "Institution locks 100,000 tBOND on its L1 (LIEN_OPENED over ICM)");
+    await send(L, "borrower", D.PermissionedRWA, erc20, "approve", [D.LienEscrow, LOCK], "Institution approves the escrow on the L1");
+    const r = await send(L, "borrower", D.LienEscrow, escrowAbi, "lock", [LOCK], "Institution locks 1,000 tBOND on its L1 (LIEN_OPENED over ICM)");
     await relay(L, C, r, "LIEN_OPENED");
   },
 
   async borrow() {
-    await send(C, "borrower", D.LienReceiver, erc20, "approve", [D.Morpho, 100_000n * 10n ** 18n], "Institution approves Morpho for its llBOND receipt");
-    await send(C, "borrower", D.Morpho, morphoAbi, "supplyCollateral", [D.mp, 100_000n * 10n ** 18n, keys.borrower.addr, "0x"], "Institution posts 100,000 llBOND as collateral on C-Chain");
-    await send(C, "borrower", D.Morpho, morphoAbi, "borrow", [D.mp, 60_000n * 10n ** 6n, 0n, keys.borrower.addr, keys.borrower.addr], "Institution borrows 60,000 tUSDC on C-Chain");
+    await send(C, "borrower", D.LienReceiver, erc20, "approve", [D.Morpho, LOCK], "Institution approves Morpho for its llBOND receipt");
+    await send(C, "borrower", D.Morpho, morphoAbi, "supplyCollateral", [D.mp, LOCK, keys.borrower.addr, "0x"], "Institution posts 1,000 llBOND as collateral on C-Chain");
+    await send(C, "borrower", D.Morpho, morphoAbi, "borrow", [D.mp, BORROW, 0n, keys.borrower.addr, keys.borrower.addr], "Institution borrows 600 USDC on C-Chain");
   },
 
   async navdrop() {
@@ -183,15 +199,15 @@ const steps = {
 
   async outsider() {
     // Simulated only (a reverted tx cannot be a demo transaction); shows the KYC gate.
-    await send(C, "issuer", D.TestUSDC, erc20, "faucet", [keys.outsider.addr, 100_000n * 10n ** 6n], "Outsider gets tUSDC to attempt a liquidation");
-    await send(C, "outsider", D.TestUSDC, erc20, "approve", [D.Morpho, 2n ** 255n], "Outsider approves Morpho");
+    await claimUsdc("outsider");
+    await send(C, "outsider", D.LoanToken, erc20, "approve", [D.Morpho, 2n ** 255n], "Outsider approves Morpho");
     try {
       await C.client.simulateContract({
         account: keys.outsider.addr,
         address: D.Morpho,
         abi: morphoAbi,
         functionName: "liquidate",
-        args: [D.mp, keys.borrower.addr, 20_000n * 10n ** 18n, 0n, "0x"],
+        args: [D.mp, keys.borrower.addr, SEIZE, 0n, "0x"],
       });
       console.log("  !! outsider liquidation would succeed (unexpected)");
     } catch (e) {
@@ -216,13 +232,13 @@ const steps = {
   },
 
   async liquidate() {
-    await send(C, "issuer", D.TestUSDC, erc20, "faucet", [keys.liquidator.addr, 100_000n * 10n ** 6n], "KYC'd liquidator gets tUSDC");
-    await send(C, "liquidator", D.TestUSDC, erc20, "approve", [D.Morpho, 2n ** 255n], "KYC'd liquidator approves Morpho");
-    await send(C, "liquidator", D.Morpho, morphoAbi, "liquidate", [D.mp, keys.borrower.addr, 20_000n * 10n ** 18n, 0n, "0x"], "KYC'd liquidator liquidates: seizes 20,000 llBOND on C-Chain");
+    await claimUsdc("liquidator");
+    await send(C, "liquidator", D.LoanToken, erc20, "approve", [D.Morpho, 2n ** 255n], "KYC'd liquidator approves Morpho");
+    await send(C, "liquidator", D.Morpho, morphoAbi, "liquidate", [D.mp, keys.borrower.addr, SEIZE, 0n, "0x"], "KYC'd liquidator liquidates: seizes 200 llBOND on C-Chain");
   },
 
   async redeem() {
-    const r = await send(C, "liquidator", D.LienReceiver, receiverAbi, "redeem", [20_000n * 10n ** 18n, keys.liquidator.addr], "Liquidator redeems 20,000 llBOND (REDEEM over ICM to the L1)");
+    const r = await send(C, "liquidator", D.LienReceiver, receiverAbi, "redeem", [SEIZE, keys.liquidator.addr], "Liquidator redeems 200 llBOND (REDEEM over ICM to the L1)");
     await relay(C, L, r, "REDEEM");
     const bal = await L.client.readContract({ address: D.PermissionedRWA, abi: erc20, functionName: "balanceOf", args: [keys.liquidator.addr] });
     console.log(`  liquidator tBOND on the L1: ${formatUnits(bal, 18)}`);
