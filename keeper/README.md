@@ -51,3 +51,49 @@ python -I -B -m unittest discover -s keeper/tests
 ```
 
 Testler için ağ, Cast veya Jev anahtarı gerekmez.
+
+---
+
+## Float402 hazine keeper'ı (`float402_keeper.py`)
+
+Float402 keeper tek çalıştırmada hazine sözleşmesi üzerinde üç görevi sabit sırayla yürütür:
+
+1. **Hız freni (`brake`):** Önce aktif ve henüz frenlenmemiş ajanların zincir üstü harcama hızını denetler. Yalnız kural tetiklendiğinde Jev'e danışır; Jev en az `%70` güvenle `Brake` derse ajanı frenler. Normal çalışmada hiçbir LLM çağrısı yapılmaz. Jev tek başına ya da kural tek başına keeper freni çektirmez (zincirdeki saatlik harcama kapısı zaten sert durdurucudur).
+2. **Vadesi gelen alacaklar (`settle`):** `ReceivableCreated` ve `ReceivableSettled` olaylarından vadesi dolmuş (`dueAt <= block.timestamp`) ve kapatılmamış alacakları en eskiden (`(dueAt, id)`) başlayarak sırayla öder.
+3. **Nakit çekmecesi bandı (`refill` / `sweep`):** Alacak ödemeleri nakit çekmecesinden çıktığı için bakiyeleri `settle` işlemlerinden **sonra** yeniden okur. Nakit `floatTarget` altındaysa farkı (ProofVault `maxWithdraw(treasury)` sınırına kadar) kasadan çekmeceye doldurur (`refill`). Nakit `floatTarget + buffer` bandının üstündeyse fazlayı `floatTarget` düzeyine kadar kasaya yatırır (`sweep`).
+
+### Hız kuralı (yalnız zincir görünümleriyle herkesçe doğrulanabilir)
+
+Pasif ajanlar (`dailyLimit == 0` veya `hourlyLimit == 0`) atlanır. Aktif ajanlarda önce `near_limit`, değilse `spike` kontrol edilir:
+
+- **Limide yakın (`near_limit`):** Bu saatteki harcama saatlik limitin en az `%80`'ine ulaştıysa (`spentInHour × 10_000 >= hourlyLimit × 8_000`).
+- **Ani sıçrama (`spike`):** UTC gününde en az `3` tam saat geçtiyse (`h = (now mod 86_400) // 3_600 >= 3`), günün önceki saatlerinde harcama varsa (`base = spentInDay - spentInHour > 0`), bu saatteki harcama önceki saatlerin ortalamasının en az `5` katıysa (`spentInHour × h >= 5 × base`) ve aynı zamanda saatlik limitin en az `%20`'siyse (`spentInHour × 10_000 >= hourlyLimit × 2_000`).
+
+### Ortam değişkenleri ve roller
+
+| Değişken | Değer |
+| --- | --- |
+| `RPC_URL` | Zorunlu. Hazine okuma, log tarama ve gönderim için RPC adresi. |
+| `FLOAT402_TREASURY` | Zorunlu. Float402Treasury sözleşme adresi. |
+| `FLOAT402_FROM_BLOCK` | Zorunlu. Hazine sözleşmesinin dağıtıldığı blok numarası (tek parçalı log taraması başlangıcı). |
+| `FLOAT402_SWEEP_BUFFER_BPS` | İsteğe bağlı (varsayılan `1000` = `%10`). Nakit çekmecesi üst bant payı (`[target, target + buffer]`). |
+| `FLOAT402_LOG_CHUNK` | İsteğe bağlı (varsayılan `2000`). `cast logs --query-size` blok dilimi büyüklüğü. |
+| `BOUNDLESS_API_KEY` | İsteğe bağlı. Doluysa hız danışmanı Jev'i Boundless üzerinden çağırır (`BOUNDLESS_MODEL` gerekir). |
+| `BOUNDLESS_MODEL` | Boundless model kimliği (`BOUNDLESS_API_KEY` varken zorunlu). |
+| `BOUNDLESS_BASE_URL` | İsteğe bağlı (varsayılan `https://api.boundlessapi.com/v1`). |
+| `JEV_PY` / `TYPESAFE_API_KEY` | İsteğe bağlı. Boundless anahtarı yokken yerel `jev.py` üzerinden hız danışmanı çağrısı. |
+| `PRIVATE_KEY` | Yalnız `--send` için zorunlu. Hesabın hazinede `operator` (`refill`, `sweep`) ve `sentinel` (`brake`) rollerine sahip olması gerekir; `settle` herkese açıktır. |
+
+### Kuru koşu ve gönderim
+
+Varsayılan mod kuru koşudur; yalnız planlanan eylemleri yazdırır ve zincire hiçbir işlem göndermez:
+
+```powershell
+python -B keeper/float402_keeper.py
+```
+
+İşlemleri zincire göndermek için açıkça `--send` verilir:
+
+```powershell
+python -B keeper/float402_keeper.py --send
+```
