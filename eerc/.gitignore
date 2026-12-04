@@ -1,0 +1,12 @@
+.cache/
+node_modules/
+artifacts/
+cache/
+typechain-types/
+generated-types/
+zkit/artifacts/
+vendor/EncryptedERC/circom/build/
+.env
+.env.*
+# Ava Labs audit PDFs (18 MB): read upstream at the pinned commit, see plan/raporlar/G3-02.md
+vendor/EncryptedERC/audit/*.pdf
