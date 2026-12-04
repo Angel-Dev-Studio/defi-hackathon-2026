@@ -641,8 +641,9 @@ contract K1_CrisisTest is Test {
         assertEq(usdc.balanceOf(netVendor) - 8_903_836, 0, "vendor got only the advance: the holdback went to the payer");
     }
 
-    // LIMITATION: the pool NAV values an open position at accrued entitled value; it has no impairment if the treasury cannot pay.
-    function test_crisis_treasuryInsolvent_poolNavNotImpaired_collectReverts() public {
+    // FIXED (K-02): the pool NAV used to value an open position at accrued entitled value even when the payer treasury could not
+    // pay (no write-down, first LP out was whole). Now the position is valued at accrued * min(1, totalValue / encumbered).
+    function test_crisis_treasuryInsolvent_poolNavWrittenDown_collectReverts() public {
         _bigAgent(600e6);
         vm.prank(poolAdmin);
         p.setTreasury(address(t), true, 10_000e6);
@@ -657,7 +658,8 @@ contract K1_CrisisTest is Test {
         t.settle(a); // someone else's claim drains the remaining cash first
         vm.expectRevert();
         p.collect(address(t), b);
-        assertEq(p.totalAssets(), navBefore, "LIMITATION: position still valued at 540 although the payer cannot pay");
+        assertLt(p.totalAssets(), navBefore, "K-02: the position is written down; the payer treasury has no cash left");
+        assertEq(p.totalAssets(), usdc.balanceOf(address(p)), "treasury value 0: the open position is worth 0, only cash is left");
         assertEq(p.openPositions(), 1, "the position is not lost, collect is retried later");
     }
 

@@ -134,7 +134,9 @@ interface IFloat402Treasury {
     function spentInHour(address agent) external view returns (uint256);
     /// @notice What a vendor may still serve before payment (x402 "verify"). 0 if the agent is inactive, the vendor is not
     ///         allowed, payments are paused or the gate fails, or the agent is braked. Otherwise
-    ///         min(daily left, hourly left, perReceiptMax, floatBalance()).
+    ///         min(daily left, hourly left, perReceiptMax, floatBalance()), and when encumbered() != 0 also capped by
+    ///         freeAssets() (K-02: a pay-now redeem reverts ExceedsFree above freeAssets(), so `available` must never promise
+    ///         more than a pay-now redeem can pay). Never reverts.
     function available(address agent, address vendor) external view returns (uint256);
 
     /// @notice Anyone may relay; the increment always goes to r.vendor. Checks in this exact order:
@@ -163,10 +165,12 @@ interface IFloat402Treasury {
     /// @notice totalValue() - encumbered() (0 if negative).
     function freeAssets() external view returns (uint256);
     /// @notice Operator only. Deposits float into the vault; reverts BelowFloatTarget if assets > floatBalance() or the float
-    ///         would drop below floatTarget().
+    ///         would drop below floatTarget(). K-02: after that check, reverts CollateralBuffer (IFloat402Collateral) if the vault
+    ///         would then hold less than 110% of the collateral sitting in it (coverage rule, see IFloat402Collateral).
     function sweep(uint256 assets) external;
     /// @notice Operator only. vault.withdraw(assets) into the float (vault reverts bubble up).
     function refill(uint256 assets) external;
-    /// @notice Owner only. assets > freeAssets() -> ExceedsFree; assets > floatBalance() -> InsufficientFloat.
+    /// @notice Owner only. assets > freeAssets() -> ExceedsFree; assets > floatBalance() -> InsufficientFloat; K-02: a
+    ///         withdrawal that would leave the coverage rule broken -> CollateralBuffer (IFloat402Collateral), in that order.
     function ownerWithdraw(address to, uint256 assets) external;
 }
