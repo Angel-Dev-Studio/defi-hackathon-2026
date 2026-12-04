@@ -1,0 +1,138 @@
+Float402 demo driver · chain 31337 (LOCAL FORK REHEARSAL: anvil, mocks, time travel) · phases: liquidity, calls, runaway, unbrake, sell, keeper, govern, maturity, rate
+  treasury 0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9
+  pool 0x0165878A594ca255338adfa4d48449f69242Eb8F
+  approver 0xa513E6E4b8f2a923D98304ec87F64353C4D5C853
+  timelock 0xc5a5C42992dECbae36851359345FE25997F5C42d
+  vendor proxies: Pay-now vendor :8411 -> payTo VendorTreasury 0x5FC8d32690cc91D4c39d9d3abcBD16989F875707 · Term vendor :8412 -> payTo wallet 0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65
+  receipt feed (receiptFeedUrl): http://127.0.0.1:8402/receipts
+  [state] start
+    company treasury: float 100 USDC · idle in ProofVault 0 USDC · promised (receivables) 0 USDC · free 100 USDC
+    agent: spent this hour 0 USDC of 0.1 USDC · brake cause none
+    pay-now vendor treasury USDC 0 USDC · term vendor wallet USDC 0 USDC
+    pool: totalAssets 10 USDC · liquid 10 USDC · exposure to company 0 USDC · open positions 0 · LP stake 0 USDC
+
+== liquidity: an LP deposits into the pool (after the timelock handoff)
+    tx 0xc2127c88ba4509843a166e655dfc80879dba5cb3fc4043d52b6244df3a7580ea  gas 34179  local mock USDC mint to the LP
+    tx 0x37ceea9edfde6ca88c318ab5f05eb585141923c0fb8e35607084a3f4c97c0955  gas 46330  LP approves the pool
+    tx 0xa0c272daf7130ae54d45bb941f1c65773ac5cc8844224e4664a648f5ffb2047c  gas 80177  LP deposits 1000 USDC
+
+== calls: the Drobe try-on agent pays per call (0.005 USDC), vendors redeem one batch per 5 calls
+    pay-now vendor: 2 attempts -> 2 served (upstream ran 2x), refused before service: none
+    term vendor: 2 attempts -> 2 served (upstream ran 2x), refused before service: none
+    pay-now vendor: 2 attempts -> 2 served (upstream ran 2x), refused before service: none
+    term vendor: 2 attempts -> 2 served (upstream ran 2x), refused before service: none
+    pay-now vendor: 2 attempts -> 2 served (upstream ran 2x), refused before service: none
+    term vendor: 2 attempts -> 2 served (upstream ran 2x), refused before service: none
+  vendors redeem in batches:
+    tx 0x04e326d052208bc4a431433458b5310104f4d4d498f968eafd144ab54782124a  gas 205581  Pay-now vendor redeems ONE batch (cumulative 30000)
+      Redeemed: paid 0.03 USDC for 6 calls in one tx
+    tx 0xefd3929958612923709a7a83d444901a18406f53648e3ec4025f49783050415f  gas 302695  Term vendor redeems ONE batch (cumulative 30000)
+      ReceivableCreated #1 amount 0.03 USDC due 2026-12-05T23:32:32.000Z
+      Redeemed: paid 0.03 USDC for 6 calls in one tx
+  [state] after the first batches
+    company treasury: float 99.97 USDC · idle in ProofVault 0 USDC · promised (receivables) 0.03 USDC · free 99.94 USDC
+    agent: spent this hour 0.06 USDC of 0.1 USDC · brake cause none
+    pay-now vendor treasury USDC 0.03 USDC · term vendor wallet USDC 0 USDC
+    pool: totalAssets 1010 USDC · liquid 1010 USDC · exposure to company 0 USDC · open positions 0 · LP stake 1000 USDC
+
+== runaway: runaway agent: spends fast across both vendors, hourly limit 0.10 USDC
+    pay-now vendor: 14 attempts -> 8 served (upstream ran 8x), refused before service: 6 x insufficient_available
+    term vendor: 14 attempts -> 8 served (upstream ran 8x), refused before service: 6 x insufficient_available
+    -> upstream service ran 16x for 16 served calls: refused calls never reached the service
+  both vendors redeem what they served; the second one overruns the hour and trips the on-chain spend gate:
+    tx 0x3b6b61b15e2bc3201ec37d59db132030763c77a0a1e56076d0b3e98ef194bac6  gas 116637  Pay-now vendor redeems ONE batch (cumulative 70000)
+      Redeemed: paid 0.04 USDC for 8 calls in one tx
+    tx 0x7c22101f15a381bad40c6cf1325862cbb25e3b38b5324ffdaf50d24bbaa5ddca  gas 80508  Term vendor redeems ONE batch (cumulative 70000)
+      AgentBraked: cause Velocity, refused to pay 0.04 USDC
+  [state] after the velocity brake
+    company treasury: float 99.93 USDC · idle in ProofVault 0 USDC · promised (receivables) 0.03 USDC · free 99.9 USDC
+    agent: spent this hour 0.1 USDC of 0.1 USDC · brake cause velocity
+    pay-now vendor treasury USDC 0.07 USDC · term vendor wallet USDC 0 USDC
+    pool: totalAssets 1010 USDC · liquid 1010 USDC · exposure to company 0 USDC · open positions 0 · LP stake 1000 USDC
+  the agent keeps trying:
+    pay-now vendor: 3 attempts -> 0 served (upstream ran 0x), refused before service: 3 x agent_braked
+    term vendor: 3 attempts -> 0 served (upstream ran 0x), refused before service: 3 x agent_braked
+    -> upstream ran 0x for 0 served: braked agent is refused BEFORE service
+
+== unbrake: the CFO passkey lifts the brake (operational: one approval); the hourly limit still holds
+    tx 0xfddce9db673f8cff40f622b04a767a268d56a663e75a3bcd0a07066b60649a8d  gas 140425  approver.execute(treasury.unbrake(agent)) (passkey approval 1/1)
+      AgentUnbraked
+    pay-now vendor (same hour, limit already used): 2 attempts -> 0 served (upstream ran 0x), refused before service: 2 x insufficient_available
+  local: anvil jumps one hour ahead (the hourly window resets)
+    pay-now vendor: 3 attempts -> 3 served (upstream ran 3x), refused before service: none
+    term vendor: 3 attempts -> 3 served (upstream ran 3x), refused before service: none
+    tx 0x3771d2c4b7978f9916344cb9bd20d57d81554926112aa306b0d015c2d75f1594  gas 234184  Term vendor redeems ONE batch (cumulative 85000)
+      ReceivableCreated #2 amount 0.055 USDC due 2026-12-06T00:34:16.000Z
+      Redeemed: paid 0.055 USDC for 11 calls in one tx
+  [state] after unbrake
+    company treasury: float 99.93 USDC · idle in ProofVault 0 USDC · promised (receivables) 0.085 USDC · free 99.845 USDC
+    agent: spent this hour 0.055 USDC of 0.1 USDC · brake cause none
+    pay-now vendor treasury USDC 0.07 USDC · term vendor wallet USDC 0 USDC
+    pool: totalAssets 1010 USDC · liquid 1010 USDC · exposure to company 0 USDC · open positions 0 · LP stake 1000 USDC
+
+== sell: the term vendor sells its receivable to the pool
+    receivable #1: pool quote -> advance 0.026991 USDC now, entitled 0.027 USDC at maturity, discount 0.000009 USDC, holdback room 0.003 USDC
+    tx 0x0fb5c5deab9219e6f3b712ff3b07235552951bfe03260f7f03749339741308d3  gas 48679  term vendor approves receivable #1 to the pool
+    tx 0x7adc9129b6879150cbcec1d4dcc05895ddacecaa1cab94d856113863dab31903  gas 336526  term vendor sells receivable #1 to the pool
+      Bought: face 0.03 USDC, advance paid 0.026991 USDC
+    term vendor wallet: 0 USDC -> 0.026991 USDC (cash today instead of waiting 1 day)
+  [state] after the sale
+    company treasury: float 99.93 USDC · idle in ProofVault 0 USDC · promised (receivables) 0.085 USDC · free 99.845 USDC
+    agent: spent this hour 0.055 USDC of 0.1 USDC · brake cause none
+    pay-now vendor treasury USDC 0.07 USDC · term vendor wallet USDC 0.026991 USDC
+    pool: totalAssets 1010 USDC · liquid 1009.973009 USDC · exposure to company 0.027 USDC · open positions 1 · LP stake 1000 USDC
+
+== keeper: the keeper rebalances and sweeps idle cash (python keeper/float402_keeper.py)
+  $ python keeper/float402_keeper.py   (cwd rehearsal dir with a throw-away .env (anvil test key))
+      Kuru koşu sweep 97930000
+  $ python keeper/float402_keeper.py --send  (cwd rehearsal dir with a throw-away .env (anvil test key))
+      Gönderim sweep 97930000
+    tx 0x61e22fb868f9f822779583e55a8f2642c375ea4931f34177dbd6e52494becf21  gas 130668  keeper tx to treasury  (keeper --send)
+  [state] after the keeper
+    company treasury: float 2 USDC · idle in ProofVault 97.93 USDC · promised (receivables) 0.085 USDC · free 99.845 USDC
+    agent: spent this hour 0.055 USDC of 0.1 USDC · brake cause none
+    pay-now vendor treasury USDC 0.07 USDC · term vendor wallet USDC 0.026991 USDC
+    pool: totalAssets 1010 USDC · liquid 1009.973009 USDC · exposure to company 0.027 USDC · open positions 1 · LP stake 1000 USDC
+
+== govern: pool governance: two passkeys schedule a change, the timelock delay passes, anyone executes
+    tx 0x49be321554aa3ef071e2f2a01b182f7665e2293bce0aee09178a09cbf02a199a  gas 110309  approver.execute(timelock.schedule(pool.setParams(900,90))) (passkey approval 1/2)
+    tx 0xc377d6c30747a8d858caa6721979fcbd8eabec2607140f10e92988e55c92d278  gas 396128  approver.execute(timelock.schedule(pool.setParams(900,90))) (passkey approval 2/2)
+      CallScheduled: ready in 120s, public on chain: an LP can redeem before it runs
+    pool base rate before: 800 bps
+    tx 0x1a630fa580c130453402d12af257f38fdba32c1bb43ca1eb43fc7a7578af9077  gas 48056  anyone executes the matured timelock call
+    pool base rate after: 900 bps
+
+== maturity: LOCAL ONLY: time travel to maturity; keeper settles, pool collects, ERC-8004 feedback
+  [state] before maturity
+    company treasury: float 2 USDC · idle in ProofVault 97.93 USDC · promised (receivables) 0.085 USDC · free 99.845 USDC
+    agent: spent this hour 0.055 USDC of 0.1 USDC · brake cause none
+    pay-now vendor treasury USDC 0.07 USDC · term vendor wallet USDC 0.026991 USDC
+    pool: totalAssets 1010 USDC · liquid 1009.973009 USDC · exposure to company 0.027 USDC · open positions 1 · LP stake 1000 USDC
+  anvil time jumped 1 day(s) + 1 hour
+  $ python keeper/float402_keeper.py --send   (settles every due receivable)
+      Gönderim settle 1
+      Gönderim settle 2
+      Gönderim refill 85000
+    tx 0x0800a1b7492a5025209eeb5baddafaabd1dab7a6aa4cadffb3784195430334fc  gas 281909  keeper tx to treasury  (keeper --send)
+    tx 0x94633ddc328abe34747d6e6470e0df2f15233b32ac116d7c83f51e69bde2adc0  gas 130168  keeper tx to treasury  (keeper --send)
+    tx 0x32df034bc7541434052ba58576132c5181083da9169a759e1d0e34e405b49f9e  gas 65699  keeper tx to treasury  (keeper --send)
+    tx 0x38c4071a23cdb14822f713b0743aad61efbfc08d5fc9cf11fbc56c4a5418ad00  gas 80185  anyone calls pool.collect(treasury, 1)
+      Collected: received 0.03 USDC, refund to seller 0.003 USDC
+  [state] after maturity
+    company treasury: float 2 USDC · idle in ProofVault 97.845 USDC · promised (receivables) 0 USDC · free 99.845 USDC
+    agent: spent this hour 0 USDC of 0.1 USDC · brake cause none
+    pay-now vendor treasury USDC 0.07 USDC · term vendor wallet USDC 0.084991 USDC
+    pool: totalAssets 1010.000009 USDC · liquid 1010.000009 USDC · exposure to company 0 USDC · open positions 0 · LP stake 1000.000008 USDC
+    pool totalAssets 1010 USDC -> 1010.000009 USDC; open positions 1 -> 0; promised 0.085 USDC -> 0 USDC
+    ERC-8004 registry (mock): feedback calls 2, last value 100, tag settled (written by the treasury at settlement)
+
+== rate: manual ERC-8004 rating (two passkeys, only after a payment proof exists)
+    tx 0x92a4a3031cb94bdeeaba8ae34480d07714c4b2cecb7c37c6cc88f36af5ba1587  gas 109228  approver.execute(treasury.rateVendor(payNowVendor, 90, quality)) (passkey approval 1/2)
+    tx 0x74fb6a091a5ec8580e5a53adf45a1db4f00ea87999d08524939e8b70c3346d70  gas 412545  approver.execute(treasury.rateVendor(payNowVendor, 90, quality)) (passkey approval 2/2)
+    registry (mock): calls 3, last value 90
+
+receipt feed: 54 per-call receipts recorded (statuses: 200, 402)
+GET /receipts -> 54 entries (newest last)
+
+21 transactions recorded.
+step log: C:\Projeler\avalanche-defi-hack\is-F-08\plan\raporlar\F-08-prova-txs.json

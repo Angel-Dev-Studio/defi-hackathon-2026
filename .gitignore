@@ -29,3 +29,10 @@ artifacts/
 !.vscode/extensions.json
 !.vscode/mcp.json
 *.log
+
+# F-08 local rehearsal artifacts (chains 31337/31338 are throw-away anvil nodes)
+contracts/broadcast/*/31338/
+contracts/deployments/31337-float402.json
+contracts/deployments/31338-float402.json
+plan/raporlar/.keeper-rehearsal/
+contracts/broadcast/*/31337/
