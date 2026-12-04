@@ -31,3 +31,5 @@ export type {
   VendorDeps,
   VerificationResult,
 } from "./vendor.ts";
+export { createVendorProxy, readProxyConfig } from "./proxy.ts";
+export type { ProxyConfig, ProxyDeps, RedeemOutcome, VendorProxy, VendorProxyOptions } from "./proxy.ts";
