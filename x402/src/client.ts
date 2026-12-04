@@ -35,6 +35,8 @@ export type ClientOptions = {
   privateKey: Hex;
   maxAmountPerRequest: bigint;
   now?: () => number;
+  /** Extra chain ids accepted besides Fuji and C-Chain; for a local anvil rehearsal (31337) only. */
+  extraChainIds?: number[];
 };
 
 export class Float402Client {
@@ -42,9 +44,11 @@ export class Float402Client {
   readonly #account: ReturnType<typeof privateKeyToAccount>;
   readonly #maxAmountPerRequest: bigint;
   readonly #now: () => number;
+  readonly #networks: Map<string, number>;
   readonly #channels = new Map<string, { current: ClientState; previous?: ClientState }>();
 
-  constructor({ privateKey, maxAmountPerRequest, now = Date.now }: ClientOptions) {
+  constructor({ privateKey, maxAmountPerRequest, now = Date.now, extraChainIds = [] }: ClientOptions) {
+    this.#networks = new Map([...supportedNetworks, ...extraChainIds.map((id): [string, number] => [`eip155:${id}`, id])]);
     this.#account = privateKeyToAccount(privateKey);
     this.address = this.#account.address;
     this.#maxAmountPerRequest = maxAmountPerRequest;
@@ -56,7 +60,7 @@ export class Float402Client {
     if (paymentRequired?.x402Version !== 2 || accepted?.scheme !== FLOAT402_SCHEME) {
       throw new Error("Unsupported payment scheme or x402 version");
     }
-    const chainId = supportedNetworks.get(accepted.network);
+    const chainId = this.#networks.get(accepted.network);
     if (chainId === undefined) throw new Error("Unsupported payment network");
     const amount = parseAmount(accepted.amount, "Invalid payment price");
     if (amount > this.#maxAmountPerRequest) throw new Error("Payment price exceeds the per-request cap");
