@@ -1,0 +1,230 @@
+{
+  "revision": "8dc98cd4d63ad3aa6d86b70b8f4bbcd70f1e8be1",
+  "chainId": "31337",
+  "node": "v24.15.0",
+  "cpu": "13th Gen Intel(R) Core(TM) i7-13650HX",
+  "decimals": 6,
+  "elapsedMs": 4060.910799999998,
+  "rows": [
+    {
+      "step": "RegistrationVerifier",
+      "ms": 20.39770000000135,
+      "proofMs": null,
+      "gas": 430650,
+      "tx": "0xeedf436c0a9207d25dd837da55e385a50e10232a4810cef5d8a5efab70d27337"
+    },
+    {
+      "step": "MintVerifier",
+      "ms": 3.776000000005297,
+      "proofMs": null,
+      "gas": 818657,
+      "tx": "0xe8193b6cb94d17699a926f3b85f7e131bbc0834e99d3286b6eb96a8a92cc662f"
+    },
+    {
+      "step": "WithdrawVerifier",
+      "ms": 3.922599999998056,
+      "proofMs": null,
+      "gas": 654571,
+      "tx": "0xc01b259ccd2a28df3ce2be29e9c4cae200876c46b122bbc5e17a29e4a27c1602"
+    },
+    {
+      "step": "TransferVerifier",
+      "ms": 4.039199999999255,
+      "proofMs": null,
+      "gas": 982768,
+      "tx": "0xa272e021d19cf0f466f5966ac48288f1b55619d43a1d7f87cc5b136205b3a427"
+    },
+    {
+      "step": "BurnVerifier",
+      "ms": 3.2122999999992317,
+      "proofMs": null,
+      "gas": 716315,
+      "tx": "0xfb7c68173b00802695f7a1e5c6b4c3353e0eaa49faf00908522e59a943bde9c7"
+    },
+    {
+      "step": "BabyJubJub",
+      "ms": 2.691500000000815,
+      "proofMs": null,
+      "gas": 447616,
+      "tx": "0x67cce518370ece3808821588bef4e6f19f6a09f8935f9c35270bac5f826f5601"
+    },
+    {
+      "step": "Registrar",
+      "ms": 3.984199999998964,
+      "proofMs": null,
+      "gas": 462742,
+      "tx": "0x508c62b15dc2941ddbfc024bf813de715d5f0b072c6e0e84a48b71ac6529eb60"
+    },
+    {
+      "step": "EncryptedERC",
+      "ms": 6.857800000005227,
+      "proofMs": null,
+      "gas": 4466876,
+      "tx": "0xf478ec368159be9eca671417042603f714cf2140eea14702629a1cf30b829eb2"
+    },
+    {
+      "step": "SimpleERC20",
+      "ms": 2.9791000000041095,
+      "proofMs": null,
+      "gas": 557266,
+      "tx": "0xe0a5bed65854ebb104e215fc6769a868dc64eeab37f620bfe11b2df25f990b49"
+    },
+    {
+      "step": "register auditor",
+      "ms": 472.27470000000176,
+      "proofMs": 454.106200000002,
+      "gas": 319593,
+      "tx": "0xbb1637397d33047e7e28ffe656cb7be744509a82dfe22668f0912179beeddf3d"
+    },
+    {
+      "step": "set auditor",
+      "ms": 1.5187000000005355,
+      "proofMs": null,
+      "gas": 103921,
+      "tx": "0xcb95f799f3a5c4681b7bf8a935218e1f421dd5aa9812eb0389492c4b2daacae3"
+    },
+    {
+      "step": "mint to A",
+      "ms": 1.2907999999952153,
+      "proofMs": null,
+      "gas": 68385,
+      "tx": "0x57670c6964c5acec34d4093d66d25cacf0bbee149b502d65dc150072efa7353b"
+    },
+    {
+      "step": "register A",
+      "ms": 215.72260000000097,
+      "proofMs": 198.45500000000175,
+      "gas": 319617,
+      "tx": "0xbeea969caa3af04e0ca5a2ab790f1bfe95e42fe128ea5b3c368f3b6c661a4e00"
+    },
+    {
+      "step": "register B",
+      "ms": 203.68589999999676,
+      "proofMs": 187.74689999999828,
+      "gas": 319593,
+      "tx": "0x4970400ad19e266ae10dd802da1279a4786c31a5de90cdd8a67fe9b737d98eae"
+    },
+    {
+      "step": "approve",
+      "ms": 2.4078999999983353,
+      "proofMs": null,
+      "gas": 46335,
+      "tx": "0x5ad5d652e634e0cd8807c9b7d0787fc87bdde0370ccaaf73e65678130e0e66b2"
+    },
+    {
+      "step": "deposit A",
+      "ms": 79.31919999999809,
+      "proofMs": null,
+      "gas": 750557,
+      "tx": "0x90fd80e0a1649394c1ea6d5eebffba532d506c88fdfeb2611374f7d09951b241"
+    },
+    {
+      "step": "transfer A to B",
+      "ms": 1616.316399999996,
+      "proofMs": 1157.8438999999998,
+      "gas": 1086048,
+      "tx": "0x68e28a0791af6ab8400556741028c047c42fb64d9767c588c6e0be2479e5b3de"
+    },
+    {
+      "step": "withdraw B",
+      "ms": 1010.1990000000005,
+      "proofMs": 744.6803,
+      "gas": 890345,
+      "tx": "0x42ed41f22bdc610016cc43c2c18bca2ca7828f3b4090c9f13018e79846b93e78"
+    },
+    {
+      "step": "audit transfer",
+      "ms": 32.46159999999509,
+      "proofMs": null,
+      "gas": 0,
+      "tx": null
+    },
+    {
+      "step": "audit withdraw",
+      "ms": 33.33910000000469,
+      "proofMs": null,
+      "gas": 0,
+      "tx": null
+    }
+  ],
+  "evidence": {
+    "deposit": [
+      {
+        "emitter": "0x2279B7A0a67DB372996a5FaB50D91eAA73d2eBe6",
+        "name": "Transfer",
+        "args": {
+          "from": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+          "to": "0xa513E6E4b8f2a923D98304ec87F64353C4D5C853",
+          "value": "1000000000"
+        }
+      },
+      {
+        "emitter": "0xa513E6E4b8f2a923D98304ec87F64353C4D5C853",
+        "name": "Deposit",
+        "args": {
+          "user": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+          "amount": "1000000000",
+          "dust": "0",
+          "tokenId": "1"
+        }
+      }
+    ],
+    "transfer": [
+      {
+        "emitter": "0xa513E6E4b8f2a923D98304ec87F64353C4D5C853",
+        "name": "PrivateTransfer",
+        "args": {
+          "from": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+          "to": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+          "auditorPCT": [
+            "11249252128464253157664164843172906456373007026805795101559060171900732270154",
+            "5994607800900134282845236900441106788252743739936693298563698396773408552075",
+            "17465078076782351731914063362482105292293841549596040811368670992499230079663",
+            "6360681387593385875946838837003825954203551093175386988226755456855619392077",
+            "4281162124086220906074846550334147288928929817018153195277689357104051430018",
+            "2079701203852089450575808408077849817383245311469655926858159832972882516021",
+            "155342290460954411163406280511057194298"
+          ],
+          "auditorAddress": "0x90F79bf6EB2c4f870365E785982E1f101E93b906"
+        }
+      }
+    ],
+    "withdraw": [
+      {
+        "emitter": "0x2279B7A0a67DB372996a5FaB50D91eAA73d2eBe6",
+        "name": "Transfer",
+        "args": {
+          "from": "0xa513E6E4b8f2a923D98304ec87F64353C4D5C853",
+          "to": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+          "value": "100000000"
+        }
+      },
+      {
+        "emitter": "0xa513E6E4b8f2a923D98304ec87F64353C4D5C853",
+        "name": "Withdraw",
+        "args": {
+          "user": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+          "amount": "100000000",
+          "tokenId": "1",
+          "auditorPCT": [
+            "8694632484956714107374038052682656715392224571424263287677281996736184549078",
+            "9208958415748678220798792192280560321411608879065211464560637710896283638762",
+            "6795042877971869472693932401417140226908703564060858014664131933317005652772",
+            "14985456491608526846709046489449202687565488527410334345064577452792792564842",
+            "8340234539437666306615758549318686802688966673013937344575263858212804109273",
+            "14152653152048936812953856287246720740178997773197568360492198098464713122395",
+            "289879112291068752861970241421526657099"
+          ],
+          "auditorAddress": "0x90F79bf6EB2c4f870365E785982E1f101E93b906"
+        }
+      }
+    ]
+  },
+  "amountsInBaseUnits": {
+    "auditTransfer": "250000000",
+    "auditWithdraw": "100000000",
+    "aBalance": "750000000",
+    "bBalance": "150000000",
+    "locked": "900000000"
+  }
+}
