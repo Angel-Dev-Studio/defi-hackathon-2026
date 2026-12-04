@@ -1,11 +1,12 @@
 # ProofVault
 
-**Your capital. Your rules. Your yield.** An ERC-4626 USDC vault for institutions on Avalanche: the treasury's investment policy is enforced by the contracts, limits shrink when market risk rises, anyone can pull the emergency brake, and every move leaves an audit event.
+**A USDC vault that will not send money into a market whose price feed is lying.** On 22 March 2026 Resolv's USR fell to cents while lending-market oracles still said $1, and vaults kept supplying USDC that borrowers drained against worthless collateral. ProofVault checks every allocation against an independent price inside the contract: if the two prices disagree, the transaction reverts and anyone can pull the funds back to the reserve.
 
-> 🔗 **Live demo:** __LIVE_DEMO__ · 🎬 **Video:** __VIDEO__ · ⛓️ **Live on Fuji C-Chain** · ✅ 61 Foundry tests on the vault stack, every fund path
+> 🔗 **Live demo:** __LIVE_DEMO__ · 🎬 **Video:** __VIDEO__ · ⛓️ **Live on Fuji C-Chain** · ✅ 139 Foundry tests, including the Resolv scenario reproduced on a real Morpho Blue stack
 
 | Today a treasury that wants on-chain yield has to… | With ProofVault |
 |---|---|
+| hope the market's oracle is right, and that someone notices fast when it is not | **Price gate:** each market has an independent reference feed; deviation above the limit (2% in the demo) or a dead feed blocks new money and trips the breaker |
 | trust an operator to follow the investment policy written in a PDF | the policy lives in `PolicyRegistry`; an allocator transaction that breaks it reverts with the exact reason |
 | set static limits and hope markets stay calm | caps are recomputed from live utilization and a stress budget at the moment of every allocation |
 | wait for someone with admin keys to react to a crash | `CircuitBreaker.poke()` is public: when a trigger is met, anyone pauses the market and pulls funds back to the reserve |
@@ -93,12 +94,15 @@ Filled from the on-chain demo run (`contracts/script/DemoProofVault.s.sol`); eve
 
 ## 5. Problem
 
-Treasuries, funds and fintechs hold large USDC balances that earn nothing. On-chain lending markets pay a yield, but a risk committee cannot sign off on them because nothing guarantees that the investment policy is followed: the reserve the treasury must keep liquid, how much may sit in one market, how much loss the portfolio may take in a stress scenario, which assets are acceptable as collateral. In today's vaults those rules are a document and a promise from whoever holds the keys.
+**A vault sends money without asking whether the price is true.** On 22 March 2026 an attacker minted about 80 million unbacked USR (Resolv) and its market price fell from $1 to cents within minutes. Lending markets that accepted USR as collateral priced it with oracles hardcoded at $1, so borrowers posted worthless USR and borrowed real USDC. On Morpho 15 vaults had exposure; Fluid reported more than $10M of bad debt; Euler, Venus and others paused their markets by hand, after the fact ([The Block](https://www.theblock.co/news/defi/2026-03-22-resolvs-usr-stablecoin-depegs-after-attacker-mints-80-million-unbacked-tokens-extracts-roughly-25-million-394582), [Protos](https://protos.com/resolv-hack-shows-defi-learned-nothing-from-last-contagion/), [Credora](https://www.credora.network/blog/posts/morpho-vault-risk-rated-vs-unrated-vaults-during-the-resolv-exploit/)). A classic price-drop trigger would not have fired either: it compares the oracle with its own past value, and a stuck oracle never drops.
+
+Behind it sits a wider gap. Treasuries, funds and fintechs hold large USDC balances that earn nothing. On-chain lending markets pay a yield, but a risk committee cannot sign off on them because nothing guarantees that the investment policy is followed: the reserve the treasury must keep liquid, how much may sit in one market, how much loss the portfolio may take in a stress scenario, which assets are acceptable as collateral. In today's vaults those rules are a document and a promise from whoever holds the keys.
 
 Limits are also static. A cap that was prudent when a market was 40% utilized is not prudent at 95%, when withdrawals can get stuck. And when a collateral price collapses, the exit depends on an operator noticing in time.
 
 ## 6. Solution
 
+0. **Price gate (oracle risk firewall).** The policy admin binds an independent reference feed and a maximum deviation to each market (`CircuitBreaker.setReferenceOracle`). Before any allocation the vault asks the breaker; if the market oracle and the reference differ by more than the limit, or the reference cannot be read, the breaker condition is `OracleDeviation`, `allocate` reverts with `TripConditionActive`, and anyone can `poke` to pause the market and pull the funds. Failing closed is deliberate: someone who breaks the reference can only force a safe exit, never a loss. Residual risk: both feeds wrong in the same way. The same rule blocks new money whenever any trigger is met, even before anyone pokes.
 1. **The policy is a contract.** `PolicyRegistry` holds the reserve floor (20% in the demo), a per-market cap, a portfolio stress budget (3% of assets), the breaker triggers (price −20%, utilization 90%), and the approved assets and markets. Only the policy admin can change it, and every change emits `PolicyChanged`.
 2. **Roles are separated.** The allocator moves money but cannot touch the policy; the policy admin writes the policy but does not move money; the breaker can only pause and pull back to the reserve.
 3. **Every allocation is checked at the moment it happens**, in a fixed order: allocator → market approved → assets approved → market not paused → enough idle cash → reserve floor kept → policy cap → dynamic stress cap → portfolio stress budget. A breach reverts with the exact reason code, which the dashboard shows.
@@ -123,6 +127,7 @@ The guided demo (`contracts/script/DemoProofVault.s.sol`, then the dashboard) fo
 4. Utilization rises; the mid market's dynamic cap bar shrinks.
 5. The demo price feed drops 25%; anyone presses **Poke**; the market is paused, available funds return to the reserve, the rest is recorded as a shortfall.
 6. The audit screen lists every event with links to Snowtrace.
+7. **The Resolv scene.** The mid market's oracle stays at its price while the independent feed falls 90%. The Price Gate box turns red, an allocation attempt reverts with `TripConditionActive`, and a poke pauses the market (`OracleDeviation`) and returns the funds to the reserve.
 
 ## 8. Architecture
 
