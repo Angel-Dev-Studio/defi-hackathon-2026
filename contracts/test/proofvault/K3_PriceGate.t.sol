@@ -12,7 +12,7 @@ contract RevertingOracle {
     }
 }
 
-/// @notice Layer 3 · card G3-01 · "Price Gate" (oracle risk firewall).
+/// @notice Layer 2 · card G2-06 · "Price Gate" (oracle risk firewall).
 ///         Problem (Resolv USR, 22 Mar 2026): USR fell to cents on the market, but lending-market oracles were hardcoded
 ///         at $1. Vaults kept supplying USDC into those markets and borrowers drained it against worthless collateral.
 ///         The existing PriceDrop trip compares the market oracle with its OWN past value, so a stuck oracle never trips it.
