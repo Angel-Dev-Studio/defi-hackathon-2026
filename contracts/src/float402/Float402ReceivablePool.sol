@@ -229,7 +229,7 @@ contract Float402ReceivablePool is ERC4626, ReentrancyGuard, IFloat402Receivable
     }
 
     function liquidAssets() public view override returns (uint256) {
-        uint256 grossLiquid = _cashAndParked();
+        uint256 grossLiquid = _cashAndLiquidParked();
         uint256 pendingRefunds;
         uint256 len = _openKeys.length;
         address lastTreasury;
@@ -307,6 +307,15 @@ contract Float402ReceivablePool is ERC4626, ReentrancyGuard, IFloat402Receivable
         uint256 pvShares = IERC4626(proofVault).balanceOf(address(this));
         uint256 parked = pvShares == 0 ? 0 : IERC4626(proofVault).previewRedeem(pvShares);
         return cash + parked;
+    }
+
+    function _cashAndLiquidParked() private view returns (uint256) {
+        uint256 cash = IERC20(asset()).balanceOf(address(this));
+        uint256 pvShares = IERC4626(proofVault).balanceOf(address(this));
+        if (pvShares == 0) return cash;
+        uint256 parked = IERC4626(proofVault).previewRedeem(pvShares);
+        uint256 withdrawable = IERC4626(proofVault).maxWithdraw(address(this));
+        return cash + Math.min(parked, withdrawable);
     }
 
     function _ensureCash(uint256 needed) private {
