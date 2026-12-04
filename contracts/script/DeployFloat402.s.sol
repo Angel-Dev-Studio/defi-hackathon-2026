@@ -1,0 +1,350 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+
+import {Script, console2} from "forge-std/Script.sol";
+import {Base64} from "@openzeppelin/contracts/utils/Base64.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {TimelockController} from "@openzeppelin/contracts/governance/TimelockController.sol";
+
+import {Float402Treasury} from "../src/float402/Float402Treasury.sol";
+import {Float402ReceivablePool} from "../src/float402/Float402ReceivablePool.sol";
+import {PasskeyApprover} from "../src/float402/PasskeyApprover.sol";
+import {IFloat402Treasury} from "../src/float402/IFloat402Treasury.sol";
+import {IFloat402Credit} from "../src/float402/IFloat402Credit.sol";
+import {IPasskeyApprover} from "../src/float402/IPasskeyApprover.sol";
+// Local rehearsal only (chain 31337): the test mocks stand in for USDC, ProofVault and the ERC-8004 registry.
+import {MockERC20} from "../test/proofvault/mocks/MockTokens.sol";
+import {TestVault} from "../test/float402/mocks/Float402Mocks.sol";
+import {MockReputation} from "../test/float402/mocks/ReputationMocks.sol";
+
+/// @notice F-08: deploys and wires the whole Float402 demo on any chain (31337 local anvil rehearsal, 43113 Fuji).
+///         Follows the K-03/K-04 recipe exactly (K5_Timelock.t.sol::setUp): approver 1-of-1 -> keys -> operational selectors ->
+///         timelock -> approver may call the timelock -> pool.transferOwnership(timelock) -> thresholds 1/2 LAST.
+///         The approver is driven with a software P-256 "setup key" (SETUP_P256_KEY) because WebAuthn assertions can only
+///         come from a real passkey in a browser; the script signs the same assertion shape a browser produces.
+///
+///         Parameters are environment variable NAMES (values are never stored in the repository):
+///           DEPLOYER_PRIVATE_KEY            non-local only; local uses anvil account 0
+///           SETUP_P256_KEY                  uint256 scalar of the setup/CFO-demo key (non-local: required)
+///           CFO_PASSKEY_X / CFO_PASSKEY_Y   optional real CFO passkey public key (added as an extra key)
+///           CEO_PASSKEY_X / CEO_PASSKEY_Y   CEO passkey public key (non-local: required)
+///           BACKUP_PASSKEY_X / _Y           backup passkey public key (non-local: required)
+///           ALLOW_PLACEHOLDER_KEYS=true     non-local only: accept the documented placeholder CEO/BACKUP/setup keys
+///           KEEPER_ADDRESS, SENTINEL_ADDRESS, AGENT_ADDRESS, TERM_VENDOR_ADDRESS  (local defaults: anvil accounts 1, 2, 5, 4)
+///           USDC_ADDRESS, PROOFVAULT_ADDRESS, REPUTATION_REGISTRY, VENDOR_AGENT_ID   (Fuji defaults from repo notes)
+///           TIMELOCK_DELAY (default 120 seconds), POOL_SEED_USDC (10e6), TREASURY_FUND_USDC (100e6), POOL_MAX_EXPOSURE (500e6)
+///           WRITE_DEPLOYMENT=false          dry run: do not write the deployments JSON
+///         Usage: forge script script/DeployFloat402.s.sol --rpc-url <rpc> --broadcast
+///         Then:  node scripts/float402-deployments.mjs <chainId>   (adds deploy tx hashes and writes the web/driver config)
+contract DeployFloat402 is Script {
+    uint256 constant N = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551; // P-256 group order
+    string constant DEV_WORDS = "test test test test test test test test test test test junk"; // anvil default
+    address constant FUJI_USDC = 0x4B0a3494DfE605bEDD545c5c16e6282Ad79e562a; // hackathon USDC (6 decimals), the ProofVault asset
+    address constant FUJI_ERC8004_REPUTATION = 0x8004B663056A597Dffe9eCcC1965A193B7388713;
+    address constant DEAD = 0x000000000000000000000000000000000000dEaD;
+    string constant ORIGIN = "https://float402.app";
+
+    // placeholder scalars (documented, public): only for the local rehearsal or ALLOW_PLACEHOLDER_KEYS
+    uint256 constant PLACEHOLDER_SETUP = 0xCF0;
+    uint256 constant PLACEHOLDER_CEO = 0xCE0;
+    uint256 constant PLACEHOLDER_BACKUP = 0xBAC;
+
+    // agent limits of the demo (USDC, 6 decimals): 20 calls of 0.005 per hour
+    uint128 constant DAILY_LIMIT = 2_000_000;
+    uint128 constant HOURLY_LIMIT = 100_000;
+    uint128 constant PER_RECEIPT_MAX = 100_000;
+    uint32 constant TERM_DAYS = 1; // the term vendor is paid after one day (the shortest term)
+    uint16 constant HOLDBACK_BPS = 1_000;
+
+    struct Params {
+        bool local;
+        uint256 deployerKey;
+        address deployer;
+        address keeper;
+        address sentinel;
+        address agent;
+        address termVendor;
+        address usdc;
+        address vault;
+        address registry;
+        uint256 vendorAgentId;
+        uint256 delay;
+        uint256 seed;
+        uint256 fund;
+        uint256 maxExposure;
+        uint256 setupKey;
+        bytes32 ceoX;
+        bytes32 ceoY;
+        bytes32 backupX;
+        bytes32 backupY;
+        bytes32 cfoX; // zero when no real CFO passkey is given
+        bytes32 cfoY;
+    }
+
+    struct Out {
+        address usdc;
+        address vault;
+        address registry;
+        Float402Treasury treasury;
+        Float402Treasury vendorTreasury;
+        Float402ReceivablePool pool;
+        PasskeyApprover approver;
+        TimelockController timelock;
+    }
+
+    function run() external {
+        Params memory q = _params();
+        Out memory o;
+        bytes32 sx;
+        bytes32 sy;
+        (sx, sy) = _pk(q.setupKey);
+
+        vm.startBroadcast(q.deployerKey);
+
+        // -- tokens: real addresses on Fuji, mocks locally
+        o.usdc = q.usdc;
+        o.vault = q.vault;
+        o.registry = q.registry;
+        if (q.local) {
+            MockERC20 m = new MockERC20("USD Coin (local mock)", "USDC", 6);
+            m.mint(q.deployer, 10_000e6);
+            o.usdc = address(m);
+            o.vault = address(new TestVault(IERC20(address(m))));
+            o.registry = address(new MockReputation());
+        }
+
+        // -- 0. contracts, owned by the deployer for now
+        o.treasury = new Float402Treasury(o.usdc, o.vault, q.deployer); // company "Drobe"
+        o.vendorTreasury = new Float402Treasury(o.usdc, o.vault, q.deployer); // pay-now vendor's own treasury (revenue lands here)
+        o.pool = new Float402ReceivablePool(o.usdc, o.vault, q.deployer);
+
+        // -- 1. approver 1-of-1 (setup key); the company treasury is its first allowed target
+        o.approver = new PasskeyApprover(sx, sy, address(o.treasury));
+
+        // initial configuration while the deployer still owns everything (nobody has deposited yet)
+        _configureTreasury(q, o);
+        o.pool.setOperator(q.keeper);
+        o.pool.setTreasury(address(o.treasury), true, q.maxExposure);
+
+        // fund the company treasury, then D7: seed the pool with dead shares (ERC-4626 inflation guard) before any LP
+        IERC20(o.usdc).approve(address(o.treasury), q.fund);
+        o.treasury.fund(q.fund);
+        IERC20(o.usdc).approve(address(o.pool), q.seed);
+        o.pool.deposit(q.seed, DEAD);
+
+        o.treasury.transferOwnership(address(o.approver));
+
+        // -- 2. keys, then the day-to-day (operational) selectors; thresholds come last
+        _one(q.setupKey, o.approver, address(o.approver), abi.encodeCall(IPasskeyApprover.addKey, (q.ceoX, q.ceoY)));
+        _one(q.setupKey, o.approver, address(o.approver), abi.encodeCall(IPasskeyApprover.addKey, (q.backupX, q.backupY)));
+        if (q.cfoX != bytes32(0)) {
+            _one(q.setupKey, o.approver, address(o.approver), abi.encodeCall(IPasskeyApprover.addKey, (q.cfoX, q.cfoY)));
+        }
+        _one(
+            q.setupKey,
+            o.approver,
+            address(o.approver),
+            abi.encodeCall(IPasskeyApprover.setOperational, (address(o.treasury), IFloat402Treasury.unbrake.selector, true))
+        );
+        _one(
+            q.setupKey,
+            o.approver,
+            address(o.approver),
+            abi.encodeCall(IPasskeyApprover.setOperational, (address(o.treasury), IFloat402Treasury.setAgent.selector, true))
+        );
+
+        // -- 3. timelock: delay, proposers = [approver], executors = [anyone], no admin
+        address[] memory proposers = new address[](1);
+        proposers[0] = address(o.approver);
+        address[] memory executors = new address[](1); // address(0) = open executor
+        o.timelock = new TimelockController(q.delay, proposers, executors, address(0));
+
+        // -- 4. the approver may call the timelock
+        _one(q.setupKey, o.approver, address(o.approver), abi.encodeCall(IPasskeyApprover.setTargetAllowed, (address(o.timelock), true)));
+
+        // -- 5. the deployer hands the pool to the timelock (the last thing the deployer does on the pool)
+        o.pool.transferOwnership(address(o.timelock));
+
+        // -- 6. thresholds last: 1 for operational, 2 for critical
+        _one(q.setupKey, o.approver, address(o.approver), abi.encodeCall(IPasskeyApprover.setThresholds, (1, 2)));
+
+        vm.stopBroadcast();
+
+        _verify(q, o);
+        _log(o);
+        if (vm.envOr("WRITE_DEPLOYMENT", true)) _write(q, o);
+    }
+
+    // ------------------------------------------------------------------ parameters
+
+    function _params() internal view returns (Params memory q) {
+        q.local = block.chainid == 31337;
+        bool placeholders = q.local || vm.envOr("ALLOW_PLACEHOLDER_KEYS", false);
+        q.deployerKey = q.local ? vm.deriveKey(DEV_WORDS, 0) : vm.envUint("DEPLOYER_PRIVATE_KEY");
+        q.deployer = vm.addr(q.deployerKey);
+        q.keeper = vm.envOr("KEEPER_ADDRESS", q.local ? vm.addr(vm.deriveKey(DEV_WORDS, 1)) : address(0));
+        q.sentinel = vm.envOr("SENTINEL_ADDRESS", q.local ? vm.addr(vm.deriveKey(DEV_WORDS, 2)) : address(0));
+        q.agent = vm.envOr("AGENT_ADDRESS", q.local ? vm.addr(vm.deriveKey(DEV_WORDS, 5)) : address(0));
+        q.termVendor = vm.envOr("TERM_VENDOR_ADDRESS", q.local ? vm.addr(vm.deriveKey(DEV_WORDS, 4)) : address(0));
+        require(q.keeper != address(0) && q.agent != address(0) && q.termVendor != address(0), "set KEEPER/AGENT/TERM_VENDOR_ADDRESS");
+
+        if (!q.local) {
+            q.usdc = vm.envOr("USDC_ADDRESS", FUJI_USDC);
+            q.vault = vm.envOr("PROOFVAULT_ADDRESS", _recordedProofVault());
+            q.registry = vm.envOr("REPUTATION_REGISTRY", FUJI_ERC8004_REPUTATION);
+            require(q.vault != address(0), "no ProofVault address: set PROOFVAULT_ADDRESS");
+        }
+        q.vendorAgentId = vm.envOr("VENDOR_AGENT_ID", uint256(1));
+        q.delay = vm.envOr("TIMELOCK_DELAY", uint256(120));
+        q.seed = vm.envOr("POOL_SEED_USDC", uint256(10e6));
+        q.fund = vm.envOr("TREASURY_FUND_USDC", uint256(100e6));
+        q.maxExposure = vm.envOr("POOL_MAX_EXPOSURE", uint256(500e6));
+
+        q.setupKey = vm.envOr("SETUP_P256_KEY", placeholders ? PLACEHOLDER_SETUP : uint256(0));
+        require(q.setupKey != 0 && q.setupKey < N, "SETUP_P256_KEY required (or ALLOW_PLACEHOLDER_KEYS=true)");
+        (q.ceoX, q.ceoY) = _keyFromEnv("CEO_PASSKEY_X", "CEO_PASSKEY_Y", placeholders ? PLACEHOLDER_CEO : 0);
+        (q.backupX, q.backupY) = _keyFromEnv("BACKUP_PASSKEY_X", "BACKUP_PASSKEY_Y", placeholders ? PLACEHOLDER_BACKUP : 0);
+        q.cfoX = vm.envOr("CFO_PASSKEY_X", bytes32(0));
+        q.cfoY = vm.envOr("CFO_PASSKEY_Y", bytes32(0));
+        require((q.cfoX == bytes32(0)) == (q.cfoY == bytes32(0)), "CFO_PASSKEY_X and _Y go together");
+    }
+
+    function _keyFromEnv(string memory xName, string memory yName, uint256 placeholder)
+        internal
+        view
+        returns (bytes32 x, bytes32 y)
+    {
+        x = vm.envOr(xName, bytes32(0));
+        y = vm.envOr(yName, bytes32(0));
+        if (x == bytes32(0) && y == bytes32(0)) {
+            require(placeholder != 0, string.concat(xName, " / ", yName, " required (or ALLOW_PLACEHOLDER_KEYS=true)"));
+            (x, y) = _pk(placeholder);
+            console2.log("WARNING: placeholder key used for", xName);
+        }
+    }
+
+    /// the ProofVault already deployed on Fuji (contracts/deployments/43113.json), if recorded
+    function _recordedProofVault() internal view returns (address) {
+        string memory path = string.concat("./deployments/", vm.toString(block.chainid), ".json");
+        if (!vm.exists(path)) return address(0);
+        return vm.parseJsonAddress(vm.readFile(path), ".ProofVault");
+    }
+
+    // ------------------------------------------------------------------ steps
+
+    function _configureTreasury(Params memory q, Out memory o) internal {
+        Float402Treasury t = o.treasury;
+        t.setRoles(q.keeper, q.sentinel);
+        t.setAgent(q.agent, IFloat402Treasury.AgentConfig(DAILY_LIMIT, HOURLY_LIMIT, PER_RECEIPT_MAX, 0));
+        // pay-now vendor: its income goes to its own Float402 treasury (no terms = pay now)
+        t.setVendor(address(o.vendorTreasury), true);
+        t.setAgentVendor(q.agent, address(o.vendorTreasury), true);
+        // term vendor: a plain wallet paid after TERM_DAYS; the receivable it gets can be sold to the pool
+        t.setVendor(q.termVendor, true);
+        t.setAgentVendor(q.agent, q.termVendor, true);
+        t.setVendorTerms(q.termVendor, IFloat402Credit.VendorTerms(TERM_DAYS, HOLDBACK_BPS, q.vendorAgentId));
+        t.setReputationRegistry(o.registry);
+    }
+
+    function _verify(Params memory q, Out memory o) internal view {
+        require(o.pool.owner() == address(o.timelock), "pool owner != timelock");
+        require(o.treasury.owner() == address(o.approver), "treasury owner != approver");
+        require(o.vendorTreasury.owner() == q.deployer, "vendor treasury owner");
+        require(o.pool.operator() == q.keeper && o.treasury.operator() == q.keeper, "operator");
+        require(o.treasury.sentinel() == q.sentinel, "sentinel");
+        require(o.timelock.getMinDelay() == q.delay, "timelock delay");
+        require(o.timelock.hasRole(o.timelock.PROPOSER_ROLE(), address(o.approver)), "approver is not proposer");
+        require(o.timelock.hasRole(o.timelock.CANCELLER_ROLE(), address(o.approver)), "approver is not canceller");
+        require(o.timelock.hasRole(o.timelock.EXECUTOR_ROLE(), address(0)), "executor is not open");
+        require(!o.timelock.hasRole(o.timelock.DEFAULT_ADMIN_ROLE(), q.deployer), "deployer is timelock admin");
+        require(!o.timelock.hasRole(o.timelock.DEFAULT_ADMIN_ROLE(), address(o.approver)), "approver is timelock admin");
+        require(o.approver.keyCount() == (q.cfoX == bytes32(0) ? 3 : 4), "approver key count");
+        require(o.approver.opThreshold() == 1 && o.approver.critThreshold() == 2, "thresholds");
+        require(o.approver.isTargetAllowed(address(o.timelock)) && o.approver.isTargetAllowed(address(o.treasury)), "targets");
+        require(o.pool.totalSupply() > 0 && o.pool.totalAssets() >= q.seed, "pool seed");
+        require(o.treasury.floatBalance() == q.fund, "treasury funding");
+        require(o.treasury.encumbered() == 0, "encumbered");
+    }
+
+    function _log(Out memory o) internal view {
+        console2.log("USDC", o.usdc);
+        console2.log("ProofVault", o.vault);
+        console2.log("Float402Treasury", address(o.treasury));
+        console2.log("Float402Receivables", o.treasury.receivables());
+        console2.log("VendorTreasury", address(o.vendorTreasury));
+        console2.log("Float402ReceivablePool", address(o.pool));
+        console2.log("PasskeyApprover", address(o.approver));
+        console2.log("TimelockController", address(o.timelock));
+    }
+
+    // ------------------------------------------------------------------ deployments JSON (deploy tx hashes added by scripts/float402-deployments.mjs)
+
+    function _write(Params memory q, Out memory o) internal {
+        string memory k = "f402";
+        vm.serializeUint(k, "chainId", block.chainid);
+        vm.serializeAddress(k, "deployer", q.deployer);
+        vm.serializeAddress(k, "USDC", o.usdc);
+        vm.serializeBool(k, "usdcIsMock", q.local);
+        vm.serializeAddress(k, "ProofVault", o.vault);
+        vm.serializeBool(k, "proofVaultIsMock", q.local);
+        vm.serializeAddress(k, "ReputationRegistry", o.registry);
+        vm.serializeAddress(k, "Float402Treasury", address(o.treasury));
+        vm.serializeAddress(k, "Float402Receivables", o.treasury.receivables());
+        vm.serializeAddress(k, "VendorTreasury", address(o.vendorTreasury));
+        vm.serializeAddress(k, "Float402ReceivablePool", address(o.pool));
+        vm.serializeAddress(k, "PasskeyApprover", address(o.approver));
+        vm.serializeAddress(k, "TimelockController", address(o.timelock));
+        vm.serializeAddress(k, "keeper", q.keeper);
+        vm.serializeAddress(k, "sentinel", q.sentinel);
+        vm.serializeAddress(k, "agent", q.agent);
+        vm.serializeAddress(k, "termVendor", q.termVendor);
+        vm.serializeUint(k, "timelockDelay", q.delay);
+        vm.serializeUint(k, "poolSeed", q.seed);
+        vm.serializeUint(k, "treasuryFund", q.fund);
+        vm.serializeUint(k, "termDays", TERM_DAYS);
+        vm.serializeUint(k, "vendorAgentId", q.vendorAgentId);
+        vm.serializeUint(k, "agentDailyLimit", DAILY_LIMIT);
+        vm.serializeUint(k, "agentHourlyLimit", HOURLY_LIMIT);
+        vm.serializeBytes32(k, "setupKeyX", _x(q.setupKey));
+        vm.serializeBytes32(k, "setupKeyY", _y(q.setupKey));
+        string memory json = vm.serializeBool(k, "placeholderKeys", q.local || vm.envOr("ALLOW_PLACEHOLDER_KEYS", false));
+        vm.writeJson(json, string.concat("./deployments/", vm.toString(block.chainid), "-float402.json"));
+    }
+
+    // ------------------------------------------------------------------ passkey helpers (the same assertion shape a browser produces)
+
+    function _pk(uint256 key) internal view returns (bytes32, bytes32) {
+        (uint256 x, uint256 y) = vm.publicKeyP256(key);
+        return (bytes32(x), bytes32(y));
+    }
+
+    function _x(uint256 key) internal view returns (bytes32 x) {
+        (x,) = _pk(key);
+    }
+
+    function _y(uint256 key) internal view returns (bytes32 y) {
+        (, y) = _pk(key);
+    }
+
+    function _one(uint256 key, PasskeyApprover ap, address target, bytes memory data) internal {
+        uint256 deadline = block.timestamp + 1 hours;
+        bytes32 challenge = keccak256(abi.encode(block.chainid, address(ap), ap.nonce(), target, keccak256(data), deadline));
+        IPasskeyApprover.WebAuthnAuth memory a;
+        a.authenticatorData = abi.encodePacked(sha256(bytes("float402.app")), bytes1(0x05), uint32(1));
+        a.clientDataJSON = string.concat(
+            '{"type":"webauthn.get","challenge":"',
+            Base64.encodeURL(abi.encodePacked(challenge)),
+            '","origin":"',
+            ORIGIN,
+            '","crossOrigin":false}'
+        );
+        a.typeIndex = 1;
+        a.challengeIndex = 23;
+        bytes32 digest = sha256(abi.encodePacked(a.authenticatorData, sha256(bytes(a.clientDataJSON))));
+        (bytes32 r, bytes32 s) = vm.signP256(key, digest);
+        if (uint256(s) > N / 2) s = bytes32(N - uint256(s));
+        a.r = r;
+        a.s = s;
+        ap.execute(target, data, deadline, a);
+    }
+}
