@@ -14,9 +14,8 @@ except ImportError:  # pragma: no cover
 
 
 NEAR_LIMIT_BPS = 8_000
-SPIKE_MULTIPLE = 5
 SPIKE_MIN_BPS = 2_000
-MIN_BASELINE_HOURS = 3
+SPIKE_RECENT_BPS = 8_000  # K-05b: hourly-bucket drain must be >= 80% of the daily-bucket drain (a fresh burst)
 ADVICE_MIN_BPS = 7_000
 DEFAULT_SWEEP_BUFFER_BPS = 1_000
 DEFAULT_LOG_CHUNK = 2_000
@@ -79,22 +78,16 @@ def due_receivables(created, settled, now):
 
 
 def velocity_check(stats, now):
+    """Token-bucket rule (K-05b), one reading, no keeper state, no clock: used = limit - available."""
     daily_limit = stats["dailyLimit"]
     hourly_limit = stats["hourlyLimit"]
-    spent_hour = stats["spentInHour"]
-    spent_day = stats["spentInDay"]
     if daily_limit <= 0 or hourly_limit <= 0:
         return None
-    if spent_hour * 10_000 >= hourly_limit * NEAR_LIMIT_BPS:
+    used_hour = max(0, hourly_limit - stats["hourlyAvailable"])
+    used_day = max(0, daily_limit - stats["dailyAvailable"])
+    if used_hour * BPS >= hourly_limit * NEAR_LIMIT_BPS:
         return "near_limit"
-    completed_hours = (now % 86_400) // 3_600
-    base = spent_day - spent_hour
-    if (
-        completed_hours >= MIN_BASELINE_HOURS
-        and base > 0
-        and spent_hour * completed_hours >= SPIKE_MULTIPLE * base
-        and spent_hour * 10_000 >= hourly_limit * SPIKE_MIN_BPS
-    ):
+    if used_hour * BPS >= hourly_limit * SPIKE_MIN_BPS and used_hour * BPS >= used_day * SPIKE_RECENT_BPS:
         return "spike"
     return None
 
@@ -424,14 +417,14 @@ class CastChain:
         daily_limit, hourly_limit, _per_receipt_max, _agent_id = self._call_words(
             self.treasury, "agentConfig(address)", 4, agent
         )
-        spent_hour = self._call_words(self.treasury, "spentInHour(address)", 1, agent)[0]
-        spent_day = self._call_words(self.treasury, "spentInDay(address)", 1, agent)[0]
+        hourly_available = self._call_words(self.treasury, "hourlyAvailable(address)", 1, agent)[0]
+        daily_available = self._call_words(self.treasury, "dailyAvailable(address)", 1, agent)[0]
         brake_cause = self._call_words(self.treasury, "brakeCause(address)", 1, agent)[0]
         return {
             "dailyLimit": daily_limit,
             "hourlyLimit": hourly_limit,
-            "spentInHour": spent_hour,
-            "spentInDay": spent_day,
+            "hourlyAvailable": hourly_available,
+            "dailyAvailable": daily_available,
             "brakeCause": brake_cause,
         }
 

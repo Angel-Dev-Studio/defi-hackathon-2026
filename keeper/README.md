@@ -67,8 +67,12 @@ Float402 keeper tek çalıştırmada hazine sözleşmesi üzerinde üç görevi 
 
 Pasif ajanlar (`dailyLimit == 0` veya `hourlyLimit == 0`) atlanır. Aktif ajanlarda önce `near_limit`, değilse `spike` kontrol edilir:
 
-- **Limide yakın (`near_limit`):** Bu saatteki harcama saatlik limitin en az `%80`'ine ulaştıysa (`spentInHour × 10_000 >= hourlyLimit × 8_000`).
-- **Ani sıçrama (`spike`):** UTC gününde en az `3` tam saat geçtiyse (`h = (now mod 86_400) // 3_600 >= 3`), günün önceki saatlerinde harcama varsa (`base = spentInDay - spentInHour > 0`), bu saatteki harcama önceki saatlerin ortalamasının en az `5` katıysa (`spentInHour × h >= 5 × base`) ve aynı zamanda saatlik limitin en az `%20`'siyse (`spentInHour × 10_000 >= hourlyLimit × 2_000`).
+- **Limide yakın (`near_limit`):** Saatlik kovanın kullanılan kısmı (`used_hour = hourlyLimit - hourlyAvailable`) saatlik limitin en az `%80`'ine ulaştıysa (`used_hour × 10_000 >= hourlyLimit × 8_000`).
+- **Ani sıçrama (`spike`):** Saatlik kova limitin en az `%20`'si kadar boşaldıysa (`used_hour × 10_000 >= hourlyLimit × 2_000`) ve günlük kovanın boşalmasının en az `%80`'i saatlik kovadaki boşalmayla örtüşüyorsa (`used_hour × 10_000 >= used_day × 8_000`, `used_day = dailyLimit - dailyAvailable`); yani günlük tüketimin neredeyse tamamı yakın zamandaki bir patlamadan geliyor.
+
+Kurallar K-05 jeton kovasını okur (`hourlyAvailable`, `dailyAvailable`); sabit saat/gün penceresi, UTC saati ya da "önceki saatlerin ortalaması" yoktur. Keeper tek koşuluk ve durumsuzdur (önceki koşunun okumasını saklamaz), bu yüzden kural tek okumayla çalışır: saatlik kova günlüğe göre çok daha hızlı dolar (saatte `hourlyLimit`), dolayısıyla günlük boşalmanın büyük kısmının saatlik kovada da görünmesi tüketimin yeni olduğunu gösterir. Sürekli ve eski harcama günlük kovada kalır, saatlik kova onu çabuk geri doldurur; bu yüzden oran düşer ve alarm vermez. Durum tutmak (iki koşu arasındaki düşüş hızı) daha kesin olurdu ama keeper'a kalıcı depo ekler; bu iş için gereksiz karmaşıklık sayıldı. Her iki kural da yalnız zincir görünümlerine dayanır, herkes doğrulayabilir.
+
+Bilinen sınır: tek okumayla, bir ajanın günün ilk aktif saati de patlama gibi görünür; `spike` yalnızca danışmana sorar (kendi başına asla frenlemez), bedeli fazladan bir danışmadır. (Known limit: with a single reading, an agent's first active hour of the day also looks like a burst; spike only asks the advisor (it never brakes by itself), so the cost is an extra consultation.)
 
 ### Ortam değişkenleri ve roller
 
