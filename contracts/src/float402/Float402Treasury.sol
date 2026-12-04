@@ -302,6 +302,7 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
         VendorTerms storage terms = _vendorTerms[r.vendor];
         if (terms.termsDays == 0) {
             if (floatBalance() < paid) revert InsufficientFloat();
+            if (encumbered != 0 && paid > freeAssets()) revert ExceedsFree();
         } else if (paid > freeAssets()) {
             revert ExceedsFree();
         }
