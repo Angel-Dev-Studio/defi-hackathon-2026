@@ -263,17 +263,20 @@ contract F1_TreasuryTest is Test {
         vm.warp(block.timestamp + 1 hours);
         c = _spendFullHour(c); // hour 3: 150
         vm.warp(block.timestamp + 1 hours);
-        c = _spendFullHour(c); // hour 4: 200 = daily limit
-        assertEq(t.spentInDay(agent), DAILY);
-        vm.warp(block.timestamp + 1 hours);
-        IFloat402Treasury.Receipt memory r = _receipt(c + 1);
+        c = _spendFullHour(c); // hour 4: 200 spent, 25 left in the daily bucket (K-05: it refills 8.33 per hour)
+        assertEq(t.spentInDay(agent), 175e6);
+        vm.warp(block.timestamp + 1 hours); // daily bucket now holds 33.33: three receipts fit, the fourth does not
+        c = _redeem(c + PER_RECEIPT) + c;
+        c = _redeem(c + PER_RECEIPT) + c;
+        c = _redeem(c + PER_RECEIPT) + c;
+        IFloat402Treasury.Receipt memory r = _receipt(c + PER_RECEIPT);
         bytes memory sig = _sign(AGENT_KEY, r);
         vm.expectRevert(IFloat402Treasury.OverDailyLimit.selector);
         t.redeem(r, sig);
         assertEq(uint8(t.brakeCause(agent)), uint8(IFloat402Treasury.BrakeCause.None), "daily cap is a hard stop, not a brake");
     }
 
-    function test_dailyWindow_resetsNextDay() public {
+    function test_dailyBucket_refillsFullyAfterADay() public {
         uint256 c = _spendFullHour(0);
         vm.warp(DAY0 + 1 days + 1 hours);
         assertEq(t.spentInDay(agent), 0);
@@ -281,12 +284,12 @@ contract F1_TreasuryTest is Test {
         assertEq(_redeem(c + PER_RECEIPT), PER_RECEIPT);
     }
 
-    function test_hourWindow_resets() public {
+    function test_hourBucket_refillsAfterAnHour() public {
         uint256 c = _spendFullHour(0);
         assertEq(t.spentInHour(agent), HOURLY);
         vm.warp(block.timestamp + 1 hours);
         assertEq(t.spentInHour(agent), 0);
-        assertEq(t.spentInDay(agent), HOURLY);
+        assertEq(t.spentInDay(agent), 41_666_667, "50 spent, 8.33 of the daily bucket refilled in the hour");
         assertEq(_redeem(c + PER_RECEIPT), PER_RECEIPT);
     }
 
