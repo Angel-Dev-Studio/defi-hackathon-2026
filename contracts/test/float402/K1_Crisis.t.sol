@@ -1339,7 +1339,9 @@ contract K1_PasskeyCrisisTest is Test {
         ap.execute(address(usdc), d, dl, a);
     }
 
-    // LIMITATION (by design, no recovery path): if the passkey is lost, nobody can administer the treasury ever again.
+    // LIMITATION of a 1-of-1 setup (the default right after deployment): if the single passkey is lost, nobody can administer
+    // the treasury ever again. With M-of-N keys (card K-03) a lost key is replaced by the others: see K4_MultiPasskey.t.sol
+    // test_recovery_lostKeyIsReplacedByTheOtherTwo.
     function test_crisis_passkeyLost_noRecoveryPath_paymentsContinueUnderFrozenLimits() public {
         address[5] memory actors = [deployer, operator, sentinelAddr, relayer, agent];
         bytes memory d = _unbrakeData();
@@ -1377,7 +1379,8 @@ contract K1_PasskeyCrisisTest is Test {
         assertEq(t.owner(), address(ap));
     }
 
-    // LIMITATION: the passkey is the root of trust. Whoever holds it can move free money. It still cannot touch money that
+    // LIMITATION of a 1-of-1 setup: the single passkey is the root of trust. Whoever holds it can move free money (with M-of-N
+    // keys a thief needs M of them: K4_MultiPasskey.t.sol test_stolenKey_cannotDoAnythingCriticalAlone). It still cannot touch money that
     // is promised to receivable holders (encumbered).
     function test_crisis_passkeyStolen_attackerCanDrainFreeAssets_butNotEncumbered() public {
         IFloat402Treasury.Receipt memory r =
