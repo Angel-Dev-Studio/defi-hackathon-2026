@@ -8,11 +8,14 @@ import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
+import {ICircuitBreaker} from "./ICircuitBreaker.sol";
 import {IMarketAdapter} from "./IMarketAdapter.sol";
 import {IPolicyRegistry} from "./IPolicyRegistry.sol";
 import {IProofVault} from "./IProofVault.sol";
 import {IRiskEngine} from "./IRiskEngine.sol";
-import {BPS, MarketConfig, MoveReason, Policy, PolicyViolation, Violation, ZeroAddress} from "./ProofVaultTypes.sol";
+import {
+    BPS, MarketConfig, MoveReason, Policy, PolicyViolation, TripCause, Violation, ZeroAddress
+} from "./ProofVaultTypes.sol";
 
 /// @title ProofVault
 /// @notice ERC4626 vault with policy-gated market allocations and reserve-first withdrawals.
@@ -35,10 +38,41 @@ contract ProofVault is ERC4626, ReentrancyGuard, IProofVault {
 
     function totalAssets() public view override returns (uint256 assets) {
         assets = idle();
-        bytes32[] memory markets = IPolicyRegistry(policyRegistry).marketIds();
+        IPolicyRegistry registry = IPolicyRegistry(policyRegistry);
+        bytes32[] memory markets = registry.marketIds();
         IMarketAdapter marketAdapter = IMarketAdapter(adapter);
+        ICircuitBreaker breaker = ICircuitBreaker(registry.breaker());
+        IRiskEngine risk = IRiskEngine(registry.riskEngine());
+        // Unset addresses and accounts without contract code cannot provide valuation data.
+        bool stressValuationAvailable = address(breaker).code.length != 0 && address(risk).code.length != 0;
+
         for (uint256 i; i < markets.length; ++i) {
-            assets += marketAdapter.assetsIn(markets[i]);
+            bytes32 marketId = markets[i];
+            uint256 marketAssets = marketAdapter.assetsIn(marketId);
+            if (stressValuationAvailable && marketAssets != 0) {
+                marketAssets = _marketValue(registry, breaker, risk, marketId, marketAssets);
+            }
+            assets += marketAssets;
+        }
+    }
+
+    function _marketValue(
+        IPolicyRegistry registry,
+        ICircuitBreaker breaker,
+        IRiskEngine risk,
+        bytes32 marketId,
+        uint256 marketAssets
+    ) private view returns (uint256) {
+        try breaker.check(marketId) returns (TripCause cause) {
+            if (cause == TripCause.None && !registry.isMarketPaused(marketId)) return marketAssets;
+        } catch {
+            return marketAssets;
+        }
+
+        try risk.stressLossBps(marketId) returns (uint256 lossBps) {
+            return Math.mulDiv(marketAssets, BPS - Math.min(BPS, lossBps), BPS);
+        } catch {
+            return marketAssets;
         }
     }
 
