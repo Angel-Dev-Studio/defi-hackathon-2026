@@ -211,7 +211,15 @@ contract MockVaultForBreaker {
         _s = shortfall;
     }
 
+    /// @dev K2 (GPT P0): simulate a reverting exit (e.g. Morpho/adapter failure) inside breakerWithdraw.
+    bool public withdrawReverts;
+
+    function setWithdrawReverts(bool r) external {
+        withdrawReverts = r;
+    }
+
     function breakerWithdraw(bytes32 id) external returns (uint256, uint256) {
+        require(!withdrawReverts, "MockVault: exit reverts");
         calls++;
         lastMarket = id;
         return (_w, _s);

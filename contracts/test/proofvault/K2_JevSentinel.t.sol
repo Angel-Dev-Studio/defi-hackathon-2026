@@ -372,6 +372,51 @@ contract K2_JevSentinelTest is Test {
         assertEq(jev.decisionCount(), 0);
     }
 
+    /// @dev GPT review P0 (hazirlik/GPT-INCELEME-1747.md #1): a reverting exit must not undo the pause. The breaker
+    ///      catches the failure, keeps the market paused, logs ExitProgress(m, 0, assetsIn) (whole position = shortfall)
+    ///      and the next poke retries. Same for the sentinel path. Interfaces unchanged.
+    function test_exitReverts_marketStaysPaused_nextPokeRetries() public {
+        vault.setWithdrawReverts(true);
+        adapter.setPrice(M1, 7e24); // -30% >= 20% trigger
+
+        vm.expectEmit(address(cb));
+        emit ICircuitBreaker.ExitProgress(M1, 0, 400_000e6);
+        vm.prank(stranger);
+        (TripCause c, uint256 w, uint256 s) = cb.poke(M1);
+        assertEq(uint8(c), uint8(TripCause.PriceDrop));
+        assertEq(w, 0);
+        assertEq(s, 400_000e6);
+        assertTrue(reg.isMarketPaused(M1), "pause must survive a reverting exit");
+        assertEq(vault.calls(), 0);
+
+        // still failing: the retry branch must not revert either
+        vm.expectEmit(address(cb));
+        emit ICircuitBreaker.ExitProgress(M1, 0, 400_000e6);
+        vm.prank(stranger);
+        (c, w, s) = cb.poke(M1);
+        assertEq(uint8(c), uint8(TripCause.None));
+        assertEq(w, 0);
+        assertEq(s, 400_000e6);
+
+        // exit works again: the next poke pulls the funds
+        vault.setWithdrawReverts(false);
+        vm.prank(stranger);
+        (c, w, s) = cb.poke(M1);
+        assertEq(uint8(c), uint8(TripCause.None));
+        assertEq(w, 400_000e6);
+        assertEq(s, 0);
+        assertEq(vault.calls(), 1);
+
+        // sentinel path: same guarantee (Jev's confident Exit pauses even if the exit reverts)
+        adapter.setAssetsIn(M2, 100_000e6);
+        vault.setWithdrawReverts(true);
+        (bool ex, JevReason r) = _submit(M2, JevAction.Exit, 9000);
+        assertTrue(reg.isMarketPaused(M2), "sentinel pause must survive a reverting exit");
+        assertTrue(ex);
+        assertEq(uint8(r), uint8(JevReason.Exited));
+        assertEq(jev.decisionCount(), 1);
+    }
+
     function test_oneWayDoor_cannotAllocateUnpauseOrLoosenPolicy() public {
         _submit(M1, JevAction.Exit, 9000);
         assertTrue(reg.isMarketPaused(M1));
