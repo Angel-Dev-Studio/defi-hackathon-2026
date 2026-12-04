@@ -104,6 +104,17 @@ export class Float402Client {
 
 const clientQueues = new WeakMap<Float402Client, Map<string, Promise<void>>>();
 
+function isChargedResponse(response: Response): boolean {
+  const header = response.headers.get("PAYMENT-RESPONSE");
+  if (!header) return false;
+  try {
+    const decoded = decodeHeader<{ success?: unknown }>(header);
+    return decoded !== null && typeof decoded === "object" && decoded.success === true;
+  } catch {
+    return false;
+  }
+}
+
 export function float402Fetch(client: Float402Client, fetchImpl: typeof fetch = fetch): typeof fetch {
   const pending = clientQueues.get(client) ?? new Map<string, Promise<void>>();
   clientQueues.set(client, pending);
@@ -125,13 +136,22 @@ export function float402Fetch(client: Float402Client, fetchImpl: typeof fetch = 
     return runInChannel(pending, vendor, async () => {
       const payment = await client.pay(required, retry.method, retry.url);
       retry.headers.set("PAYMENT-SIGNATURE", encodeHeader(payment));
-      const paid = await fetchImpl(retry);
-      if (paid.status === 402) client.rollback(payment.accepted.payTo);
-      if (!paid.ok) return paid;
+      let paid: Response;
+      try {
+        paid = await fetchImpl(retry);
+      } catch (err) {
+        client.rollback(payment.accepted.payTo);
+        throw err;
+      }
+      if (!isChargedResponse(paid)) {
+        client.rollback(payment.accepted.payTo);
+        return paid;
+      }
 
       const bytes = await paid.arrayBuffer();
       client.onResponse(payment.accepted.payTo, new Uint8Array(bytes));
-      return new Response(paid.body === null ? null : bytes, {
+      const bodyless = paid.body === null || paid.status === 204 || paid.status === 205 || paid.status === 304;
+      return new Response(bodyless ? null : bytes, {
         status: paid.status,
         statusText: paid.statusText,
         headers: paid.headers,
