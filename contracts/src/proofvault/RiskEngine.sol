@@ -58,6 +58,6 @@ contract RiskEngine is IRiskEngine {
             }
             total += assets * this.stressLossBps(id) / BPS;
         }
-        if (!listed) total += extraAssets * this.stressLossBps(marketId) / BPS;
+        if (!listed && extraAssets != 0) total += extraAssets * this.stressLossBps(marketId) / BPS;
     }
 }
