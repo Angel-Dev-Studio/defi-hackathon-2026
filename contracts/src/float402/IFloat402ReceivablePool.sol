@@ -42,6 +42,8 @@ interface IFloat402ReceivablePool {
     }
 
     event OperatorSet(address operator);
+    /// @notice K-04: emitted by `transferOwnership` (same shape as the treasury's event).
+    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);
     event TreasurySet(address indexed treasury, bool allowed, uint256 maxExposure);
     event ParamsSet(uint16 baseRateBps, uint16 maxTenorDays);
     event Bought(
@@ -78,6 +80,11 @@ interface IFloat402ReceivablePool {
     function operator() external view returns (address);
     function MAX_OPEN() external view returns (uint256);
 
+    /// @notice K-04. Owner only. Hands the pool to `newOwner` (single step, like the treasury); newOwner == 0 reverts
+    ///         InvalidConfig. Emits OwnershipTransferred. The intended new owner is an OpenZeppelin TimelockController whose only
+    ///         proposer/canceller is the M-of-N PasskeyApprover, so every owner action (setOperator, setTreasury, setParams,
+    ///         transferOwnership) runs only after the timelock delay and is visible on-chain (CallScheduled) first.
+    function transferOwnership(address newOwner) external;
     /// @notice Owner only.
     function setOperator(address operator_) external;
     /// @notice Owner only. maxExposure caps the sum of `entitled` over this treasury's open positions.
