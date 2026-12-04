@@ -31,6 +31,7 @@ abstract contract ProofVaultDeployer is Script {
     uint16 internal constant STRESS_BUDGET_BPS = 300; // 3% max portfolio stressed loss
     uint16 internal constant PRICE_DROP_TRIP_BPS = 2000; // breaker at -20% collateral price
     uint16 internal constant UTILIZATION_TRIP_BPS = 9000; // breaker at 90% utilization
+    uint16 internal constant MAX_DEVIATION_BPS = 200; // 2% versus the independent feed
 
     struct Tier {
         string key; // "low" | "mid" | "high"
@@ -45,6 +46,7 @@ abstract contract ProofVaultDeployer is Script {
         bytes32 id;
         address collateral;
         address oracle;
+        address referenceOracle;
     }
 
     struct Deployment {
@@ -88,13 +90,14 @@ abstract contract ProofVaultDeployer is Script {
         IMorpho(d.morpho).enableIrm(address(0));
         IMorpho(d.morpho).enableLltv(LLTV);
 
-        // 2. three MOCK collaterals + three MOCK oracles + three markets
+        // 2. three markets with MOCK collateral and separate MOCK market and reference feeds
         for (uint256 i; i < 3; i++) {
             address col = address(new DemoMockCollateral(tiers[i].name, tiers[i].symbol));
             address orc = address(new DemoMockOracle(START_PRICE));
+            address referenceOracle = address(new DemoMockOracle(START_PRICE));
             MarketParams memory mp = MarketParams(d.loanToken, col, orc, address(0), LLTV);
             IMorpho(d.morpho).createMarket(mp);
-            d.markets[i] = MarketOut(Id.unwrap(mp.id()), col, orc);
+            d.markets[i] = MarketOut(Id.unwrap(mp.id()), col, orc, referenceOracle);
         }
 
         // 3. ProofVault stack
@@ -118,14 +121,18 @@ abstract contract ProofVaultDeployer is Script {
             reg.approveMarket(d.markets[i].id, tiers[i].capBps, tiers[i].shockBps, tiers[i].penaltyBps);
         }
 
-        // 5. arm the breaker on all three markets (reference price = current oracle price)
+        // 5. arm the breaker on all three markets using the current market prices as snapshots
+        CircuitBreaker cb = CircuitBreaker(d.breaker);
         for (uint256 i; i < 3; i++) {
-            CircuitBreaker(d.breaker).arm(d.markets[i].id);
+            cb.arm(d.markets[i].id);
+        }
+        for (uint256 i; i < 3; i++) {
+            cb.setReferenceOracle(d.markets[i].id, d.markets[i].referenceOracle, MAX_DEVIATION_BPS);
         }
         vm.stopBroadcast();
     }
 
-    /// @dev Reads the deployed state back and fails loudly if it is not the K05 set or a market is not armed.
+    /// @dev Checks the deployed policy, armed snapshots and independent feed bindings.
     function _verify(Deployment memory d) internal view {
         PolicyRegistry reg = PolicyRegistry(d.registry);
         CircuitBreaker cb = CircuitBreaker(d.breaker);
@@ -150,8 +157,13 @@ abstract contract ProofVaultDeployer is Script {
             );
             require(reg.isAssetApproved(d.markets[i].collateral), "verify: collateral");
             require(cb.refPrice(d.markets[i].id) == START_PRICE, "verify: not armed");
+            (address oracle, uint16 maxDeviationBps) = cb.referenceOracle(d.markets[i].id);
+            require(
+                oracle == d.markets[i].referenceOracle && maxDeviationBps == MAX_DEVIATION_BPS,
+                "verify: reference feed"
+            );
         }
-        console2.log("verify: K05 policy, 3 approved markets, 3 armed: OK");
+        console2.log("verify: K05 policy, 3 approved markets, 3 armed, 3 reference feeds: OK");
     }
 
     function _deploymentsPath() internal view returns (string memory) {
@@ -166,6 +178,8 @@ abstract contract ProofVaultDeployer is Script {
             vm.serializeBytes32(k, "id", d.markets[i].id);
             vm.serializeAddress(k, "collateral", d.markets[i].collateral);
             vm.serializeAddress(k, "oracle", d.markets[i].oracle);
+            vm.serializeAddress(k, "referenceOracle", d.markets[i].referenceOracle);
+            vm.serializeUint(k, "maxDeviationBps", MAX_DEVIATION_BPS);
             vm.serializeUint(k, "capBps", tiers[i].capBps);
             vm.serializeUint(k, "shockBps", tiers[i].shockBps);
             string memory one = vm.serializeUint(k, "liquidityPenaltyBps", tiers[i].penaltyBps);
@@ -212,17 +226,17 @@ abstract contract ProofVaultDeployer is Script {
         console2.log("  RiskEngine     ", d.risk);
         console2.log("  CircuitBreaker ", d.breaker);
         console2.log("  ProofVaultLens ", d.lens);
-        console2.log("  market low  id:");
-        console2.logBytes32(d.markets[0].id);
-        console2.log("  market mid  id:");
-        console2.logBytes32(d.markets[1].id);
-        console2.log("  market high id:");
-        console2.logBytes32(d.markets[2].id);
+        Tier[3] memory tiers = _tiers();
+        for (uint256 i; i < 3; i++) {
+            console2.log("  market", tiers[i].key, "id:");
+            console2.logBytes32(d.markets[i].id);
+            console2.log("    referenceOracle", d.markets[i].referenceOracle, "maxDeviationBps", MAX_DEVIATION_BPS);
+        }
     }
 }
 
 /// @notice Deploys ProofVault to Fuji (catalog K10): Morpho Blue, 3 risk-tiered markets with MOCK collateral and
-///         MOCK oracles, PolicyRegistry, adapter, vault, RiskEngine, CircuitBreaker, Lens; K05 policy; arm x3.
+///         MOCK market and reference feeds, PolicyRegistry, adapter, vault, RiskEngine, CircuitBreaker, Lens.
 ///         Writes ./deployments/<chainId>.json.
 /// Simulate: PRIVATE_KEY=0x01 LOAN_TOKEN=0x0000000000000000000000000000000000000000 forge script script/DeployProofVault.s.sol
 /// Fuji (Serdar only): forge script script/DeployProofVault.s.sol --rpc-url fuji --broadcast   (key from .env)
