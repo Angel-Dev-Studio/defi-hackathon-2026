@@ -114,12 +114,22 @@
 .kindMove { color: var(--accent); }
 .kindPolicy { color: #8fb4ff; }
 .kindTrip { color: var(--danger); }
+.kindJev { color: #c5a3ff; }
 .sub { display: block; color: var(--muted); font-size: 11px; margin-top: 3px; }
 .mono { font-family: ui-monospace, Consolas, monospace; font-size: 11px; }
 .feedMeta { font-size: 11px; color: var(--muted); }
 .empty { color: var(--muted); font-size: 12px; padding: 18px 0; }
 
-.addresses { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; font-size: 11px; color: var(--muted); }
+.jevMeta { display: flex; flex-wrap: wrap; gap: 10px 24px; font-size: 11px; color: var(--muted); padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
+.jevMeta b { color: var(--text); font-weight: 500; margin-left: 6px; }
+.jevGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.jevCard { background: #0b1625; border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.jevHead { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.jevReason { margin: 0; font-size: 12px; color: #c4d3e2; line-height: 1.45; }
+.jevFacts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; font-size: 11px; color: var(--muted); }
+.jevFacts b { display: block; color: var(--text); font-weight: 500; font-size: 12px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.addresses { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; font-size: 11px; color: var(--muted); }
 .addresses b { display: block; color: var(--text); font-weight: 500; margin-top: 4px; font-family: ui-monospace, Consolas, monospace; }
 
 @media (max-width: 1000px) {
@@ -127,6 +137,7 @@
   .kpis { grid-template-columns: repeat(2, 1fr); }
   .market { grid-template-columns: 1fr; }
   .marketSide { justify-items: start; text-align: left; }
+  .jevGrid { grid-template-columns: 1fr; }
   .addresses { grid-template-columns: repeat(2, 1fr); }
   .nav { display: none; }
 }

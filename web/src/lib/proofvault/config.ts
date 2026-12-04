@@ -2,6 +2,7 @@ import { isAddress, type Address } from "viem";
 import { avalancheFuji } from "viem/chains";
 import chainConfig from "@/config/deployments.json";
 import deployment from "./deployment.json";
+import { jevAddress } from "./jev";
 
 /** The five contracts the ProofVault screens talk to. Every address comes from deployment.json (K10). */
 export const CONTRACT_NAMES = ["ProofVault", "ProofVaultLens", "PolicyRegistry", "CircuitBreaker", "USDC"] as const;
@@ -16,6 +17,7 @@ type DeploymentFile = {
   ProofVault?: string | null;
   CircuitBreaker?: string | null;
   ProofVaultLens?: string | null;
+  JevSentinel?: string | null;
   markets?: Record<string, { id?: string } | undefined>;
 };
 
@@ -48,6 +50,9 @@ export function address(name: ContractName): Address | null {
 
 export const missingContracts = CONTRACT_NAMES.filter((name) => address(name) === null);
 export const isDeployed = missingContracts.length === 0;
+
+/** Optional JevSentinel contract address (K11); null when omitted or zero in deployment.json. */
+export const jevSentinelAddress: Address | null = jevAddress(file);
 
 /** A deployments JSON from a local anvil rehearsal (chainId 31337) points the UI at anvil's default RPC. */
 const LOCAL = file.chainId === 31337;

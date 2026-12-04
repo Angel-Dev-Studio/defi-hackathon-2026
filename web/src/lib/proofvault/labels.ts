@@ -89,3 +89,15 @@ export const VIOLATIONS: Label[] = [
 export function label(list: Label[], index: number): Label {
   return list[index] ?? { en: `Unknown (${index})`, tr: `Bilinmiyor (${index})` };
 }
+
+/** Shorten a 32-byte hex hash for display, e.g. 0xabababab…ababab. */
+export function shortHash(hash: string): string {
+  if (hash.length <= 16) return hash;
+  return `${hash.slice(0, 10)}…${hash.slice(-6)}`;
+}
+
+/** Format a unix timestamp (seconds) as UTC text for decision panels. */
+export function utcTime(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds <= 0) return "—";
+  return `${new Date(seconds * 1000).toISOString().replace("T", " ").slice(0, 19)} UTC`;
+}

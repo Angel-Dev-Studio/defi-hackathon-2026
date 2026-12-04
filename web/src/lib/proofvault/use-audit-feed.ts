@@ -2,14 +2,16 @@
 
 import { useEffect, useState } from "react";
 import type { AbiEvent, Address, Hash, Hex } from "viem";
-import { address, deployBlock } from "./config";
+import jevSentinelJson from "@/abi/proofvault/JevSentinel.json";
+import { address, deployBlock, jevSentinelAddress } from "./config";
 import { breakerAbi, publicClient, registryAbi, vaultAbi } from "./chain";
 
-/** One row of the audit trail (K07): money moves, policy changes and breaker trips. */
+/** One row of the audit trail (K07/K11): money moves, policy changes, breaker trips and Jev decisions. */
 export type AuditEntry =
   | (Base & { kind: "move"; reason: number; marketId: Hex; actor: Address; requested: bigint; moved: bigint; shortfall: bigint; idleAfter: bigint })
   | (Base & { kind: "policy"; field: number; key: Hex; oldValue: bigint; newValue: bigint; by: Address })
-  | (Base & { kind: "trip"; marketId: Hex; cause: number; utilizationBps: bigint; caller: Address });
+  | (Base & { kind: "trip"; marketId: Hex; cause: number; utilizationBps: bigint; caller: Address })
+  | (Base & { kind: "jev"; marketId: Hex; modelId: Hex; confidenceBps: number; summaryHash: Hex; action: number; executed: boolean; reason: number });
 type Base = { id: string; blockNumber: bigint; logIndex: number; txHash: Hash };
 
 export type AuditFeed = {
@@ -31,7 +33,8 @@ function event(abi: readonly unknown[], name: string) {
   return (abi as AbiEvent[]).find((item) => item.type === "event" && item.name === name)!;
 }
 
-const EVENTS = [event(vaultAbi, "AuditMove"), event(registryAbi, "PolicyChanged"), event(breakerAbi, "Tripped")];
+const CORE_EVENTS = [event(vaultAbi, "AuditMove"), event(registryAbi, "PolicyChanged"), event(breakerAbi, "Tripped")];
+const JEV_EVENT = event(jevSentinelJson, "JevDecision");
 
 function toEntry(log: { eventName: string; args: Record<string, unknown>; blockNumber: bigint; logIndex: number; transactionHash: Hash }): AuditEntry | null {
   const base = { id: `${log.transactionHash}-${log.logIndex}`, blockNumber: log.blockNumber, logIndex: log.logIndex, txHash: log.transactionHash };
@@ -45,17 +48,33 @@ function toEntry(log: { eventName: string; args: Record<string, unknown>; blockN
   if (log.eventName === "Tripped") {
     return { ...base, kind: "trip", marketId: a.marketId as Hex, cause: Number(a.cause), utilizationBps: a.utilizationBps as bigint, caller: a.caller as Address };
   }
+  if (log.eventName === "JevDecision") {
+    return {
+      ...base,
+      kind: "jev",
+      marketId: a.marketId as Hex,
+      modelId: a.modelId as Hex,
+      confidenceBps: Number(a.confidenceBps),
+      summaryHash: a.summaryHash as Hex,
+      action: Number(a.action),
+      executed: Boolean(a.executed),
+      reason: Number(a.reason),
+    };
+  }
   return null;
 }
 
-/** Incrementally scans AuditMove / PolicyChanged / Tripped logs from the three contracts, newest first. */
+/** Incrementally scans AuditMove / PolicyChanged / Tripped (and JevDecision when connected) logs, newest first. */
 export function useAuditFeed(): AuditFeed {
   const [feed, setFeed] = useState<AuditFeed>({ status: "waiting", entries: [], partialHistory: false });
 
   useEffect(() => {
     const sources = [address("ProofVault"), address("PolicyRegistry"), address("CircuitBreaker")];
     if (sources.some((item) => item === null)) return;
-    const addresses = sources as Address[];
+    const addresses: Address[] = jevSentinelAddress
+      ? [...(sources as Address[]), jevSentinelAddress]
+      : (sources as Address[]);
+    const events = jevSentinelAddress ? [...CORE_EVENTS, JEV_EVENT] : CORE_EVENTS;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
     let cursor: bigint | null = null;
@@ -72,7 +91,7 @@ export function useAuditFeed(): AuditFeed {
         }
         for (let i = 0; i < CHUNKS_PER_TICK && cursor <= latest && !stopped; i++) {
           const to: bigint = cursor + CHUNK - 1n < latest ? cursor + CHUNK - 1n : latest;
-          const logs = await publicClient.getLogs({ address: addresses, events: EVENTS, fromBlock: cursor, toBlock: to });
+          const logs = await publicClient.getLogs({ address: addresses, events, fromBlock: cursor, toBlock: to });
           const fresh = logs.map((log) => toEntry(log as never)).filter((item): item is AuditEntry => item !== null);
           entries = [...fresh, ...entries]
             .sort((x, y) => x.blockNumber === y.blockNumber ? y.logIndex - x.logIndex : x.blockNumber > y.blockNumber ? -1 : 1)
