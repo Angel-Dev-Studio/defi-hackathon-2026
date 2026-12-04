@@ -32,12 +32,13 @@ interface IFloat402Treasury {
         uint256 agentId;
     }
 
-    /// @notice Append-only.
+    /// @notice Append-only. K-06: ControlPlane = braked by the L1 control plane (IFloat402ControlPlane).
     enum BrakeCause {
         None,
         Velocity,
         Sentinel,
-        Owner
+        Owner,
+        ControlPlane
     }
 
     event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);
@@ -118,7 +119,8 @@ interface IFloat402Treasury {
 
     // ---- brake
 
-    /// @notice Sentinel (cause Sentinel) or owner (cause Owner). Already braked: no-op (cause and event unchanged).
+    /// @notice Sentinel (cause Sentinel), owner (cause Owner) or, since K-06, the control plane (cause ControlPlane); anyone
+    ///         else reverts NotSentinelOrOwner. Already braked: no-op (cause and event unchanged). Never lifts a brake.
     function brake(address agent) external;
     /// @notice Owner only.
     function unbrake(address agent) external;
