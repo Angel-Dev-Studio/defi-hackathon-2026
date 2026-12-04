@@ -6,14 +6,11 @@ import {ICircuitBreakerSentinel} from "./ICircuitBreakerSentinel.sol";
 import {IPolicyRegistry} from "./IPolicyRegistry.sol";
 import {IMarketAdapter} from "./IMarketAdapter.sol";
 import {IProofVault} from "./IProofVault.sol";
-import {
-    TripCause, Policy, Violation, PolicyViolation, BPS, NotImplemented, ZeroAddress
-} from "./ProofVaultTypes.sol";
+import {TripCause, Policy, Violation, PolicyViolation, BPS, ZeroAddress} from "./ProofVaultTypes.sol";
 
 /// @title CircuitBreaker (card G1-03; sentinel add-on: card G2-02)
 /// @notice Catalog K06 (and K11 for the sentinel). Anyone may `poke`; the trip decision is made on-chain from the
-///         adapter's price / utilization against `registry.policy()`. The only privileged path is `arm` (policy admin).
-///         The "layer 2" sentinel block below is still a skeleton (card G2-02) and reverts NotImplemented.
+///         adapter's price / utilization against `registry.policy()`. The configured sentinel may also trip a market.
 contract CircuitBreaker is ICircuitBreaker, ICircuitBreakerSentinel {
     address public immutable policyRegistry;
     address public immutable adapter;
@@ -60,15 +57,13 @@ contract CircuitBreaker is ICircuitBreaker, ICircuitBreakerSentinel {
             if (c == TripCause.None) return (TripCause.None, 0, 0); // (c) silent no-op
             reg.pauseMarket(marketId, c);
             emit Tripped(marketId, c, price, _refPrice[marketId], util, msg.sender);
-            (withdrawn, shortfall) = IProofVault(vault).breakerWithdraw(marketId);
-            emit ExitProgress(marketId, withdrawn, shortfall);
+            (withdrawn, shortfall) = _withdrawToReserve(marketId);
             return (c, withdrawn, shortfall);
         }
 
         // (b) already paused: retry the exit while funds are left; (c) otherwise silent no-op
         if (IMarketAdapter(adapter).assetsIn(marketId) == 0) return (TripCause.None, 0, 0);
-        (withdrawn, shortfall) = IProofVault(vault).breakerWithdraw(marketId);
-        emit ExitProgress(marketId, withdrawn, shortfall);
+        (withdrawn, shortfall) = _withdrawToReserve(marketId);
         return (TripCause.None, withdrawn, shortfall);
     }
 
@@ -89,17 +84,46 @@ contract CircuitBreaker is ICircuitBreaker, ICircuitBreakerSentinel {
         return (TripCause.None, price, util);
     }
 
-    // ---- layer 2 · sentinel (card G2-02, catalog K11). G1-03 does not touch this block.
+    // ---- layer 2 · sentinel (card G2-02, catalog K11)
 
-    function sentinel() external pure returns (address) {
-        revert NotImplemented();
+    address public sentinel;
+
+    /// @inheritdoc ICircuitBreakerSentinel
+    function setSentinel(address newSentinel) external {
+        if (msg.sender != IPolicyRegistry(policyRegistry).policyAdmin()) revert PolicyViolation(Violation.NotPolicyAdmin);
+        address oldSentinel = sentinel;
+        sentinel = newSentinel;
+        emit SentinelSet(oldSentinel, newSentinel, msg.sender);
     }
 
-    function setSentinel(address) external pure {
-        revert NotImplemented();
+    /// @inheritdoc ICircuitBreakerSentinel
+    function sentinelTrip(bytes32 marketId) external returns (TripCause cause, uint256 withdrawn, uint256 shortfall) {
+        address currentSentinel = sentinel;
+        if (currentSentinel == address(0) || msg.sender != currentSentinel) revert PolicyViolation(Violation.NotSentinel);
+
+        IPolicyRegistry reg = IPolicyRegistry(policyRegistry);
+        IMarketAdapter marketAdapter = IMarketAdapter(adapter);
+        if (!reg.isMarketPaused(marketId)) {
+            uint256 price = marketAdapter.collateralPrice(marketId);
+            uint256 util = marketAdapter.utilizationBps(marketId);
+            cause = TripCause.AiSignal;
+            reg.pauseMarket(marketId, cause);
+            emit Tripped(marketId, cause, price, _refPrice[marketId], util, msg.sender);
+        } else if (marketAdapter.assetsIn(marketId) == 0) {
+            return (TripCause.None, 0, 0);
+        }
+
+        (withdrawn, shortfall) = _withdrawToReserve(marketId);
     }
 
-    function sentinelTrip(bytes32) external pure returns (TripCause, uint256, uint256) {
-        revert NotImplemented();
+    function _withdrawToReserve(bytes32 marketId) internal returns (uint256 withdrawn, uint256 shortfall) {
+        try IProofVault(vault).breakerWithdraw(marketId) returns (uint256 moved, uint256 remaining) {
+            withdrawn = moved;
+            shortfall = remaining;
+        } catch {
+            // Keep the market paused and report what remains so a later call can retry.
+            shortfall = IMarketAdapter(adapter).assetsIn(marketId);
+        }
+        emit ExitProgress(marketId, withdrawn, shortfall);
     }
 }
