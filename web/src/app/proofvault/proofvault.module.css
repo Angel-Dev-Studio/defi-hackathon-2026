@@ -129,6 +129,17 @@
 .jevFacts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; font-size: 11px; color: var(--muted); }
 .jevFacts b { display: block; color: var(--text); font-weight: 500; font-size: 12px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+.gateCard { grid-column: 1 / -1; background: #0b1625; border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; display: grid; gap: 8px; min-width: 0; }
+.gateCardBad { border-color: #6a3439; }
+.gateHead { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gateTitleRow { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.gateTitle { font-size: 12px; font-weight: 600; color: var(--text); }
+.gateOracle { font-size: 11px; color: var(--muted); }
+.gateReason { margin: 0; font-size: 12px; color: #c4d3e2; line-height: 1.45; }
+.gateFacts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 16px; font-size: 11px; color: var(--muted); }
+.gateFacts b { display: block; color: var(--text); font-weight: 500; font-size: 12px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gateBad { color: var(--danger) !important; }
+
 .addresses { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; font-size: 11px; color: var(--muted); }
 .addresses b { display: block; color: var(--text); font-weight: 500; margin-top: 4px; font-family: ui-monospace, Consolas, monospace; }
 
@@ -138,6 +149,7 @@
   .market { grid-template-columns: 1fr; }
   .marketSide { justify-items: start; text-align: left; }
   .jevGrid { grid-template-columns: 1fr; }
+  .gateFacts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .addresses { grid-template-columns: repeat(2, 1fr); }
   .nav { display: none; }
 }
