@@ -431,7 +431,10 @@ class CollateralRule(unittest.TestCase):
         actions, out = _quiet(f.run_float402, chain, send=True, advisor=None)
         self.assertEqual(chain.writes, [("rebalance", None)])
         self.assertEqual((chain.cash, chain.vault_value), (1_000, 0))
-        self.assertEqual([(a["kind"], a["status"]) for a in actions], [("rebalance", "sent")])
+        # After a rebalance the state sits on the 110% boundary, so the safe sweep cap is 0 in the same run.
+        self.assertEqual([(a["kind"], a["status"]) for a in actions],
+                         [("rebalance", "sent"), ("sweep_skipped", "skipped")])
+        self.assertIn("collateral", actions[1]["reason"])
         self.assertEqual(actions[0]["assets"], 900)
         self.assertIn("rebalance", out)
 
@@ -614,7 +617,7 @@ class Cast(unittest.TestCase):
         sends = [c for c in run.calls if c[:2] == ["cast", "send"]]
         self.assertEqual([c[2:5] for c in sends], [[T, "brake(address)", A], [T, "settle(uint256)", "7"],
                                                    [T, "refill(uint256)", "55"], [T, "sweep(uint256)", "66"],
-                                                   [T, "rebalance()"]])
+                                                   [T, "rebalance()", "--rpc-url=http://rpc.invalid"]])
         self.assertTrue(all("--private-key" in c for c in sends))
 
     def test_configuration_errors_name_the_variable_before_any_call(self):
