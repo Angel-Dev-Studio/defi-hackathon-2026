@@ -87,20 +87,20 @@ Başlık kartı G3-01; yetişmezse README'de yol haritası.
 id,saat,bagimlilik,kaynak
 G0-01,1.0,,ajan
 G0-02,1.5,,ajan
-KAPI-0,0.25,G0-01;G0-02,sef
-G1-01,1.0,KAPI-0,ajan
-G1-02,0.67,KAPI-0,ajan
-G1-03,0.83,KAPI-0,ajan
-G1-04,0.5,KAPI-0,ajan
-KAPI-1,0.25,G1-01;G1-02;G1-03;G1-04,sef
-G1B-01,1.0,KAPI-1,ajan
-G1B-02,2.0,KAPI-1,ajan
-KAPI-2,0.25,G1B-01;G1B-02,sef
-G2-01,4.0,KAPI-2,ajan
-G2-02,1.0,KAPI-2,ajan
-G2-03,1.0,KAPI-2,ajan
-KAPI-3,0.25,G2-01;G2-02;G2-03,sef
-G3-01,4.0,KAPI-3,ajan
-KAPI-4,0.25,G3-01,sef
+G1-01,1.0,,ajan
+G1-02,0.67,,ajan
+G1-03,0.83,,ajan
+G1-04,0.5,,ajan
+KAPI-0,0.25,G0-01;G0-02;G1-01;G1-02;G1-03;G1-04,sef
+G1B-01,1.0,KAPI-0,ajan
+G1B-02,2.0,KAPI-0,ajan
+KAPI-1,0.25,G1B-01;G1B-02,sef
+G2-01,4.0,KAPI-1,ajan
+G2-02,1.0,KAPI-1,ajan
+G2-03,1.0,KAPI-1,ajan
+KAPI-2,0.25,G2-01;G2-02;G2-03,sef
+G3-01,4.0,KAPI-2,ajan
+KAPI-3,0.25,G3-01,sef
 ```
-Kritik yol (5 ajan paralel): K0 1.5 + 0.25 → K1 1.0 + 0.25 → K1b 2.0 + 0.25 ≈ 5.25 saat çekirdek + demo.
+Kritik yol (5 ajan paralel, K0+K1 tek kapı): K0+K1 1.5 + 0.25 → K1b 2.0 + 0.25 ≈ 4 saat çekirdek + demo.
+Gerçekleşen: K0+K1 kapısı 4 Ara 17:55'te açıldı (6 kart, 91/91 test; `katman-1-bas` = 30ebc0d).
