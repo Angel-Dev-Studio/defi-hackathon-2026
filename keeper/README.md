@@ -4,7 +4,7 @@ Keeper tek çalıştırmada Lens'ten `allMarkets()` ile piyasa görünümlerini 
 
 ## Kurulum
 
-Python 3.8 veya üzeri, PATH üzerinde Foundry `cast` ve Jev için erişilebilir bir `jev.py` kullanılır. Depo kökündeki yerel `.env` dosyasında aşağıdaki değerler kullanılır.
+Python 3.8 veya üzeri ve PATH üzerinde Foundry `cast` gerekir. Depo kökündeki yerel `.env` dosyasında aşağıdaki değerler kullanılır.
 
 | Değişken | Değer |
 | --- | --- |
@@ -12,9 +12,14 @@ Python 3.8 veya üzeri, PATH üzerinde Foundry `cast` ve Jev için erişilebilir
 | `LENS` | ProofVaultLens sözleşme adresi. |
 | `BREAKER` | `poke` gönderilirken kullanılan CircuitBreaker adresi. |
 | `JEV_SENTINEL` | Jev kararı gönderilirken kullanılan JevSentinel adresi. |
-| `JEV_PY` | TypeSafe aracındaki `jev.py` dosyasının yolu. Boşsa devre kesici kuralı tek başına çalışır. |
+| `BOUNDLESS_API_KEY` | Boundless erişim anahtarı. Doluysa keeper Jev kararını Boundless üzerinden ister. |
+| `BOUNDLESS_MODEL` | Boundless'ta kullanılacak model adı. Boundless anahtarı girildiğinde zorunludur. |
+| `BOUNDLESS_BASE_URL` | OpenAI uyumlu API'nin taban adresi. Varsayılan `https://api.boundlessapi.com/v1` henüz doğrulanmadı. Gerekiyorsa hesabınız için verilen taban adresini kullanın. |
+| `JEV_PY` | Yerel TypeSafe `jev.py` dosyasının yolu. Boundless anahtarı boşsa kullanılır. |
 | `TYPESAFE_API_KEY` | Jev erişim anahtarı. Çalıştıran sürecin ortamından da alınabilir. |
 | `PRIVATE_KEY` | Yalnız gönderim için Fuji imzalayıcısının özel anahtarı. Jev kararı için bu adresin Sentinel'da `analyst` olarak atanmış olması gerekir. |
+
+Öncelik sırası Boundless, yerel `jev.py` ve yalnız devre kesici kuralıdır. Boundless seçiliyken yanıt alınamazsa veya yanıt geçersizse keeper devre kesici kuralıyla devam eder.
 
 ## Kuru koşu
 
