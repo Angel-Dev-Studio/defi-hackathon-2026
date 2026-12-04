@@ -7,6 +7,7 @@ forge may not be on PATH (Windows). This script fixes both, then runs forge insi
 
 - contracts/lib: copied from the main checkout (the worktree that owns the shared .git dir) when missing.
 - forge: taken from PATH, else from ~/.foundry/bin.
+- `test` / `script`: a full `forge build` runs first (deployCode artifacts nothing imports).
 Exit code is forge's.
 """
 import shutil
@@ -32,6 +33,12 @@ def main() -> int:
         shutil.copytree(source, lib, dirs_exist_ok=True,
                         ignore=shutil.ignore_patterns(".git", "out", "cache"))
     forge = shutil.which("forge") or str(Path.home() / ".foundry" / "bin" / ("forge.exe" if sys.platform == "win32" else "forge"))
+    # `forge test` compiles only what the selected tests import. Tests that load Morpho with deployCode("Morpho.sol:Morpho")
+    # need the artifact from src/external/MorphoBuild.sol, which nothing imports, so build everything first.
+    if sys.argv[1:2] in (["test"], ["script"]):
+        built = subprocess.run([forge, "build"], cwd=contracts).returncode
+        if built != 0:
+            return built
     return subprocess.run([forge, *sys.argv[1:]], cwd=contracts).returncode
 
 
