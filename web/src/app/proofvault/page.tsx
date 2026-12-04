@@ -3,12 +3,13 @@
 import { useMemo } from "react";
 import { usePolling } from "@/lib/use-polling";
 import { shortAddress } from "@/lib/format";
-import { CONTRACT_NAMES, address, isDeployed, missingContracts, network, rawAddress } from "@/lib/proofvault/config";
+import { CONTRACT_NAMES, address, isDeployed, jevSentinelAddress, missingContracts, network, rawAddress } from "@/lib/proofvault/config";
 import { readAllMarkets, readGovernance, readPosition, readVaultView } from "@/lib/proofvault/chain";
 import { useAuditFeed } from "@/lib/proofvault/use-audit-feed";
 import { useWallet } from "@/lib/proofvault/wallet";
 import { VaultSummary } from "./_components/vault-summary";
 import { Markets } from "./_components/markets";
+import { JevPanel } from "./_components/jev-panel";
 import { VaultActions } from "./_components/vault-actions";
 import { PolicyPanel } from "./_components/policy-panel";
 import { AuditFeed } from "./_components/audit-feed";
@@ -37,7 +38,7 @@ export default function ProofVaultPage() {
     <header className={s.topbar}>
       <div className={s.brand}><span className={s.brandMark} aria-hidden="true" />ProofVault<span className={s.brandSub}>· {network.name}</span></div>
       <nav className={s.nav} aria-label="Sections">
-        <a href="#markets">Markets</a><a href="#vault">Vault</a><a href="#policy">Policy</a><a href="#audit">Audit trail</a>
+        <a href="#markets">Markets</a><a href="#jev">AI analyst</a><a href="#vault">Vault</a><a href="#policy">Policy</a><a href="#audit">Audit trail</a>
       </nav>
       <div className={s.walletBox}>
         <span className={s.chip}><i className={`${s.dot} ${isDeployed ? s.dotOk : s.dotWarn}`} />{isDeployed ? "Testnet · live contracts" : "Testnet · not deployed yet"}</span>
@@ -75,6 +76,11 @@ export default function ProofVaultPage() {
       <Markets markets={markets} vault={vault} wallet={wallet} />
     </section>
 
+    <section className={s.section} id="jev">
+      <div className={s.sectionHead}><div><h2>AI risk analyst (Jev)</h2><p>One-way safety gate: can only pause and pull funds to the reserve on a high-confidence Exit.</p></div></div>
+      <JevPanel markets={markets} />
+    </section>
+
     <div className={`${s.section} ${s.twoCol}`}>
       <section className={s.card} id="vault">
         <div className={s.sectionHead}><div><h2>Vault</h2><p>ERC-4626 deposit and withdraw · USDC, 6 decimals</p></div></div>
@@ -87,7 +93,7 @@ export default function ProofVaultPage() {
     </div>
 
     <section className={`${s.section} ${s.card}`} id="audit">
-      <div className={s.sectionHead}><div><h2>Audit trail</h2><p>AuditMove, PolicyChanged and breaker trips, newest first · reason codes in English and Turkish</p></div></div>
+      <div className={s.sectionHead}><div><h2>Audit trail</h2><p>AuditMove, PolicyChanged, breaker trips and Jev AI decisions, newest first · reason codes in English and Turkish</p></div></div>
       <AuditFeed feed={feed} />
     </section>
 
@@ -98,6 +104,7 @@ export default function ProofVaultPage() {
           const value = address(name);
           return <span key={name}>{name}<b>{value ? <Addr value={value} /> : rawAddress(name) ? "Invalid address" : "Not deployed yet"}</b></span>;
         })}
+        <span>JevSentinel<b>{jevSentinelAddress ? <Addr value={jevSentinelAddress} /> : "Not connected yet"}</b></span>
       </div>
     </section>
   </main>;

@@ -2,7 +2,8 @@
 
 import { getAddress, type Hex } from "viem";
 import { address } from "@/lib/proofvault/config";
-import { MOVE_REASONS, POLICY_FIELDS, TRIP_CAUSES, label, pct, usdc } from "@/lib/proofvault/labels";
+import { actionLabel, confidenceText, modelName, reasonLabel } from "@/lib/proofvault/jev";
+import { MOVE_REASONS, POLICY_FIELDS, TRIP_CAUSES, label, pct, shortHash, usdc } from "@/lib/proofvault/labels";
 import type { AuditEntry, AuditFeed as Feed } from "@/lib/proofvault/use-audit-feed";
 import { Addr, NotDeployed, TxLink, marketName } from "./ui";
 import s from "../proofvault.module.css";
@@ -45,12 +46,28 @@ function Row({ e }: { e: AuditEntry }) {
       <td><TxLink hash={e.txHash}>#{e.blockNumber.toString()} ↗</TxLink></td>
     </tr>;
   }
-  const cause = label(TRIP_CAUSES, e.cause);
+  if (e.kind === "trip") {
+    const cause = label(TRIP_CAUSES, e.cause);
+    return <tr>
+      <td><span className={s.kindTrip}>Breaker tripped · {cause.en}</span><span className={s.sub}>Devre kesici · {cause.tr}</span></td>
+      <td>{marketName(e.marketId)}</td>
+      <td>Market paused<span className={s.sub}>utilization {pct(e.utilizationBps)}</span></td>
+      <td><Addr value={e.caller} /></td>
+      <td><TxLink hash={e.txHash}>#{e.blockNumber.toString()} ↗</TxLink></td>
+    </tr>;
+  }
+  const model = modelName(e.modelId) || "Jev";
   return <tr>
-    <td><span className={s.kindTrip}>Breaker tripped · {cause.en}</span><span className={s.sub}>Devre kesici · {cause.tr}</span></td>
+    <td>
+      <span className={s.kindJev}>Jev · {actionLabel(e.action)} ({confidenceText(e.confidenceBps)})</span>
+      <span className={s.sub}>{e.executed ? "Executed" : "Advisory"} · {reasonLabel(e.reason)}</span>
+    </td>
     <td>{marketName(e.marketId)}</td>
-    <td>Market paused<span className={s.sub}>utilization {pct(e.utilizationBps)}</span></td>
-    <td><Addr value={e.caller} /></td>
+    <td>
+      {e.executed ? "Sentinel trip executed" : "Recorded only"}
+      <span className={s.sub} title={e.summaryHash}>Summary <span className={s.mono}>{shortHash(e.summaryHash)}</span></span>
+    </td>
+    <td>{model}<span className={s.sub}>AI analyst</span></td>
     <td><TxLink hash={e.txHash}>#{e.blockNumber.toString()} ↗</TxLink></td>
   </tr>;
 }
@@ -67,7 +84,7 @@ export function AuditFeed({ feed }: { feed: Feed }) {
       {feed.status === "error" && " · RPC error, retrying"}
     </p>
     {feed.entries.length === 0
-      ? <p className={s.empty}>{feed.status === "success" ? "No AuditMove or PolicyChanged events in the scanned range yet." : "Reading events…"}</p>
+      ? <p className={s.empty}>{feed.status === "success" ? "No audit events in the scanned range yet." : "Reading events…"}</p>
       : <table className={s.feed}>
         <thead><tr><th>Event · reason</th><th>Market</th><th>Amount / change</th><th>By</th><th>Block</th></tr></thead>
         <tbody>{feed.entries.map((e) => <Row key={e.id} e={e} />)}</tbody>
