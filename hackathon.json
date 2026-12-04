@@ -2,12 +2,19 @@
   "$schema": "https://avax-defi-hackathon.vercel.app/template/hackathon.schema.json",
   "event": "defi-hackathon-2026-12",
   "project": {
-    "name": "LienLink",
-    "oneLiner": "Borrow USDC on Avalanche C-Chain against a permissioned RWA that never leaves its issuer's L1: ICM carries the lien, NAV and KYC; liquidations release the asset only to KYC'd buyers.",
-    "tracks": ["rwa", "lending"]
+    "name": "ProofVault",
+    "oneLiner": "Your capital. Your rules. Your yield. An ERC-4626 USDC vault for institutions on Avalanche: the investment policy (reserve floor, per-market caps, stress budget, approved markets) is enforced on chain, limits shrink with live market risk, anyone can trip the circuit breaker, and every move is an audit event.",
+    "tracks": [
+      "lending",
+      "infra"
+    ]
   },
   "team": [
-    { "name": "Serdar Arif", "github": "WalAngeL06", "role": "Founder, product and pitch; directed the AI agent team" }
+    {
+      "name": "Serdar Arif",
+      "github": "WalAngeL06",
+      "role": "Founder, product and pitch; directed the AI agent team"
+    }
   ],
   "links": {
     "repository": "https://github.com/Angel-Dev-Studio/defi-hackathon-2026",
@@ -18,12 +25,116 @@
   "network": "fuji",
   "l1Bonus": false,
   "l1": null,
-  "deployments": [],
+  "deployments": [
+    {
+      "name": "Morpho",
+      "role": "Morpho Blue core (unmodified): hosts the three isolated USDC lending markets (LLTV 86%)",
+      "chainId": 43113,
+      "address": "0x3a728e5069f66a5fe72f35afe6464e4a6c7554ab",
+      "deployTx": "0x8192ada80b5c472934470dd60079ba6ed93e719ab391726dde98d28977f5ddce",
+      "verified": true
+    },
+    {
+      "name": "MockCollateralLow",
+      "role": "MOCK collateral token of the low-risk demo market",
+      "chainId": 43113,
+      "address": "0xf2745c84efaa544ee32acd132dd4bd66861219c7",
+      "deployTx": "0x53ec774d3e2aead059dae5419949c090275e95a596c766db651930f6e3f8de3c",
+      "verified": false
+    },
+    {
+      "name": "MockOracleLow",
+      "role": "MOCK price feed of the low-risk demo market (demo script moves it to trigger the breaker)",
+      "chainId": 43113,
+      "address": "0x1188d0e0392c740f87e612deaa0b8e9e45e1350c",
+      "deployTx": "0x75e6529858108a31ee65eb476fcdfa7be85edbf53f33198c40a2c06bf3e67436",
+      "verified": false
+    },
+    {
+      "name": "MockCollateralMid",
+      "role": "MOCK collateral token of the mid-risk demo market",
+      "chainId": 43113,
+      "address": "0x8634a1bcb1705912b0bf1b1196939f4aa50b00b5",
+      "deployTx": "0x1d8e0cc5f539fe4085df56625465d3a719fe2d03aa1a4a984cf6c11a07f992fe",
+      "verified": false
+    },
+    {
+      "name": "MockOracleMid",
+      "role": "MOCK price feed of the mid-risk demo market",
+      "chainId": 43113,
+      "address": "0xdd4e4512d28c7fcc2dd183d4efb659f8b9e3cc5d",
+      "deployTx": "0xe3d28c2f04210cfd79e5dd0f7579a1c8fd964429d9ec959a2fe92a08e5f81283",
+      "verified": false
+    },
+    {
+      "name": "MockCollateralHigh",
+      "role": "MOCK collateral token of the high-risk demo market",
+      "chainId": 43113,
+      "address": "0x8a0009ebf5bbcd36abcb61f76038578d5d0485ff",
+      "deployTx": "0x5fe8652ffd30a72a7294ec18c5e4df3a5631278dc7dcbd1771a70358a57124fd",
+      "verified": false
+    },
+    {
+      "name": "MockOracleHigh",
+      "role": "MOCK price feed of the high-risk demo market",
+      "chainId": 43113,
+      "address": "0x91fe9d67045abed0d9de8f999c1128e09bfe3fbd",
+      "deployTx": "0xab1c559cbe08671038dbd04c34c0ce2a49858733c6eaef1cf61a0ee24fb3c5b8",
+      "verified": false
+    },
+    {
+      "name": "PolicyRegistry",
+      "role": "The institution's on-chain investment policy: reserve floor, per-market cap, stress budget, approved assets and markets, roles (policy admin / allocator / breaker)",
+      "chainId": 43113,
+      "address": "0xce3af65cce2014c7dc94b0a2e0e0d317aace8f23",
+      "deployTx": "0x4abc83de1e0c61c8e66c43c6f0f87a6cf237b2aec03c95ff4688ea0dfa9b3c3e",
+      "verified": false
+    },
+    {
+      "name": "MorphoMarketAdapter",
+      "role": "Vault-only bridge that supplies to and withdraws from the Morpho Blue markets",
+      "chainId": 43113,
+      "address": "0xe9a00df8f5dc957a74b63d03dce9f6a3658177c1",
+      "deployTx": "0x3c5e8bbf383db15a0589217ba96b58106f47d70c83f1d8b8163a75dc1cda17c4",
+      "verified": false
+    },
+    {
+      "name": "ProofVault",
+      "role": "ERC-4626 USDC vault: deposits stay in the reserve; the allocator can move funds only into approved markets within the on-chain policy; every money movement emits AuditMove",
+      "chainId": 43113,
+      "address": "0xed429a65ca2a274b84b9dfc283bae219cf88ff0d",
+      "deployTx": "0x63307000f0c16a747dc68249b8088fe3d40534d4dd7297995200f30e57443f85",
+      "verified": false
+    },
+    {
+      "name": "RiskEngine",
+      "role": "Dynamic limits: per-market stressed loss and stress cap that shrink with live utilization; portfolio stress budget check (view only)",
+      "chainId": 43113,
+      "address": "0xa2ee78e4cfc1b4adf3821f1206393a91375fa76f",
+      "deployTx": "0x7f6d745c4e4f5f77d2685da366b922fb25337616071cf9589e918bdd961d320e",
+      "verified": false
+    },
+    {
+      "name": "CircuitBreaker",
+      "role": "Permissionless poke(): pauses a market and pulls what it can back to the reserve when the collateral price drops >= 20% or utilization >= 90%",
+      "chainId": 43113,
+      "address": "0x0ffb5e13dab4146fa2ca0acea13ccbd2bdee0a6c",
+      "deployTx": "0x46f73d41e07754f0e50026a29fbf0fe1c74f8a091795c53e6945d093f0be3d03",
+      "verified": false
+    },
+    {
+      "name": "ProofVaultLens",
+      "role": "One-call read layer for the dashboard and the audit screen (view only)",
+      "chainId": 43113,
+      "address": "0xcf3c03ec847d7f210e0ca651aa867be995051b4a",
+      "deployTx": "0x27c2f350633317aceb16afa859536e2c82aaa42ac4ebc7f14414ae55e44737fd",
+      "verified": false
+    }
+  ],
   "demoTransactions": [],
   "mocked": [
-    "Issuer NAV: published by the issuer test key on the L1 (no real fund administrator)",
-    "KYC: an allowlist kept by the issuer on the L1 (no identity provider)",
-    "tBOND: a test token standing in for a tokenized bond"
+    "Collateral tokens and price feeds of the three Morpho Blue demo markets (low / mid / high risk): test contracts, so the demo can move a price and trip the breaker",
+    "Borrowers in the demo markets: our own test keys"
   ],
-  "aiTools": "Claude Code with the Avalanche MCP server and research sub-agents (contracts, tests, relayer-lite, deploy scripts, README); Codex (web app from a task card); Slither for static analysis."
+  "aiTools": "Claude Code (lead engineer: catalog, task cards, test-first contracts, deploy and demo scripts, README) with the Avalanche MCP server; Codex, Mistral and Gemini (Antigravity) as card agents working in separate git worktrees from written task cards; a GPT model as an independent reviewer. In the product: Jev, an AI risk analyst whose on-chain power is one-way (it can only pause a market and pull funds back to the reserve)."
 }

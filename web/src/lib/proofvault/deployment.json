@@ -1,11 +1,50 @@
 {
-  "_note": "Replace this file with contracts/deployments/43113.json (written by DeployProofVault.s.sol) after the Fuji deploy; copy it verbatim. Optionally add \"deployBlock\": <block of the deploy> so the audit trail scans full history. null = not deployed yet; the UI says so.",
+  "CircuitBreaker": "0x0ffb5e13DAb4146fA2ca0acEA13CCBd2BDEe0a6C",
+  "LoanToken": "0x4B0a3494DfE605bEDD545c5c16e6282Ad79e562a",
+  "Morpho": "0x3A728e5069F66A5fe72F35afe6464E4a6c7554ab",
+  "MorphoMarketAdapter": "0xe9A00dF8f5dc957A74B63D03dCe9f6a3658177C1",
+  "PolicyRegistry": "0xcE3AF65cce2014C7dc94b0A2E0E0D317AacE8F23",
+  "ProofVault": "0xED429A65CA2A274b84b9dFc283bAe219CF88FF0d",
+  "ProofVaultLens": "0xCf3C03ec847d7f210e0cA651AA867be995051b4a",
+  "RiskEngine": "0xA2eE78E4cfc1B4adF3821f1206393a91375fa76f",
+  "allocator": "0xc3deEafb629d3c175dd0994685711549279d6ddC",
   "chainId": 43113,
-  "deployBlock": null,
-  "LoanToken": null,
-  "PolicyRegistry": null,
-  "ProofVault": null,
-  "CircuitBreaker": null,
-  "ProofVaultLens": null,
-  "markets": {}
+  "deployer": "0xc3deEafb629d3c175dd0994685711549279d6ddC",
+  "irm": "0x0000000000000000000000000000000000000000",
+  "lltv": 860000000000000000,
+  "loanTokenIsMock": false,
+  "markets": {
+    "high": {
+      "capBps": 1500,
+      "collateral": "0x8a0009ebf5BbCD36abcb61F76038578D5d0485FF",
+      "id": "0x554cfafe5c77b9c1ea6268053ac4d901c32bbba27fa79c99d0b9537e4ee9a6eb",
+      "liquidityPenaltyBps": 3000,
+      "oracle": "0x91fE9D67045aBED0D9De8F999c1128e09bfE3FBd",
+      "shockBps": 3000
+    },
+    "low": {
+      "capBps": 5000,
+      "collateral": "0xF2745C84eFaa544eE32ACd132Dd4BD66861219c7",
+      "id": "0x24645d4f88eea813339bef44276da323a199eaad014eca47c2d31c2c9e299080",
+      "liquidityPenaltyBps": 1000,
+      "oracle": "0x1188d0E0392c740F87e612deaa0B8e9e45E1350C",
+      "shockBps": 500
+    },
+    "mid": {
+      "capBps": 3000,
+      "collateral": "0x8634A1bcB1705912B0bf1B1196939f4aa50B00b5",
+      "id": "0x6dbde1ab49a0498c3dfeaeeb36b5108a164dccfef3e47fe7997a2d08675041da",
+      "liquidityPenaltyBps": 2000,
+      "oracle": "0xDD4E4512d28c7fCC2DD183d4efB659F8B9E3cc5d",
+      "shockBps": 1500
+    }
+  },
+  "policy": {
+    "minReserveBps": 2000,
+    "priceDropTripBps": 2000,
+    "stressBudgetBps": 300,
+    "utilizationTripBps": 9000
+  },
+  "policyAdmin": "0xc3deEafb629d3c175dd0994685711549279d6ddC",
+  "deployBlock": 62093409
 }

@@ -1,16 +1,15 @@
-# LienLink
+# ProofVault
 
-**Borrow USDC on Avalanche C-Chain against a permissioned RWA that never leaves its issuer's L1: the bond stays locked on its own chain, an ICM message carries the lien, and liquidations can only hand the asset to a KYC'd buyer.**
+**Your capital. Your rules. Your yield.** An ERC-4626 USDC vault for institutions on Avalanche: the treasury's investment policy is enforced by the contracts, limits shrink when market risk rises, anyone can pull the emergency brake, and every move leaves an audit event.
 
-> 🔗 **Live demo:** __LIVE_DEMO__ · 🎬 **Video:** __VIDEO__ · ⛓️ **Fuji C-Chain + our own Avalanche L1** · ✅ 30 Foundry tests, every fund path
+> 🔗 **Live demo:** __LIVE_DEMO__ · 🎬 **Video:** __VIDEO__ · ⛓️ **Live on Fuji C-Chain** · ✅ 61 Foundry tests on the vault stack, every fund path
 
-| Today an issuer on its own L1 has to… | With LienLink |
+| Today a treasury that wants on-chain yield has to… | With ProofVault |
 |---|---|
-| bridge the token to C-Chain (a wrapped copy escapes the allowlist), or | the bond stays in an escrow on the issuer's L1 |
-| wait for a lending market to list it on the same chain, or | C-Chain lenders lend against a non-transferable receipt minted by an ICM message |
-| stay out of DeFi | the oracle is the issuer's NAV with a stale/deviation fuse, and the liquidator must be KYC'd on the L1 |
-
-<!-- ![LienLink split screen](docs/assets/hero.png) -->
+| trust an operator to follow the investment policy written in a PDF | the policy lives in `PolicyRegistry`; an allocator transaction that breaks it reverts with the exact reason |
+| set static limits and hope markets stay calm | caps are recomputed from live utilization and a stress budget at the moment of every allocation |
+| wait for someone with admin keys to react to a crash | `CircuitBreaker.poke()` is public: when a trigger is met, anyone pauses the market and pulls funds back to the reserve |
+| reconstruct what happened from spreadsheets | one `AuditMove` event per money movement and one `PolicyChanged` event per policy edit, readable by the risk committee |
 
 ---
 
@@ -19,182 +18,204 @@
 | | |
 |---|---|
 | **Event** | DeFi Hackathon · 4Vision × Team1 Türkiye · 2–5 Dec 2026 · Arkhaus İstanbul |
-| **Challenge / track** | Real-World Assets · Lending & Yield |
-| **Short description** | Tokenized bonds and fund shares are moving to permissioned Avalanche L1s, while stablecoin liquidity sits on C-Chain. LienLink lets a KYC'd holder lock the asset on its L1 and borrow USDC from a Morpho Blue market on C-Chain against an ICM-minted receipt; the oracle is the issuer's NAV guarded by a staleness and single-update fuse, and seized collateral is released on the L1 only to an allowlisted liquidator. |
+| **Challenge / track** | Lending & Yield · Infrastructure |
+| **Short description** | Institutions keep idle USDC because their risk committees cannot verify that a DeFi strategy follows the investment policy. ProofVault puts the policy on chain: a reserve floor, per-market caps, a portfolio stress budget, approved assets and markets, and separate roles (policy admin, allocator, breaker). Funds go into Morpho Blue lending markets only within those limits; caps shrink with live utilization; a permissionless circuit breaker exits a market on a price drop or a utilization spike; every action is an audit event. |
 | **Repository** | https://github.com/Angel-Dev-Studio/defi-hackathon-2026 |
 | **Live demo** | __LIVE_DEMO__ |
 | **Demo video** | __VIDEO__ |
 | **Pitch deck** | N/A (the README and the video carry the pitch) |
-| **Network** | Avalanche Fuji C-Chain (43113) + own Avalanche L1 __L1_NAME_ID__ |
-| **L1 bonus claimed** | Yes, see section 3.3 |
-| **Tech stack** | Solidity 0.8, Foundry, Morpho Blue, OpenZeppelin 5, Avalanche ICM (Teleporter v1, Warp), Next.js, viem, Vercel |
+| **Network** | Avalanche Fuji C-Chain (43113); permissioned policy L1 "ProofVault Policy" (chain ID 161901) in progress |
+| **L1 bonus claimed** | Not yet (see section 3.3) |
+| **Tech stack** | Solidity 0.8, Foundry, Morpho Blue, OpenZeppelin 5 (ERC-4626), Next.js, viem, Vercel, Python keeper |
 | **Team** | Angel Dev Studio, see [Team](#14-team) |
-| **Status** | __STATUS__ |
+| **Status** | Vault stack deployed and verified on Fuji; AI risk analyst (Jev) and policy L1 in progress |
 
 ## 2. Event partner technologies
 
 **Partner(s) of this event:** Avalanche (main). DT Cloud and Boundless (supporters).
 
-**Did you use the partner's products?** Yes: Avalanche C-Chain, an Avalanche L1 created with Builder Console, Avalanche Interchain Messaging (ICM: Teleporter v1 on top of Warp), the Glacier signature aggregator, and the Avalanche MCP server while building. DT Cloud and Boundless: not used (no part of the product needs them).
+**Did you use the partner's products?** Yes: Avalanche Fuji C-Chain (the whole vault stack), an Avalanche L1 created with Builder Console (the institution's permissioned policy chain, chain ID 161901), and the Avalanche MCP server while building. DT Cloud and Boundless: not used yet.
 
-**What Avalanche does in this product:** the product *is* the link between two Avalanche chains. The RWA lives on the issuer's permissioned L1; lending liquidity lives on C-Chain; every state change between them (lien opened, NAV, KYC status, redeem/seize) is an ICM message whose authenticity is proven by a BLS multi-signature of the L1 validators and checked on chain by the Warp precompile. No third-party bridge, no wrapped token.
+**What Avalanche does in this product:** the vault, its policy, its risk engine and its circuit breaker run on C-Chain next to the lending liquidity. Sub-second finality matters for the breaker: the time between "trigger met" and "funds back in the reserve" is one block. The institution's own permissioned L1 (validator set and transaction allowlist it controls) is where we are moving policy approval and the audit trail, with Avalanche Interchain Messaging carrying approved orders to the C-Chain vault.
 
-**What you would lose on another EVM chain:** (1) the issuer keeps its own validator set, gas token and allowlist while still reaching C-Chain liquidity; on Ethereum the same needs an L2 plus an external messaging network (CCIP, LayerZero) with a different trust model. (2) Sub-second finality on both sides keeps the lock → borrow and liquidate → seize paths fast enough for a live market.
+**What you would lose on another EVM chain:** (1) an institution can run its own permissioned chain for governance and still reach C-Chain liquidity natively over ICM, without a third-party bridge; (2) fast finality keeps the breaker's exit inside one block.
 
 | Partner | Product | What it does in your project | How central is it? |
 |---|---|---|---|
-| Avalanche | Own L1 (Builder Console) | Hosts the permissioned bond (`PermissionedRWA`) and `LienEscrow`; the asset never leaves it | Core |
-| Avalanche | ICM / Teleporter v1 + Warp | Carries `LIEN_OPENED`, `NAV`, `KYC` (L1 → C-Chain) and `REDEEM` (C-Chain → L1) | Core |
-| Avalanche | C-Chain (Fuji) | Morpho Blue market, `LienReceiver`, `NavGuardOracle`; hackathon test USDC as the loan asset | Core |
-| Avalanche | Glacier signature aggregator | Our `relayer-lite` collects the validators' aggregate signature to deliver ICM messages when no relayer is running | Supporting |
-| Avalanche | Avalanche MCP server | Docs and `icm-contracts` lookups while building | Minor |
+| Avalanche | C-Chain (Fuji) | Vault, policy registry, risk engine, circuit breaker, lens, three Morpho Blue markets; hackathon test USDC as the vault asset | Core |
+| Avalanche | Own L1 (Builder Console) | "ProofVault Policy" permissioned chain (tx allowlist, deployer as admin); policy approval and audit trail move here | Supporting (in progress) |
+| Avalanche | ICM / Teleporter | Will carry approved policy orders from the L1 to the C-Chain vault; delivery measured end to end on Fuji (C-Chain → Dispatch, 2 s) | Supporting (in progress) |
+| Avalanche | Avalanche MCP server | Docs lookups while building | Minor |
 
-**Bonus tasks attempted:** L1 bonus (details in section 3.3).
+**Bonus tasks attempted:** L1 bonus (in progress, section 3.3).
 
 ## 3. Onchain deployments
 
 ### 3.1 Contracts
 
-__CONTRACTS_TABLE__
+All on Avalanche Fuji C-Chain (43113), deployed by `contracts/script/DeployProofVault.s.sol` on 4 Dec 2026 (blocks 62093409–62093472, 33 transactions, all successful). The script reads the deployment back from the chain and stops on any mismatch (`verify: K05 policy, 3 approved markets, 3 armed: OK`). Full list with deploy transactions: [`hackathon.json`](hackathon.json).
+
+| Contract | Address | Role |
+|---|---|---|
+| `ProofVault` | [`0xED429A65CA2A274b84b9dFc283bAe219CF88FF0d`](https://testnet.snowtrace.io/address/0xED429A65CA2A274b84b9dFc283bAe219CF88FF0d) | ERC-4626 USDC vault, reserve-first withdrawals, `AuditMove` on every money movement |
+| `PolicyRegistry` | [`0xcE3AF65cce2014C7dc94b0A2E0E0D317AacE8F23`](https://testnet.snowtrace.io/address/0xcE3AF65cce2014C7dc94b0A2E0E0D317AacE8F23) | On-chain investment policy and roles |
+| `RiskEngine` | [`0xA2eE78E4cfc1B4adF3821f1206393a91375fa76f`](https://testnet.snowtrace.io/address/0xA2eE78E4cfc1B4adF3821f1206393a91375fa76f) | Dynamic caps from the stress budget and live utilization |
+| `CircuitBreaker` | [`0x0ffb5e13DAb4146fA2ca0acEA13CCBd2BDEe0a6C`](https://testnet.snowtrace.io/address/0x0ffb5e13DAb4146fA2ca0acEA13CCBd2BDEe0a6C) | Permissionless `poke()`: pause + exit to reserve |
+| `ProofVaultLens` | [`0xCf3C03ec847d7f210e0cA651AA867be995051b4a`](https://testnet.snowtrace.io/address/0xCf3C03ec847d7f210e0cA651AA867be995051b4a) | One-call reads for the dashboard |
+| `MorphoMarketAdapter` | [`0xe9A00dF8f5dc957A74B63D03dCe9f6a3658177C1`](https://testnet.snowtrace.io/address/0xe9A00dF8f5dc957A74B63D03dCe9f6a3658177C1) | Vault-only bridge to Morpho Blue |
+| Morpho Blue | [`0x3A728e5069F66A5fe72F35afe6464E4a6c7554ab`](https://testnet.snowtrace.io/address/0x3A728e5069F66A5fe72F35afe6464E4a6c7554ab) | Unmodified Morpho Blue core with three isolated USDC markets (LLTV 86%) |
+| USDC (hackathon) | [`0x4B0a3494DfE605bEDD545c5c16e6282Ad79e562a`](https://testnet.snowtrace.io/address/0x4B0a3494DfE605bEDD545c5c16e6282Ad79e562a) | Vault asset (not deployed by us) |
+
+Demo markets (policy cap / price shock / liquidity penalty, in bps): **low** 5000 / 500 / 1000, **mid** 3000 / 1500 / 2000, **high** 1500 / 3000 / 3000. Their collateral tokens and price feeds are MOCK contracts (listed in `hackathon.json`).
 
 ### 3.2 Transactions the demo shows
 
-__DEMO_TX_TABLE__
+Filled from the on-chain demo run (`contracts/script/DemoProofVault.s.sol`); every hash will be listed in `hackathon.json` → `demoTransactions`.
 
 ### 3.3 Own Avalanche L1
 
-__L1_TABLE__
+| | |
+|---|---|
+| **Name** | ProofVault Policy (native token PVLT), Builder Console Quick L1, proof of authority |
+| **EVM chain ID** | 161901 |
+| **Blockchain ID** | `2U9zWz8SsyQG4RNnk3j7nCBhr87ovVvR3pcP7mbXpKbKDmtgT5` |
+| **Permissioning** | Transaction allowlist and contract-deployer allowlist; our deployer is admin |
+| **Why not only C-Chain** | An institution's approvals and audit records belong on a chain whose validators and participants it controls; the money stays where the liquidity is |
+| **Status** | Chain live; contracts and an L1 demo transaction not yet deployed, so the L1 bonus is not claimed in `hackathon.json` |
 
 ## 4. Built at the event
 
-- **First commit of the project:** 4 Dec 2026, 12:3x Istanbul (UTC+3), commit `6d5cda6`; everything before it is the unmodified template.
-- **Open-source libraries / starter kits:** [Morpho Blue](https://github.com/morpho-org/morpho-blue) (BUSL-1.1, unmodified, testnet use) and [AdaptiveCurveIrm](https://github.com/morpho-org/morpho-blue-irm) (MIT); [OpenZeppelin Contracts 5.1](https://github.com/OpenZeppelin/openzeppelin-contracts); [forge-std](https://github.com/foundry-rs/forge-std); Teleporter v1 interfaces from [ava-labs/icm-contracts](https://github.com/ava-labs/icm-contracts); [viem](https://viem.sh); Next.js (`create-next-app`).
-- **How you used AI:** Claude Code (with the Avalanche MCP server and research sub-agents) designed and wrote the contracts, tests, relayer-lite and deploy scripts; Codex built the web app from a written task card; a fresh Claude session reviewed the submission as a judge would. Every on-chain step was run and checked by the team.
+- **First commit of the project:** 4 Dec 2026, 12:3x Istanbul (UTC+3), commit `6d5cda6`; everything before it is the unmodified template. The ProofVault decision was taken at 16:59 the same day; the earlier LienLink prototype from the first hours stays in the repo but is not part of the product.
+- **Open-source libraries / starter kits:** [Morpho Blue](https://github.com/morpho-org/morpho-blue) (BUSL-1.1, unmodified, testnet use); [OpenZeppelin Contracts 5](https://github.com/OpenZeppelin/openzeppelin-contracts) (ERC-4626, SafeERC20); [forge-std](https://github.com/foundry-rs/forge-std); [viem](https://viem.sh); Next.js (`create-next-app`).
+- **How you used AI:** Claude Code acted as lead engineer: it wrote the shared catalog and interfaces, split the work into task cards and wrote the tests first; Codex, Mistral, Gemini (Antigravity) and other Claude sessions each implemented one card in its own git worktree, and every card was merged only after its tests passed and its report was checked by a script. A GPT model reviewed the design independently. Every deployment was approved by the team and checked on chain.
 
 ---
 
 ## 5. Problem
 
-A bank-grade issuer that tokenizes a bond or a money-market fund on Avalanche increasingly does it on **its own L1** (Progmat, Lynq, Intain): it needs its own validator set, an allowlist of KYC'd holders, and control over transfers. The stablecoin liquidity that would make those tokens useful sits on **C-Chain** (Aave V4, Morpho/Euler curators, USDC, USAT).
+Treasuries, funds and fintechs hold large USDC balances that earn nothing. On-chain lending markets pay a yield, but a risk committee cannot sign off on them because nothing guarantees that the investment policy is followed: the reserve the treasury must keep liquid, how much may sit in one market, how much loss the portfolio may take in a stress scenario, which assets are acceptable as collateral. In today's vaults those rules are a document and a promise from whoever holds the keys.
 
-Today the holder of such a token has three bad options:
-1. **Bridge it** to C-Chain with ICTT: a wrapped copy now lives outside the issuer's allowlist and transfer rules.
-2. **Wait for a same-chain listing** (Aave's announced RWA hub): the asset has to move to the lending chain, and liquidation sells it to whoever bids.
-3. **Stay out of DeFi**: by most trackers a large share of tokenized RWA is idle.
-
-And when RWA collateral *is* used, two failure modes repeat: the price is a spot/oracle feed instead of the issuer's NAV, and one bad print liquidates people before anyone can react (Moonwell 2025, Aave March 2026).
+Limits are also static. A cap that was prudent when a market was 40% utilized is not prudent at 95%, when withdrawals can get stuck. And when a collateral price collapses, the exit depends on an operator noticing in time.
 
 ## 6. Solution
 
-1. The KYC'd institution **locks** 1,000 `tBOND` in `LienEscrow` on the issuer's L1. The escrow sends `LIEN_OPENED` over ICM.
-2. On C-Chain, `LienReceiver` accepts the message only from the known L1 + escrow and **mints 1,000 `llBOND`**, a receipt that can only move into the lending market, back out to an L1-allowlisted address, or be burned to redeem.
-3. The institution posts `llBOND` to a **Morpho Blue** market and **borrows 600 USDC** (LLTV 77%).
-4. The issuer publishes **NAV** on its L1; ICM carries it to `NavGuardOracle`. If NAV is older than 6 h the oracle is **STALE**; if one update moves it more than 10% the oracle is **FUSED**. Either way Morpho cannot price the market: no new borrows, no liquidations, repayments still open, until a second consistent update arrives after the confirmation window (or the guardian decides).
-5. Once a lower NAV is confirmed, the position becomes liquidatable. A liquidator **not on the L1 allowlist cannot take the collateral** (the receipt refuses the transfer). A KYC'd liquidator liquidates, then **redeems**: a `REDEEM` ICM message releases the bond **inside the L1** to the liquidator.
-6. A borrower who repays withdraws the receipt and redeems the same way: the lock opens on the L1.
+1. **The policy is a contract.** `PolicyRegistry` holds the reserve floor (20% in the demo), a per-market cap, a portfolio stress budget (3% of assets), the breaker triggers (price −20%, utilization 90%), and the approved assets and markets. Only the policy admin can change it, and every change emits `PolicyChanged`.
+2. **Roles are separated.** The allocator moves money but cannot touch the policy; the policy admin writes the policy but does not move money; the breaker can only pause and pull back to the reserve.
+3. **Every allocation is checked at the moment it happens**, in a fixed order: allocator → market approved → assets approved → market not paused → enough idle cash → reserve floor kept → policy cap → dynamic stress cap → portfolio stress budget. A breach reverts with the exact reason code, which the dashboard shows.
+4. **Limits move with risk.** `RiskEngine` computes each market's stressed loss as `shock + liquidityPenalty × utilization`, turns the stress budget into a cap, and uses the lower of the policy cap and the stress cap. The mid market's cap shrinks from 20% to 12% of assets when its utilization goes from 0 to 50%.
+5. **Anyone can pull the brake.** `CircuitBreaker.poke(market)` checks the trigger on chain; if it is met, the market is paused and whatever liquidity Morpho has is withdrawn to the reserve. What could not be withdrawn is recorded as a shortfall, and the next `poke` retries.
+6. **Withdrawals are reserve-first**, then pulled from markets in the policy's order.
+7. **Everything is an event.** `AuditMove(reason, market, actor, requested, moved, shortfall, idleAfter)` for every money movement, `PolicyChanged` for every policy edit; the dashboard's audit screen is built from them.
 
-**What makes it different:** the asset never leaves the issuer's chain and its rules: the C-Chain side only ever holds a claim that obeys the L1 allowlist, including in liquidation. And the oracle refuses to liquidate on a single NAV print, which is how the 2025–26 RWA/LST liquidation incidents happened.
+**In progress: Jev, an AI risk analyst behind a one-way door.** An off-chain keeper (`keeper/jev_keeper.py`) asks the Jev model for Hold / Reduce / Exit per market, stores the analysis off chain and submits its hash to `JevSentinel`. The contract lets Jev do exactly one thing: on a confident Exit, trip the breaker (pause + pull to reserve). It cannot allocate, unpause, change the policy or its own threshold; if Jev is down, the rule-based `poke` works as before.
 
-**Business model:** (a) L1 operators/issuers pay an integration licence per L1 to open their assets to C-Chain liquidity (estimate 25–100k USD/year); (b) a protocol fee of 25–50 bps per year on outstanding borrows against liens. First customers: Avalanche L1 RWA issuers and the curators who run C-Chain lending markets (reachable through Team1/AvaCloud).
+**What makes it different:** the vault does not ask the institution to trust its operator, its keeper or its AI: the policy, the dynamic limits and the exit path are enforced by contracts and visible in events.
+
+**Business model (plan):** a management fee on assets in the vault (target 10–25 bps a year) plus a setup fee for an institution's own policy L1. First customers: crypto-native treasuries and fintechs with idle USDC on Avalanche, reached through Team1.
 
 ## 7. Demo
 
-__DEMO_SECTION__
+The guided demo (`contracts/script/DemoProofVault.s.sol`, then the dashboard) follows the video:
+
+1. The policy screen shows the reserve floor, caps and stress budget; the admin saves a change (`PolicyChanged`).
+2. The institution deposits; the allocator puts funds into the low-risk market (passes) and tries the mid market beyond the budget (`StressBudgetExceeded`, reason shown).
+3. A market with an unapproved collateral is rejected (`AssetNotApproved`).
+4. Utilization rises; the mid market's dynamic cap bar shrinks.
+5. The demo price feed drops 25%; anyone presses **Poke**; the market is paused, available funds return to the reserve, the rest is recorded as a shortfall.
+6. The audit screen lists every event with links to Snowtrace.
 
 ## 8. Architecture
 
 ```mermaid
 flowchart LR
-    subgraph L1["Issuer's Avalanche L1 (permissioned)"]
-        RWA["PermissionedRWA<br/>tBOND, allowlist"]
-        ESC["LienEscrow<br/>lock · publishNav · syncKyc · release"]
-        RWA <--> ESC
-    end
-    subgraph ICM["Avalanche ICM"]
-        TL1["TeleporterMessenger<br/>0x253b…5fcf"]
-        TC["TeleporterMessenger<br/>0x253b…5fcf"]
-        RL["Relayer<br/>(managed, or our relayer-lite<br/>+ Glacier signature aggregator)"]
-        TL1 -- "Warp msg, BLS-signed by L1 validators" --> RL --> TC
-        TC -. "REDEEM" .-> RL -. "REDEEM" .-> TL1
-    end
     subgraph C["Avalanche C-Chain (Fuji)"]
-        REC["LienReceiver<br/>llBOND receipt, KYC mirror"]
-        ORA["NavGuardOracle<br/>NORMAL / STALE / FUSED"]
-        MOR["Morpho Blue market<br/>llBOND / USDC, LLTV 77%"]
-        REC --> ORA
-        REC <--> MOR
-        ORA --> MOR
+        V["ProofVault<br/>ERC-4626 USDC, reserve-first"]
+        P["PolicyRegistry<br/>policy, roles, approved markets"]
+        R["RiskEngine<br/>dynamic caps"]
+        B["CircuitBreaker<br/>poke(): pause + exit"]
+        A["MorphoMarketAdapter"]
+        M["Morpho Blue<br/>3 isolated USDC markets"]
+        L["ProofVaultLens<br/>read layer"]
+        J["JevSentinel<br/>(in progress)"]
+        V --> P
+        V --> R
+        V --> A --> M
+        B --> P
+        B --> V
+        J -. "Exit only" .-> B
+        L --> V
+        L --> P
+        L --> R
     end
-    ESC --> TL1
-    TC --> REC
-    UI["Next.js app on Vercel<br/>split screen L1 | C-Chain"] --> L1
-    UI --> C
+    K["jev_keeper.py<br/>Jev analysis off chain"] -. "submitDecision" .-> J
+    ANY["Anyone"] -- "poke" --> B
+    UI["Next.js dashboard on Vercel"] --> L
+    L1["ProofVault Policy L1<br/>(chain 161901, in progress)"] -. "ICM orders" .-> V
 ```
 
 **Components**
 
 | Component | Responsibility | Tech |
 |---|---|---|
-| `PermissionedRWA` (L1) | Test tokenized bond; only allowlisted addresses can hold it | Solidity, OpenZeppelin ERC20 |
-| `LienEscrow` (L1) | Locks the bond, emits `LIEN_OPENED`/`NAV`/`KYC` over ICM, releases on `REDEEM` | Solidity, Teleporter v1 |
-| `LienReceiver` (C-Chain) | Verifies ICM source, mints the non-transferable receipt, mirrors KYC, forwards NAV, sends `REDEEM` | Solidity, Teleporter v1 |
-| `NavGuardOracle` (C-Chain) | Morpho `IOracle` from issuer NAV, with staleness and single-update deviation fuse | Solidity |
-| Morpho Blue + AdaptiveCurveIrm | Isolated lending market (unmodified) | Morpho Blue |
-| `relayer/` | `relayer-lite` (hand-delivers ICM through the Glacier signature aggregator) and the on-chain demo runner | Node.js, viem |
-| `web/` | Live split-screen dashboard and guided demo | Next.js, viem, Vercel |
-
-**Key flows:** *Lock → borrow:* `LienEscrow.lock` pulls `tBOND` (allowlist enforced by the token), increments `totalLocked`, sends `LIEN_OPENED(lienId, owner, amount)`. The relayer delivers it to C-Chain's TeleporterMessenger, which verifies the Warp signature and calls `LienReceiver.receiveTeleporterMessage`; the receiver checks `msg.sender == teleporter`, `sourceBlockchainID == L1`, `originSender == escrow`, marks `lienId` used and mints. *Liquidate → seize:* Morpho calls `NavGuardOracle.price()` (reverts unless NORMAL), transfers `llBOND` to the liquidator (the receipt reverts unless the liquidator is in the L1 KYC mirror), the liquidator calls `redeem`, which burns and sends `REDEEM(redeemId, recipient, amount)`; on the L1 the escrow marks `redeemId` used and transfers `tBOND` (the token reverts again if the recipient is not allowlisted, leaving the message retryable in Teleporter).
+| `ProofVault` | Deposits, withdrawals (reserve first, then the policy's queue), `allocate` / `deallocate` with the full policy check, `breakerWithdraw` for the breaker | Solidity, OpenZeppelin ERC-4626 |
+| `PolicyRegistry` | Policy values, market configs, asset approvals, roles, two-step admin transfer, pause / unpause | Solidity |
+| `RiskEngine` | `stressLossBps`, `stressCapBps`, `effectiveCapBps`, `stressLossAfter` (view only) | Solidity |
+| `CircuitBreaker` | `arm` (reference price), `check`, permissionless `poke` with partial-exit retry | Solidity |
+| `MorphoMarketAdapter` | Supplies to and withdraws from Morpho Blue on behalf of the vault only | Solidity, Morpho Blue |
+| `ProofVaultLens` | `vaultView`, `marketView`, `allMarkets` for the dashboard | Solidity |
+| `JevSentinel` + `keeper/` | AI risk analyst with a one-way door (in progress) | Solidity, Python (stdlib + cast) |
+| `web/` | Dashboard, policy screen, audit trail | Next.js, viem, Vercel |
 
 **Design decisions:**
-1. *Receipt, not a bridged token.* A 1:1 claim that can only sit in the market or with an L1-allowlisted address keeps the issuer's rules intact on C-Chain; a wrapped ICTT token would not.
-2. *Fuse in the oracle, not in the market.* Morpho is immutable and every pricing path goes through `price()`; refusing to quote is the one lever that stops borrows and liquidations together while leaving repay open. The cost (withdraw-collateral also pauses) is intentional and documented.
-3. *Two-step liquidation (seize on C-Chain, release on L1).* Atomic cross-chain settlement is impossible; the receipt is the IOU in between, and the L1 re-checks the allowlist so a stale mirror can never release the asset to an outsider.
+1. *Check at allocation time, not by periodic rebalancing.* The vault compares each allocation with the live state; a policy breach can never be written to the chain.
+2. *The breaker decides on chain.* Keepers, the team and Jev only call `poke`; the trigger is evaluated by the contract, so nobody has to be trusted to say "now".
+3. *Partial exits are normal.* When borrowers have taken the liquidity, the breaker withdraws what it can, records the shortfall and retries on the next `poke`.
+4. *One-way door for AI.* An AI signal can make the vault safer (pause and pull to reserve), never riskier.
 
 ### 8.1 Security and risks
 
 | Risk | Applies? | How it is handled | Test |
 |---|---|---|---|
-| Reentrancy | Yes (escrow moves tokens; receipt hooks) | `LienEscrow` uses `nonReentrant` on `lock` and on message handling; state (`redeemDone`, `totalLocked`) is updated before the token transfer; receipt and oracle make no external calls on user paths except Teleporter send | `test_escrow_redeemReplay_rejected`, `test_repay_withdraw_redeem_releasesToOwner` |
-| Oracle manipulation / stale prices | Yes (core) | Price = issuer NAV delivered only through ICM from the L1 escrow (`onlyUpdater` = receiver, receiver checks source chain + sender); monotonic `asOf`, future timestamps rejected; STALE after `maxAge`; FUSED when one update moves > 10% until a consistent second update after `confirmDelay` or guardian decision | `NavGuardOracle.t.sol` (13 tests incl. fuzz), `test_fullStory_…`, `test_stale_blocksBorrow_repayOpen` |
-| Liquidation / insolvency / bad debt | Yes | Morpho Blue LLTV 77% with its standard incentive; liquidation paused while FUSED/STALE (no liquidation on one print); only L1-allowlisted liquidators can receive collateral, so a liquidation market exists only among KYC'd buyers. Residual: if no KYC'd liquidator acts, bad debt is socialized by Morpho; issuer-run backstop liquidator is the planned mitigation | `test_fullStory_…`, `test_borrow_overLltv_reverts` |
-| Access control (admin, upgrade, pause) | Yes | No upgradeable proxies. `Ownable2Step` owners; only the issuer can publish NAV; `syncKyc` reads the token so anyone can call it but nobody can lie; `setMarket` is one-shot; ICM entry points accept only Teleporter + configured peer | `test_onlyIssuer_publishesNav`, `test_receiver_rejectsDirectCall`, `test_receiver_rejectsWrongChainOrSender`, `test_setMarket_onlyOnce`, `test_onlyUpdater` |
-| Decimals and rounding | Yes | NAV 8 dp, receipt 18 dp, USDC 6 dp; `SCALE = 10^(36 + 6 − 18 − 8)` computed in the constructor and checked against Morpho's convention | `test_scale_matchesMorphoConvention`, `testFuzz_priceLinearInNav` |
-| Front-running / MEV | Partly | A liquidator can front-run another liquidator (normal Morpho behaviour, and only among KYC'd addresses). NAV updates cannot be sandwiched into a liquidation because a large move fuses the oracle first | `test_fullStory_…` |
-| First-depositor / share inflation (vaults) | N/A | LienLink has no ERC-4626 vault; supply shares are Morpho Blue's, which uses virtual shares against inflation | N/A |
-| Cross-chain replay / forged messages | Yes | Teleporter's own message IDs plus app-level `lienCredited[lienId]` and `redeemDone[redeemId]`; source chain and sender checked on every message | `test_receiver_lienReplay_rejected`, `test_escrow_redeemReplay_rejected` |
-| Lost or failed ICM message | Yes | Failed execution stays in Teleporter for `retryMessageExecution`; a release to a non-allowlisted address reverts and the bond stays locked | `test_escrow_release_toNonAllowlisted_reverts_assetStaysLocked` |
+| Reentrancy | Yes (vault and adapter move tokens) | Every vault entry point that moves money (`deposit`, `withdraw`, `allocate`, `deallocate`, `breakerWithdraw`) is `nonReentrant` (OpenZeppelin `ReentrancyGuard`); only the vault can call the adapter | `test_moneyMoves_onlyVault`, `test_allocate_success_movesFunds_emitsAudit` |
+| Oracle manipulation / stale prices | Yes (breaker trigger) | The breaker reads Morpho's market oracle; the demo uses MOCK feeds. A manipulated price can only pause and pull to the reserve (it cannot move funds into a market) | `test_poke_priceDrop_pausesAndPullsToReserve`, `test_poke_unarmedIgnoresPrice` |
+| Liquidation / insolvency / bad debt | Yes (the vault is a lender) | Per-market caps, a stress budget that includes a utilization-driven liquidity penalty, and an exit on price drop limit the exposure; bad debt in a market is Morpho's standard socialization among its lenders | `test_allocate_exceedsDynamicStressCap_reverts`, `test_allocate_portfolioStressBudget_reverts`, `test_flow_priceDrop_pokeExitsPartially_thenRest` |
+| Access control (admin, upgrade, pause) | Yes | No upgradeable proxies. Separate roles; only the policy admin changes the policy (two-step transfer); only the breaker pauses; only the admin unpauses; the allocator cannot loosen the policy | `test_allocatorCannotTouchPolicy`, `test_transferPolicyAdmin_twoStep`, `test_pause_onlyBreaker_unpause_onlyAdmin`, `test_flow_allocatorCannotLoosenPolicy` |
+| Decimals and rounding | Yes | USDC 6 dp; all limits in bps against `totalAssets` before the action; caps round down | `test_stressCap_fromBudget`, `test_stressLoss_formula` |
+| Front-running / MEV | Partly | `poke` is meant to be raced: whoever calls it first produces the same result. Allocations are allocator-only | `test_poke_pausedMarket_retriesExitOnly` |
+| First-depositor / share inflation (vaults) | Yes | OpenZeppelin ERC-4626 with its virtual-shares offset | `test_deposit_staysInReserve_emitsAudit` |
+| Stuck withdrawals | Yes | Reserve floor, reserve-first withdrawals, queue pulls, and a revert (not a partial payout) above reachable liquidity | `test_withdraw_servedFromReserveFirst`, `test_withdraw_pullsFromQueueWhenReserveShort`, `test_withdraw_revertsAboveReachableLiquidity` |
 
-**Static analysis:** __STATIC__
+**Static analysis:** not run on the ProofVault contracts yet.
 
 ## 9. Tech stack
 
 | Layer | Technology | Why this choice |
 |---|---|---|
-| Contracts | Solidity 0.8.x, Foundry 1.10, OpenZeppelin 5.1 | Fast tests and fuzzing; audited building blocks |
-| Lending | Morpho Blue + AdaptiveCurveIrm (unmodified) | Isolated markets with a pluggable oracle: exactly one market per RWA, no governance listing |
-| Frontend | Next.js, viem, Tailwind, Vercel | Reads two chains directly from public RPCs; zero-config deploy |
-| Backend / indexing | None for reads; `relayer/` scripts (Node.js, viem) for ICM delivery and the demo run | Everything the UI shows is read on chain |
-| Oracles / data | Issuer NAV over ICM (`NavGuardOracle`) | An RWA's reference price is its NAV, not a DEX spot price; Chainlink/Pyth do not price a private bond |
-| AI / ML | N/A in the product | |
-| Blockchain | Avalanche Fuji C-Chain + own Avalanche L1, ICM (Teleporter v1, Warp) | See section 2 |
+| Contracts | Solidity 0.8.x, Foundry, OpenZeppelin 5 | Fast tests; audited ERC-4626 base |
+| Lending | Morpho Blue (unmodified) | Isolated markets: one risk profile per market, which is what a per-market policy needs |
+| Frontend | Next.js, viem, Vercel | Reads the chain directly through the lens; zero-config deploy |
+| Backend / indexing | None for reads; the audit screen reads contract events | Everything the UI shows is on chain |
+| Oracles / data | Morpho market oracles (MOCK feeds in the demo) | The breaker and the risk engine use the same price the market uses |
+| AI / ML | Jev risk analyst via a Python keeper (in progress) | Advisory analysis with a one-way on-chain power |
+| Blockchain | Avalanche Fuji C-Chain; own Avalanche L1 for policy (in progress) | See section 2 |
 
 ## 10. AI and agents
 
-N/A: LienLink has no AI component in the product. (How we used AI to build it is in section 4.)
+**Jev (in progress).** For each market the keeper reads `ProofVaultLens.allMarkets()`, asks Jev for Hold / Reduce / Exit with a confidence, writes the analysis to a local record and submits `(action, confidence, model id, keccak256(analysis))` to `JevSentinel`. Hold and Reduce are recorded only; Exit at or above the confidence threshold calls the breaker's sentinel path, which pauses the market and pulls funds back to the reserve. Jev cannot allocate, deposit, transfer, unpause, change the policy or its own settings; if Jev does not answer, the keeper falls back to the public `poke` rule. The keeper's default is a dry run that only prints the plan; sending needs an explicit `--send`.
 
 ## 11. Getting started
 
-**Prerequisites:** Node.js 22+, Foundry 1.10+, Git; Fuji test AVAX from https://build.avax.network/console/primary-network/faucet and test USDC from https://hackathon.4visiontalks.com/test#faucet.
+**Prerequisites:** Node.js 22+, Foundry, Git, Python 3.11+; Fuji test AVAX from https://build.avax.network/console/primary-network/faucet and test USDC from https://hackathon.4visiontalks.com/test#faucet.
 
 ```bash
 git clone --recursive https://github.com/Angel-Dev-Studio/defi-hackathon-2026.git
 cd defi-hackathon-2026
-cp .env.example .env            # add your own Fuji-only keys
-cd contracts && forge test -vv  # 30 tests
-forge script script/DeployCChain.s.sol --rpc-url fuji --broadcast
-C_RECEIVER=<LienReceiver> forge script script/DeployL1.s.sol --rpc-url $L1_RPC_URL --broadcast
-cd ../relayer && npm install && node demo.mjs all   # full story on chain
-cd ../web && npm install && npm run dev
+cp .env.example .env                       # your own Fuji-only key
+cd contracts && forge build
+forge test --no-match-path "test/proofvault/K2_*"   # vault stack (K2 = Jev, in progress)
+forge script script/DeployProofVault.s.sol --rpc-url $FUJI_RPC_URL --broadcast
+cd .. && node scripts/build-manifest.mjs   # hackathon.json deployments from the broadcast file
+cd web && npm install && npm run dev
 ```
 
 **Environment variables:**
@@ -202,35 +223,43 @@ cd ../web && npm install && npm run dev
 | Variable | Required | What it is for |
 |---|---|---|
 | `FUJI_RPC_URL` | Yes | Fuji C-Chain RPC endpoint |
-| `PRIVATE_KEY` | Only to deploy / run the demo | Fuji-only deployer, also the demo issuer and lender |
-| `L1_RPC_URL` | To deploy / run the demo | RPC of the issuer L1 |
-| `BORROWER_KEY`, `LIQUIDATOR_KEY`, `OUTSIDER_KEY` | Only for `relayer/demo.mjs` | Fuji-only demo actors (institution, KYC'd liquidator, non-KYC address) |
-| `RELAY` | No | `auto` (default), `self` or `managed`: who delivers ICM messages in the demo run |
+| `PRIVATE_KEY` | Only to deploy / run the demo | Fuji-only deployer, also policy admin and allocator in the demo |
+| `LOAN_TOKEN` | No | Vault asset; defaults to the hackathon USDC, `0x0…0` deploys a mock |
+| `ALLOCATOR` | No | Allocator address; defaults to the deployer |
+| `RPC_URL`, `LENS`, `BREAKER`, `JEV_SENTINEL`, `JEV_PY` | Only for `keeper/` | Keeper configuration |
 
-**Tests:** `cd contracts && forge test -vv` → 30 tests: every fund-moving path (lock, mint, supply collateral, borrow, liquidate, redeem, release) including failure paths, cross-chain replay and forged-source cases, and a fuzz test of the oracle scale.
+**Tests:** `cd contracts && forge test --match-path "test/proofvault/K[01]_*"` → 61 tests on the vault stack (policy, vault, risk engine, breaker, adapter, lens, and end-to-end flows on a real Morpho Blue). `python -I -B -m unittest discover -s keeper/tests` → 10 keeper tests, no network.
 
 ## 12. Project structure
 
 ```text
 .
-├── contracts/            Foundry project
-│   ├── src/l1/           PermissionedRWA, LienEscrow (issuer L1)
-│   ├── src/              LienReceiver, NavGuardOracle (C-Chain), icm/ (Teleporter interfaces, base)
-│   ├── test/             30 tests, MockTeleporter pair that simulates two chains
-│   └── script/           DeployCChain, DeployL1
-├── relayer/              relayer-lite (ICM hand delivery) and the on-chain demo runner
-├── web/                  Next.js app (split screen, live data)
+├── contracts/
+│   ├── src/proofvault/   ProofVault, PolicyRegistry, RiskEngine, CircuitBreaker, MorphoMarketAdapter, ProofVaultLens, JevSentinel
+│   ├── test/proofvault/  K0 / K1 vault-stack tests, K2 Jev tests
+│   ├── script/           DeployProofVault, DemoProofVault
+│   ├── deployments/      43113.json (Fuji addresses)
+│   └── src/l1, src/*.sol LienLink prototype from the first hours (not part of ProofVault)
+├── keeper/               jev_keeper.py and its tests
+├── web/                  Next.js dashboard
+├── plan/                 shared catalog, task cards and agent reports (how the AI team built it)
 ├── hackathon.json        facts for the jury and the judge tool
 └── docs/                 screenshots
 ```
 
 ## 13. What works, what does not
 
-__WORKS_TABLE__
+| Part | Status |
+|---|---|
+| Vault, policy, risk engine, breaker, adapter, lens on Fuji | Works: deployed, read back and checked on chain |
+| Three Morpho Blue USDC markets | Works; collateral tokens and price feeds are MOCK |
+| Dashboard | Built; public deployment pending |
+| Jev risk analyst (`JevSentinel` + keeper) | Keeper done and tested off chain; contract in progress |
+| Policy L1 + ICM orders | Chain live; contracts not deployed yet |
 
-**Known limitations:** NAV is signed by the issuer key on the L1, not by an independent administrator; KYC is an allowlist set by the issuer (no identity provider); liquidations depend on at least one KYC'd liquidator being active; while FUSED/STALE a borrower cannot withdraw collateral either (Morpho prices every withdraw).
+**Known limitations:** the demo markets use mock collateral and mock price feeds; one key holds the policy-admin and allocator roles in the demo; a policy change takes effect immediately (no timelock yet); a market's liquidity can be borrowed out, so an exit can be partial (recorded and retried).
 
-**Next steps:** (1) issuer-run backstop liquidator and a Dutch-auction seize path for KYC'd buyers (RedStone Settle-style); (2) NAV co-signed by the fund administrator; (3) an Aave V4 / Euler adapter so the receipt can feed existing C-Chain markets; (4) pilot with one Avalanche L1 RWA issuer on Fuji, then a capped mainnet market after an audit.
+**Next steps:** (1) policy approval with passkeys on the institution's L1 and orders over ICM; (2) a timelock on any change that loosens the policy; (3) Jev on chain with its one-way door; (4) adapters for other C-Chain lending markets; (5) an audit, then a capped mainnet pilot.
 
 ## 14. Team
 
@@ -238,14 +267,14 @@ __WORKS_TABLE__
 |---|---|---|---|
 | Serdar Arif | Founder, product, pitch; directed the AI agent team | [WalAngeL06](https://github.com/WalAngeL06) | via GitHub |
 
-**After the hackathon:** we keep building: Team1/ScaleX grant application within 30 days, then an issuer pilot on Fuji.
+**After the hackathon:** we keep building: Team1/ScaleX grant application within 30 days, then a pilot with one treasury on Fuji.
 
 ## 15. Anything else
 
 **Questions we expect:**
-- *Why not just bridge the token with ICTT?* A bridged token is a new token on C-Chain; the issuer's allowlist and transfer rules no longer apply to it. LienLink's receipt carries the L1's KYC status with it and the asset itself never moves.
-- *Who prices the bond?* The issuer, as it already does for NAV; LienLink adds the guard rails that stop one bad print from liquidating everyone.
-- *What if the relayer is down?* Messages wait in Teleporter; anyone can deliver them (our `relayer-lite` does it with the public signature aggregator). Funds never depend on a single relayer.
+- *Why not a normal curated vault?* A curator's rules are off chain. In ProofVault a breach of the policy cannot be executed, and the risk committee can read every decision from events.
+- *What if nobody pokes?* Anyone can, including the institution's own keeper and the Jev keeper; the trigger itself is on chain, so the result does not depend on who calls.
+- *Can the AI lose money?* Its only power is to pause a market and move funds back to the reserve.
 
 ## 16. License
 
