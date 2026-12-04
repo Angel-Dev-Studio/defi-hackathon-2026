@@ -3,6 +3,7 @@
 import argparse
 from datetime import datetime, timezone
 from decimal import Decimal, ROUND_DOWN
+from http.client import HTTPException
 from itertools import count
 import json
 import os
@@ -11,9 +12,11 @@ import re
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from urllib import request as urllib_request
 
 
 ACTIONS = {"Hold": 0, "Reduce": 1, "Exit": 2}
+BOUNDLESS_DEFAULT_BASE_URL = "https://api.boundlessapi.com/v1"
 RECORD_DIR = Path(__file__).resolve().parent / "kararlar"
 ADDRESS = re.compile(r"0x[0-9a-fA-F]{40}")
 BYTES32 = re.compile(r"0x[0-9a-fA-F]{64}")
@@ -280,6 +283,86 @@ def ask_jev(config, request, run):
     return json.loads(result, parse_float=Decimal)
 
 
+def http_post(url, headers, body, timeout):
+    data = json.dumps(body, ensure_ascii=False).encode("utf-8")
+    try:
+        request = urllib_request.Request(url, data=data, method="POST")
+        for name, value in headers.items():
+            # urllib may follow redirects. Keep credentials on the original request.
+            request.add_unredirected_header(name, value)
+        with urllib_request.urlopen(request, timeout=timeout) as response:
+            payload = response.read()
+    except (OSError, HTTPException, ValueError):
+        raise OSError("Boundless HTTP isteği başarısız.") from None
+    try:
+        result = json.loads(payload)
+    except (ValueError, RecursionError):
+        raise ValueError("Boundless yanıtı geçerli JSON değil.") from None
+    if not isinstance(result, dict):
+        raise ValueError("Boundless yanıtı bir JSON nesnesi olmalı.")
+    return result
+
+
+def ask_boundless(config, request, post):
+    key = config.get("BOUNDLESS_API_KEY")
+    if not key:
+        return None
+    model = config.get("BOUNDLESS_MODEL")
+    if not isinstance(model, str) or not model.strip():
+        raise ValueError("Boundless için BOUNDLESS_MODEL gerekli.")
+    if redact(model, (key, os.environ.get("BOUNDLESS_API_KEY"))) != model:
+        return None
+
+    base = config.get("BOUNDLESS_BASE_URL") or BOUNDLESS_DEFAULT_BASE_URL
+    headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+    body = {
+        "model": model,
+        "temperature": 0,
+        "response_format": {"type": "json_object"},
+        "messages": [
+            {
+                "role": "system",
+                "content": (
+                    "You are Jev, a conservative risk analyst for an institutional USDC vault. "
+                    'Answer only with JSON containing "choice" ("Hold", "Reduce", or "Exit") '
+                    'and "confidence" (a number from 0 to 1).'
+                ),
+            },
+            {
+                "role": "user",
+                "content": json.dumps({
+                    "state": json.loads(request["state"]),
+                    "risk": request["questions"]["risk"],
+                }, ensure_ascii=False),
+            },
+        ],
+    }
+
+    try:
+        result = post(base.rstrip("/") + "/chat/completions", headers, body, 25)
+        content = result["choices"][0]["message"]["content"]
+        if not isinstance(content, str):
+            return None
+        content = content.strip()
+        fence = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", content, re.IGNORECASE | re.DOTALL)
+        risk = json.loads(fence.group(1) if fence else content, parse_float=Decimal)
+        answer = {
+            "ok": True,
+            "source": "jev",
+            "model": model.encode("utf-8")[:32].decode("utf-8", errors="ignore"),
+            "answers": {"risk": {"choice": risk["choice"], "confidence": risk["confidence"]}},
+        }
+        return answer if parse_jev(answer) is not None else None
+    except (KeyError, IndexError, TypeError, ValueError, ArithmeticError, RecursionError):
+        return None
+
+
+def ask_model(config, request, run, post):
+    if config.get("BOUNDLESS_API_KEY"):
+        return ask_boundless(config, request, post)
+    return ask_jev(config, request, run)
+
+
 def contract_address(config, name):
     address = config.get(name, "")
     if not ADDRESS.fullmatch(address) or int(address, 16) == 0:
@@ -303,10 +386,11 @@ def send_transaction(config, address, signature, arguments, run):
     return tx_hash
 
 
-def run_keeper(config, *, send=False, run=run_command, record_dir=RECORD_DIR):
+def run_keeper(config, *, send=False, run=run_command, post=http_post, record_dir=RECORD_DIR):
     secrets = (
         config.get("PRIVATE_KEY"), config.get("RPC_URL"),
         config.get("TYPESAFE_API_KEY"), os.environ.get("TYPESAFE_API_KEY"),
+        config.get("BOUNDLESS_API_KEY"), os.environ.get("BOUNDLESS_API_KEY"),
     )
 
     def error(message):
@@ -328,7 +412,7 @@ def run_keeper(config, *, send=False, run=run_command, record_dir=RECORD_DIR):
         market_id = view["marketId"]
         request = build_request(market_id, view)
         try:
-            response = ask_jev(config, request, run)
+            response = ask_model(config, request, run, post)
         except (OSError, ValueError, RuntimeError, ArithmeticError):
             response = None
         decision = parse_jev(response)
