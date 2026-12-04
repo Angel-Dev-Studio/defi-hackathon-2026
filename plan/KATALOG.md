@@ -195,6 +195,20 @@ değiştirir ve raporda `katalog_guncelleme`ye yazar. Numara bir kez verilir. K�
 - Mimari: `../hazirlik/FLOAT402-MIMARI.md` (repo dışı, şef notu).
 - Son güncelleyen: şef 6
 
+## F2 · Float402 alacak (ERC-721) ve ödeme kanıtlı puan
+- Şartname: kart F-02 + `contracts/test/float402/F2_Credit.t.sol`. Hazine `Float402Receivables`'ı kurucuda kendisi kurar (`receivables()`).
+- Vadeli satıcının bozdurduğu makbuz → alacak jetonu; `encumbered` nakdi ayırır; %10 tutma payı = itiraz tavanı + LP ilk zarar
+  (ayrı satıcı teminatı yok). Kapanış parayı jetonun sahibine öder.
+- Puan yalnız hazineden, gerçek ERC-8004 Fuji Reputation `0x8004B663…8713`'e: kapanışta +, itirazda −.
+- Son güncelleyen: şef 8
+
+## F4 · PasskeyApprover (CFO passkey hazineyi yönetir)
+- Şartname: kart F-05 + `contracts/src/float402/IPasskeyApprover.sol` NatSpec + `contracts/test/float402/F5_PasskeyApprover.t.sol`.
+- Hazinenin sahibi bu sözleşme; yönetim çağrısı yalnız WebAuthn P-256 imzasıyla, işlemi herkes gönderir. Kontrol sırası: süre → hedef → imza.
+- Kararlar (şef 8 onayı): UP+UV zorunlu (web `userVerification: "required"`), `InvalidKey`, `actionHash` görünümü. Fuji'de 0x100
+  ön derlemesi var; forge'da yok → testler OZ P256 yedeğiyle (~380k gaz/execute).
+- Son güncelleyen: şef 8
+
 ## F5 · Float402 x402 bağlaması (TypeScript)
 - Şartname: kart F-04 + `x402/test/float402.test.ts`. Biçim x402 v2 (PAYMENT-REQUIRED / PAYMENT-SIGNATURE / PAYMENT-RESPONSE, base64 JSON).
 - Şema `float402`; makbuz özeti F1 ile aynı (ortak test vektörü). Teslim kanıtı: istek/yanıt özet zinciri.
