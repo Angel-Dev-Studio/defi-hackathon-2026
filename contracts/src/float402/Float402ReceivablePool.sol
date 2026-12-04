@@ -77,6 +77,12 @@ contract Float402ReceivablePool is ERC4626, ReentrancyGuard, IFloat402Receivable
         _;
     }
 
+    function transferOwnership(address newOwner) external override onlyOwner {
+        if (newOwner == address(0)) revert InvalidConfig();
+        emit OwnershipTransferred(owner, newOwner);
+        owner = newOwner;
+    }
+
     function setOperator(address operator_) external override onlyOwner {
         operator = operator_;
         emit OperatorSet(operator_);
