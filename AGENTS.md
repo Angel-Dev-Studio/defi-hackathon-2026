@@ -33,3 +33,14 @@ It is rate-limited to 60 requests per minute. It never executes anything; deploy
 11. Before declaring the project ready, run `node scripts/check-submission.mjs` and fix everything it reports.
 
 A filled-in example of the README is in `docs/EXAMPLE_README.md`, and of the manifest in `docs/example.hackathon.json`.
+
+## Workflow (multi-agent kit)
+
+Work is split into test-first layers with the AI-Merkez multi-agent kit (no roles, file ownership per card):
+
+- `plan/KATMAN-PLANI.md` lists the layers and their gate commands; `plan/KATALOG.md` holds the short spec sections; `plan/kartlar/` the
+  task cards; `plan/raporlar/` the agents' reports.
+- An agent works only on its card's branch (`gorev/<id>`), edits only the card's `sahip_dosyalar`, never edits tests (it reports
+  `TEST-HATASI` instead) and writes its report to `plan/raporlar/<id>.md`.
+- Only the integrator merges into `gelistirme`, and only when the layer gate is green (`kit.py katman-kapisi . <n> --kok plan`).
+- The old role-based `coord/` cards (LienLink, frozen) are archived in `docs/arsiv/lienlink-coord/`.
