@@ -8,6 +8,10 @@ import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol
 import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
+import {Float402Receivables} from "./Float402Receivables.sol";
+import {IERC8004Reputation} from "./IERC8004Reputation.sol";
+import {IFloat402Credit} from "./IFloat402Credit.sol";
+import {IFloat402Receivables} from "./IFloat402Receivables.sol";
 import {IFloat402Treasury} from "./IFloat402Treasury.sol";
 
 interface IFloat402PriceFeed {
@@ -15,8 +19,8 @@ interface IFloat402PriceFeed {
     function latestRoundData() external view returns (uint80, int256, uint256, uint256, uint80);
 }
 
-/// @notice Settles cumulative agent receipts from cash and holds surplus assets in an ERC-4626 vault.
-contract Float402Treasury is IFloat402Treasury, EIP712, ReentrancyGuard {
+/// @notice Pays agent receipts in cash or issues transferable claims backed by cash and ERC-4626 shares.
+contract Float402Treasury is IFloat402Treasury, IFloat402Credit, EIP712, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     uint256 private constant BPS = 10_000;
@@ -25,6 +29,8 @@ contract Float402Treasury is IFloat402Treasury, EIP712, ReentrancyGuard {
 
     address public immutable override asset;
     address public immutable override vault;
+    address public immutable override receivables;
+    address public override reputationRegistry;
     address public override owner;
     address public override operator;
     address public override sentinel;
@@ -51,11 +57,14 @@ contract Float402Treasury is IFloat402Treasury, EIP712, ReentrancyGuard {
     mapping(address => BrakeCause) public override brakeCause;
     mapping(address => mapping(address => uint256)) public override paidCumulative;
     mapping(address => Spend) private _spend;
+    mapping(address => VendorTerms) private _vendorTerms;
+    mapping(address => VendorStats) private _vendorStats;
 
     constructor(address asset_, address vault_, address owner_) EIP712("Float402", "1") {
         if (owner_ == address(0) || IERC4626(vault_).asset() != asset_) revert InvalidConfig();
         asset = asset_;
         vault = vault_;
+        receivables = address(new Float402Receivables(address(this), asset_));
         owner = owner_;
         emit OwnershipTransferred(address(0), owner_);
     }
@@ -101,6 +110,20 @@ contract Float402Treasury is IFloat402Treasury, EIP712, ReentrancyGuard {
     function setVendor(address vendor, bool allowed) external override onlyOwner {
         _vendors[vendor] = allowed;
         emit VendorSet(vendor, allowed);
+    }
+
+    function setVendorTerms(address vendor, VendorTerms calldata terms) external override onlyOwner {
+        if (terms.termsDays > 365 || terms.holdbackBps > 5_000) revert InvalidConfig();
+        _vendorTerms[vendor] = terms;
+        emit VendorTermsSet(vendor, terms.termsDays, terms.holdbackBps, terms.agentId);
+    }
+
+    function vendorTerms(address vendor) external view override returns (VendorTerms memory) {
+        return _vendorTerms[vendor];
+    }
+
+    function vendorStats(address vendor) external view override returns (VendorStats memory) {
+        return _vendorStats[vendor];
     }
 
     function setAgentVendor(address agent, address vendor, bool allowed) external override onlyOwner {
@@ -274,13 +297,113 @@ contract Float402Treasury is IFloat402Treasury, EIP712, ReentrancyGuard {
             _brake(r.agent, BrakeCause.Velocity, paid);
             return 0;
         }
-        if (floatBalance() < paid) revert InsufficientFloat();
+        VendorTerms storage terms = _vendorTerms[r.vendor];
+        if (terms.termsDays == 0) {
+            if (floatBalance() < paid) revert InsufficientFloat();
+        } else if (paid > freeAssets()) {
+            revert ExceedsFree();
+        }
 
         paidCumulative[r.agent][r.vendor] = r.cumulative;
         // Both totals are bounded by the uint128 limits checked above.
         _spend[r.agent] = Spend(block.timestamp, uint128(dayAmount), uint128(hourAmount));
-        IERC20(asset).safeTransfer(r.vendor, paid);
+        // The per-receipt limit also bounds each individual payment to uint128.
+        _vendorStats[r.vendor].lastProof = r.requestHash;
+        if (terms.termsDays == 0) {
+            _vendorStats[r.vendor].paidVolume += uint128(paid);
+            IERC20(asset).safeTransfer(r.vendor, paid);
+        } else {
+            _createReceivable(r, uint128(paid), terms);
+        }
         emit Redeemed(r.agent, r.vendor, r.cumulative, paid, r.requestHash);
+    }
+
+    function _createReceivable(Receipt calldata r, uint128 amount, VendorTerms storage terms) private {
+        uint64 createdAt = uint64(block.timestamp);
+        uint64 dueAt = createdAt + uint64(terms.termsDays) * 1 days;
+        encumbered += amount;
+        uint256 id = IFloat402Receivables(receivables).mint(
+            r.vendor,
+            IFloat402Receivables.Receivable({
+                agent: r.agent,
+                vendor: r.vendor,
+                amount: amount,
+                disputed: 0,
+                createdAt: createdAt,
+                dueAt: dueAt,
+                holdbackBps: terms.holdbackBps
+            })
+        );
+        emit ReceivableCreated(id, r.agent, r.vendor, amount, dueAt);
+    }
+
+    function dispute(uint256 id, uint256 amount) external override onlyOwner {
+        IFloat402Receivables token = IFloat402Receivables(receivables);
+        // receivable() checks existence before any dispute or settlement condition.
+        IFloat402Receivables.Receivable memory claim = token.receivable(id);
+        if (block.timestamp >= claim.dueAt) revert DisputeWindowClosed();
+        if (amount == 0) revert InvalidAmount();
+        uint256 cap = uint256(claim.amount) * claim.holdbackBps / BPS;
+        if (amount > cap - claim.disputed) revert OverHoldback();
+
+        uint128 totalDisputed = claim.disputed + uint128(amount);
+        token.setDisputed(id, totalDisputed);
+        encumbered -= amount;
+        if (claim.disputed == 0) {
+            _vendorStats[claim.vendor].disputedCount++;
+            _autoFeedback(claim.vendor, id, -100, "disputed");
+        }
+        emit ReceivableDisputed(id, amount, totalDisputed);
+    }
+
+    function settle(uint256 id) external override nonReentrant returns (uint256 paid) {
+        Float402Receivables token = Float402Receivables(receivables);
+        IFloat402Receivables.Receivable memory claim = token.receivable(id);
+        if (block.timestamp < claim.dueAt) revert NotDue();
+        paid = claim.amount - claim.disputed;
+        uint256 cash = floatBalance();
+        if (cash < paid) _refill(paid - cash);
+
+        address holder = token.ownerOf(id);
+        encumbered -= paid;
+        token.burn(id);
+        if (paid != 0) IERC20(asset).safeTransfer(holder, paid);
+        VendorStats storage stats = _vendorStats[claim.vendor];
+        stats.settledCount++;
+        stats.paidVolume += uint128(paid);
+        if (claim.disputed == 0) _autoFeedback(claim.vendor, id, 100, "settled");
+        emit ReceivableSettled(id, holder, paid);
+    }
+
+    function setReputationRegistry(address registry) external override onlyOwner {
+        reputationRegistry = registry;
+        emit ReputationRegistrySet(registry);
+    }
+
+    function _autoFeedback(address vendor, uint256 id, int128 value, string memory tag) private {
+        address registry = reputationRegistry;
+        uint256 agentId = _vendorTerms[vendor].agentId;
+        if (registry == address(0) || agentId == 0) return;
+
+        bool ok;
+        // Solidity's contract-existence check can fail before control reaches catch.
+        if (registry.code.length != 0) {
+            try IERC8004Reputation(registry).giveFeedback(agentId, value, 0, "float402", tag, "", "", bytes32(id)) {
+                ok = true;
+            } catch {}
+        }
+        emit ReputationWritten(vendor, agentId, value, ok);
+    }
+
+    function rateVendor(address vendor, int128 value, string calldata tag) external override onlyOwner {
+        if (value < -100 || value > 100) revert InvalidAmount();
+        address registry = reputationRegistry;
+        uint256 agentId = _vendorTerms[vendor].agentId;
+        if (registry == address(0) || agentId == 0) revert InvalidConfig();
+        VendorStats storage stats = _vendorStats[vendor];
+        if (stats.paidVolume == 0) revert NoPaymentProof();
+        IERC8004Reputation(registry).giveFeedback(agentId, value, 0, "float402", tag, "", "", stats.lastProof);
+        emit ReputationWritten(vendor, agentId, value, true);
     }
 
     function fund(uint256 assets) external override nonReentrant {
@@ -317,6 +440,10 @@ contract Float402Treasury is IFloat402Treasury, EIP712, ReentrancyGuard {
     }
 
     function refill(uint256 assets) external override onlyOperator nonReentrant {
+        _refill(assets);
+    }
+
+    function _refill(uint256 assets) private {
         IERC4626(vault).withdraw(assets, address(this), address(this));
         emit Refilled(assets);
     }
