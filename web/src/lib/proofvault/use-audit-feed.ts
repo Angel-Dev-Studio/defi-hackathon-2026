@@ -1,0 +1,96 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import type { AbiEvent, Address, Hash, Hex } from "viem";
+import { address, deployBlock } from "./config";
+import { breakerAbi, publicClient, registryAbi, vaultAbi } from "./chain";
+
+/** One row of the audit trail (K07): money moves, policy changes and breaker trips. */
+export type AuditEntry =
+  | (Base & { kind: "move"; reason: number; marketId: Hex; actor: Address; requested: bigint; moved: bigint; shortfall: bigint; idleAfter: bigint })
+  | (Base & { kind: "policy"; field: number; key: Hex; oldValue: bigint; newValue: bigint; by: Address })
+  | (Base & { kind: "trip"; marketId: Hex; cause: number; utilizationBps: bigint; caller: Address });
+type Base = { id: string; blockNumber: bigint; logIndex: number; txHash: Hash };
+
+export type AuditFeed = {
+  status: "waiting" | "loading" | "success" | "error";
+  entries: AuditEntry[];
+  scannedFrom?: bigint;
+  scannedTo?: bigint;
+  partialHistory: boolean;
+};
+
+/** Public Fuji RPC caps eth_getLogs at 2,048 blocks per call. */
+const CHUNK = 2_000n;
+const CHUNKS_PER_TICK = 10;
+/** Without a deployBlock, look back this many blocks (~11 h on Fuji). */
+const FALLBACK_WINDOW = 20_000n;
+const KEEP = 250;
+
+function event(abi: readonly unknown[], name: string) {
+  return (abi as AbiEvent[]).find((item) => item.type === "event" && item.name === name)!;
+}
+
+const EVENTS = [event(vaultAbi, "AuditMove"), event(registryAbi, "PolicyChanged"), event(breakerAbi, "Tripped")];
+
+function toEntry(log: { eventName: string; args: Record<string, unknown>; blockNumber: bigint; logIndex: number; transactionHash: Hash }): AuditEntry | null {
+  const base = { id: `${log.transactionHash}-${log.logIndex}`, blockNumber: log.blockNumber, logIndex: log.logIndex, txHash: log.transactionHash };
+  const a = log.args;
+  if (log.eventName === "AuditMove") {
+    return { ...base, kind: "move", reason: Number(a.reason), marketId: a.marketId as Hex, actor: a.actor as Address, requested: a.requested as bigint, moved: a.moved as bigint, shortfall: a.shortfall as bigint, idleAfter: a.idleAfter as bigint };
+  }
+  if (log.eventName === "PolicyChanged") {
+    return { ...base, kind: "policy", field: Number(a.field), key: a.key as Hex, oldValue: a.oldValue as bigint, newValue: a.newValue as bigint, by: a.by as Address };
+  }
+  if (log.eventName === "Tripped") {
+    return { ...base, kind: "trip", marketId: a.marketId as Hex, cause: Number(a.cause), utilizationBps: a.utilizationBps as bigint, caller: a.caller as Address };
+  }
+  return null;
+}
+
+/** Incrementally scans AuditMove / PolicyChanged / Tripped logs from the three contracts, newest first. */
+export function useAuditFeed(): AuditFeed {
+  const [feed, setFeed] = useState<AuditFeed>({ status: "waiting", entries: [], partialHistory: false });
+
+  useEffect(() => {
+    const sources = [address("ProofVault"), address("PolicyRegistry"), address("CircuitBreaker")];
+    if (sources.some((item) => item === null)) return;
+    const addresses = sources as Address[];
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    let cursor: bigint | null = null;
+    let start: bigint | null = null;
+    let entries: AuditEntry[] = [];
+    setFeed((prev) => ({ ...prev, status: "loading" }));
+
+    async function tick() {
+      try {
+        const latest = await publicClient.getBlockNumber();
+        if (cursor === null) {
+          start = deployBlock ?? (latest > FALLBACK_WINDOW ? latest - FALLBACK_WINDOW : 0n);
+          cursor = start;
+        }
+        for (let i = 0; i < CHUNKS_PER_TICK && cursor <= latest && !stopped; i++) {
+          const to: bigint = cursor + CHUNK - 1n < latest ? cursor + CHUNK - 1n : latest;
+          const logs = await publicClient.getLogs({ address: addresses, events: EVENTS, fromBlock: cursor, toBlock: to });
+          const fresh = logs.map((log) => toEntry(log as never)).filter((item): item is AuditEntry => item !== null);
+          entries = [...fresh, ...entries]
+            .sort((x, y) => x.blockNumber === y.blockNumber ? y.logIndex - x.logIndex : x.blockNumber > y.blockNumber ? -1 : 1)
+            .slice(0, KEEP);
+          cursor = to + 1n;
+          if (!stopped) setFeed({ status: "success", entries, scannedFrom: start!, scannedTo: to, partialHistory: deployBlock === null });
+        }
+        if (!stopped && cursor > latest) setFeed({ status: "success", entries, scannedFrom: start!, scannedTo: latest, partialHistory: deployBlock === null });
+      } catch {
+        // Keep what we already have; the next tick resumes from the same cursor.
+        if (!stopped) setFeed((prev) => ({ ...prev, status: "error" }));
+      } finally {
+        if (!stopped) timer = setTimeout(tick, 6_000);
+      }
+    }
+    void tick();
+    return () => { stopped = true; clearTimeout(timer); };
+  }, []);
+
+  return feed;
+}

@@ -1,0 +1,11 @@
+{
+  "_note": "Replace this file with contracts/deployments/43113.json (written by DeployProofVault.s.sol) after the Fuji deploy; copy it verbatim. Optionally add \"deployBlock\": <block of the deploy> so the audit trail scans full history. null = not deployed yet; the UI says so.",
+  "chainId": 43113,
+  "deployBlock": null,
+  "LoanToken": null,
+  "PolicyRegistry": null,
+  "ProofVault": null,
+  "CircuitBreaker": null,
+  "ProofVaultLens": null,
+  "markets": {}
+}

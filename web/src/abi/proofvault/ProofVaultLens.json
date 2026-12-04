@@ -1,0 +1,319 @@
+[
+  {
+    "type": "constructor",
+    "inputs": [
+      {
+        "name": "vault_",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "policyRegistry_",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "adapter_",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "riskEngine_",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "breaker_",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "adapter",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "allMarkets",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "all",
+        "type": "tuple[]",
+        "internalType": "struct MarketView[]",
+        "components": [
+          {
+            "name": "marketId",
+            "type": "bytes32",
+            "internalType": "bytes32"
+          },
+          {
+            "name": "approved",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "paused",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "allocated",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "policyCapBps",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "stressLossBps",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "stressCapBps",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "effectiveCapBps",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "utilizationBps",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "availableLiquidity",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "price",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "refPrice",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "wouldTrip",
+            "type": "uint8",
+            "internalType": "enum TripCause"
+          }
+        ]
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "breaker",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "marketView",
+    "inputs": [
+      {
+        "name": "marketId",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "m",
+        "type": "tuple",
+        "internalType": "struct MarketView",
+        "components": [
+          {
+            "name": "marketId",
+            "type": "bytes32",
+            "internalType": "bytes32"
+          },
+          {
+            "name": "approved",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "paused",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "allocated",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "policyCapBps",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "stressLossBps",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "stressCapBps",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "effectiveCapBps",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "utilizationBps",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "availableLiquidity",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "price",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "refPrice",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "wouldTrip",
+            "type": "uint8",
+            "internalType": "enum TripCause"
+          }
+        ]
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "policyRegistry",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "riskEngine",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "vault",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "vaultView",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "v",
+        "type": "tuple",
+        "internalType": "struct VaultView",
+        "components": [
+          {
+            "name": "totalAssets",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "totalSupply",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "idle",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "reserveBps",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "minReserveBps",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "stressBudgetBps",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "portfolioStressBps",
+            "type": "uint256",
+            "internalType": "uint256"
+          }
+        ]
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "error",
+    "name": "ZeroAddress",
+    "inputs": []
+  }
+]
