@@ -10,6 +10,7 @@ forge may not be on PATH (Windows). This script fixes both, then runs forge insi
 - `test` / `script`: a full `forge build` runs first (deployCode artifacts nothing imports).
 Exit code is forge's.
 """
+import os
 import shutil
 import subprocess
 import sys
@@ -39,7 +40,11 @@ def main() -> int:
         built = subprocess.run([forge, "build"], cwd=contracts).returncode
         if built != 0:
             return built
-    return subprocess.run([forge, *sys.argv[1:]], cwd=contracts).returncode
+    env = dict(os.environ)
+    if sys.argv[1:2] == ["script"] and "--broadcast" not in sys.argv:
+        # Simulation only: the public Anvil account #0 test key (well known, holds nothing real). Never used to broadcast.
+        env.setdefault("PRIVATE_KEY", "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80")
+    return subprocess.run([forge, *sys.argv[1:]], cwd=contracts, env=env).returncode
 
 
 if __name__ == "__main__":
