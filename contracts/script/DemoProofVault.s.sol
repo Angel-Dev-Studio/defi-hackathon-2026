@@ -52,10 +52,11 @@ contract DemoMockOracle is IOracle {
 ///         One key plays every role: institution, allocator, demo borrower / lender, keeper.
 ///         Amounts scale with DEMO_DEPOSIT (default 1,000,000 USDC = the video numbers):
 ///           1 deposit D                      4 borrower: LOW borrows 30% of D, MID util -> 50% (cap 2000 -> 1200)
-///           2 LOW 40% ok, MID 10% reverts    5 LOW oracle -25% (below the 20% trip)
+///           2 LOW 40% ok, MID 10% reverts    5 LOW feeds -25% (past the 20% price-drop threshold)
 ///             StressBudgetExceeded           6 poke(LOW): pauses, 10% of D back to reserve, 30% shortfall
 ///           3 unapproved collateral -> AssetNotApproved
-///         Expected reverts (steps 2 and 3) are LOCAL checks only (vm.prank, never broadcast): the video shows the
+///                                           7 MID reference -90%: gate refuses, poke returns MID funds to reserve
+///         Expected reverts (steps 2, 3 and 7) are LOCAL checks only (vm.prank, never broadcast): the video shows the
 ///         same revert from the web UI.
 /// This file also holds the mocks, so forge needs `--tc DemoProofVault`.
 /// All steps:  forge script script/DemoProofVault.s.sol --tc DemoProofVault --rpc-url fuji [--broadcast]   (Serdar)
@@ -78,6 +79,7 @@ contract DemoProofVault is ProofVaultDeployer {
         bytes32[3] ids; // low, mid, high
         address[3] cols;
         address[3] oracles;
+        address[3] referenceOracles;
     }
 
     uint256 internal constant LOW = 0;
@@ -88,7 +90,7 @@ contract DemoProofVault is ProofVaultDeployer {
 
     function run() external {
         Ctx memory c = _load(vm.envOr("DEPLOYMENTS", _deploymentsPath()));
-        for (uint256 s = 1; s <= 6; s++) {
+        for (uint256 s = 1; s <= 7; s++) {
             _step(c, s);
         }
     }
@@ -97,7 +99,7 @@ contract DemoProofVault is ProofVaultDeployer {
         _step(_load(vm.envOr("DEPLOYMENTS", _deploymentsPath())), s);
     }
 
-    /// @notice Local simulation: fresh deploy (writes the JSON) and then all six steps on top of it.
+    /// @notice Local simulation: fresh deploy (writes the JSON) and then all seven steps on top of it.
     function runFresh() external {
         uint256 pk = vm.envUint("PRIVATE_KEY");
         Deployment memory d = _deploy(pk);
@@ -105,7 +107,7 @@ contract DemoProofVault is ProofVaultDeployer {
         string memory path = _writeJson(d);
         _logDeployment(d, path);
         Ctx memory c = _load(path);
-        for (uint256 s = 1; s <= 6; s++) {
+        for (uint256 s = 1; s <= 7; s++) {
             _step(c, s);
         }
     }
@@ -119,7 +121,8 @@ contract DemoProofVault is ProofVaultDeployer {
         else if (s == 4) _borrowerUtilization(c);
         else if (s == 5) _oracleDrop(c);
         else if (s == 6) _poke(c);
-        else revert("step: 1..6");
+        else if (s == 7) _resolvScene(c);
+        else revert("step: 1..7");
     }
 
     /// 0:45 the institution deposits D.
@@ -144,12 +147,7 @@ contract DemoProofVault is ProofVaultDeployer {
         console2.log("   allocation LOW", c.vault.allocation(c.ids[LOW]), "idle", c.vault.idle());
 
         console2.log("== 2 allocate MID (local check, expect StressBudgetExceeded)", mid);
-        vm.prank(c.me);
-        try c.vault.allocate(c.ids[MID], mid) {
-            revert("demo: MID allocation should have reverted");
-        } catch (bytes memory err) {
-            _expectViolation(err, Violation.StressBudgetExceeded);
-        }
+        _simulateRefusedAllocation(c, MID, mid, Violation.StressBudgetExceeded);
     }
 
     /// 1:10 a market whose collateral the committee has not approved -> AssetNotApproved.
@@ -168,16 +166,22 @@ contract DemoProofVault is ProofVaultDeployer {
         vm.revertToStateAndDelete(snap);
     }
 
-    /// 1:25 demo borrower: borrows 30% of D from LOW (leaves 10% liquid there), then lends 20% to MID and borrows
-    ///      10% back (MID utilization 50%): MID effective cap 2000 -> 1200.
+    /// 1:25 demo borrower: borrows 30% of D from LOW (leaves 10% liquid there). MID receives 20% of D, including
+    ///      a small vault position for step 7, then the borrower takes 10% (MID utilization 50%, cap 2000 -> 1200).
     function _borrowerUtilization(Ctx memory c) internal {
         console2.log("== 4 borrower utilization");
         console2.log("   MID effectiveCapBps before", c.risk.effectiveCapBps(c.ids[MID]));
         uint256 lowBorrow = c.D * 30 / 100;
+        uint256 midVaultLend = c.referenceOracles[MID] == address(0) ? 0 : c.D / 100;
         uint256 midLend = c.D * 20 / 100;
         uint256 midBorrow = c.D * 10 / 100;
 
         vm.startBroadcast(c.pk);
+        // Seed the vault position before LOW borrowing consumes the portfolio's stress budget.
+        if (midVaultLend > 0) {
+            c.vault.allocate(c.ids[MID], midVaultLend);
+            midLend -= midVaultLend;
+        }
         _borrow(c, LOW, lowBorrow);
         c.usdc.approve(address(c.morpho), midLend);
         c.morpho.supply(_params(c, MID), midLend, 0, c.me, "");
@@ -189,12 +193,15 @@ contract DemoProofVault is ProofVaultDeployer {
         console2.log("   MID effectiveCapBps after ", c.risk.effectiveCapBps(c.ids[MID]));
     }
 
-    /// 1:45 demo oracle: LOW collateral price -25% from the armed reference.
+    /// 1:45 LOW feeds agree on a -25% price drop from the armed snapshot.
     function _oracleDrop(Ctx memory c) internal {
         uint256 target = c.cb.refPrice(c.ids[LOW]) * 75 / 100;
         console2.log("== 5 LOW oracle price -25%, new price (1e36 scale)", target);
         vm.startBroadcast(c.pk);
         DemoMockOracle(c.oracles[LOW]).setPrice(target);
+        if (c.referenceOracles[LOW] != address(0)) {
+            DemoMockOracle(c.referenceOracles[LOW]).setPrice(target);
+        }
         vm.stopBroadcast();
         console2.log("   breaker check (1=PriceDrop)", uint256(c.cb.check(c.ids[LOW])));
     }
@@ -208,6 +215,45 @@ contract DemoProofVault is ProofVaultDeployer {
         console2.log("   cause (1=PriceDrop)", uint256(cause));
         console2.log("   withdrawn", withdrawn, "shortfall", shortfall);
         console2.log("   LOW paused", c.reg.isMarketPaused(c.ids[LOW]), "idle", c.vault.idle());
+    }
+
+    /// 2:15 Resolv scene
+    function _resolvScene(Ctx memory c) internal {
+        console2.log("== 7 Resolv scene (MID)");
+        DemoMockOracle referenceFeed = DemoMockOracle(c.referenceOracles[MID]);
+        if (address(referenceFeed) == address(0)) {
+            console2.log("   price gate not deployed");
+            return;
+        }
+
+        bytes32 id = c.ids[MID];
+        console2.log("   MID vault allocation before shock (USDC, 6 dec)", c.vault.allocation(id));
+
+        DemoMockOracle marketFeed = DemoMockOracle(c.oracles[MID]);
+        uint256 referencePrice = referenceFeed.price();
+        console2.log("   MID prices before: market", marketFeed.price(), "reference", referencePrice);
+        vm.broadcast(c.pk);
+        referenceFeed.setPrice(referencePrice / 10);
+        console2.log("   MID prices after:  market", marketFeed.price(), "reference", referenceFeed.price());
+
+        TripCause check = c.cb.check(id);
+        console2.log("   breaker check before poke (4=OracleDeviation)", uint256(check));
+        console2.log("   oracleDeviationBps", c.cb.oracleDeviationBps(id));
+        require(check == TripCause.OracleDeviation, "demo: expected oracle deviation");
+
+        _simulateRefusedAllocation(c, MID, 1_000e6, Violation.TripConditionActive);
+        console2.log("   gate refused (TripConditionActive)");
+
+        uint256 idleBefore = c.vault.idle();
+        vm.broadcast(c.pk);
+        (TripCause cause, uint256 withdrawn, uint256 shortfall) = c.cb.poke(id);
+        bool paused = c.reg.isMarketPaused(id);
+        uint256 idle = c.vault.idle();
+        console2.log("   poke cause (4=OracleDeviation)", uint256(cause));
+        console2.log("   withdrawn", withdrawn, "shortfall", shortfall);
+        console2.log("   MID paused", paused, "idle", idle);
+        require(cause == TripCause.OracleDeviation && paused, "demo: expected MID to pause");
+        require(withdrawn > 0 && idle == idleBefore + withdrawn, "demo: expected MID funds back in reserve");
     }
 
     // ---------------------------------------------------------------- helpers
@@ -231,6 +277,10 @@ contract DemoProofVault is ProofVaultDeployer {
             c.ids[i] = vm.parseJsonBytes32(j, string.concat(base, ".id"));
             c.cols[i] = vm.parseJsonAddress(j, string.concat(base, ".collateral"));
             c.oracles[i] = vm.parseJsonAddress(j, string.concat(base, ".oracle"));
+            string memory referenceKey = string.concat(base, ".referenceOracle");
+            if (vm.keyExistsJson(j, referenceKey)) {
+                c.referenceOracles[i] = vm.parseJsonAddress(j, referenceKey);
+            }
         }
         require(c.reg.allocator() == c.me, "demo: PRIVATE_KEY is not the allocator");
     }
@@ -264,6 +314,18 @@ contract DemoProofVault is ProofVaultDeployer {
 
     function _params(Ctx memory c, uint256 i) internal view returns (MarketParams memory) {
         return c.morpho.idToMarketParams(Id.wrap(c.ids[i]));
+    }
+
+    function _simulateRefusedAllocation(Ctx memory c, uint256 i, uint256 amount, Violation want) internal {
+        // Fork simulation counts the pranked call in the allocator's nonce even when the call reverts.
+        uint256 snap = vm.snapshotState();
+        vm.prank(c.me);
+        try c.vault.allocate(c.ids[i], amount) {
+            revert("demo: allocation should have reverted");
+        } catch (bytes memory err) {
+            _expectViolation(err, want);
+        }
+        require(vm.revertToStateAndDelete(snap), "demo: could not restore allocation check snapshot");
     }
 
     function _expectViolation(bytes memory err, Violation want) internal pure {
