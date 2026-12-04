@@ -44,7 +44,7 @@ contract K1_ProofVaultIntegrationTest is Test {
     uint256 constant D = 1_000_000e6;
     uint256 constant LLTV = 0.86e18;
 
-    function setUp() public {
+    function setUp() public virtual {
         usdc = new MockERC20("USD Coin (mock)", "USDC", 6);
         vm.startPrank(admin);
         morpho = IMorpho(deployCode("Morpho.sol:Morpho", abi.encode(admin)));
