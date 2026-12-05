@@ -5,7 +5,9 @@ import {Test, Vm} from "forge-std/Test.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {IERC721} from "@openzeppelin/contracts/token/ERC721/IERC721.sol";
 import {TimelockController} from "@openzeppelin/contracts/governance/TimelockController.sol";
+import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {MockERC20} from "../proofvault/mocks/MockTokens.sol";
+import {LossyVault} from "./K1_Crisis.t.sol";
 import {MockAggregator, TestVault} from "./mocks/Float402Mocks.sol";
 import {MockReputation} from "./mocks/ReputationMocks.sol";
 import {IFloat402Treasury} from "../../src/float402/IFloat402Treasury.sol";
@@ -697,6 +699,53 @@ contract K8_RevenuePoolTest is K8_Base {
         assertEq(_countLogs(vm.getRecordedLogs(), address(p), IFloat402PoolRevenue.ProtocolShareCharged.selector), 0);
         assertEq(usdc.balanceOf(feeTo), 0, "no share on a loss");
         assertEq(p.totalAssets(), LP_DEPOSIT - ADVANCE_10 + 5e6, "the LPs carry the whole loss, nothing extra");
+    }
+
+    function test_K02_underwaterTreasury_writesDownTheNetValueProRata() public {
+        // a second company treasury whose collateral sits in a vault that then loses 95%
+        LossyVault lv = new LossyVault(usdc);
+        vm.prank(protocolOp);
+        Float402Treasury t2 = new Float402Treasury(address(usdc), address(lv), cfo);
+        usdc.mint(company, 100e6);
+        vm.startPrank(company);
+        usdc.approve(address(t2), type(uint256).max);
+        t2.fund(100e6);
+        vm.stopPrank();
+        vm.startPrank(cfo);
+        t2.setAgent(agent, IFloat402Treasury.AgentConfig(10e6, 10e6, 10e6, 0));
+        t2.setVendor(netVendor, true);
+        t2.setAgentVendor(agent, netVendor, true);
+        IFloat402Credit(address(t2)).setVendorTerms(netVendor, IFloat402Credit.VendorTerms(TERMS, HOLDBACK, 0));
+        t2.setRoles(tOperator, address(0));
+        vm.stopPrank();
+        vm.prank(tOperator);
+        t2.sweep(90e6); // float 10 (= float target), vault 90
+
+        IFloat402Treasury.Receipt memory r = IFloat402Treasury.Receipt(
+            agent, netVendor, 10e6, keccak256("k07-underwater"), uint64(block.timestamp + 1 hours)
+        );
+        (uint8 sv, bytes32 rr, bytes32 ss) = vm.sign(AGENT_KEY, t2.hashReceipt(r));
+        t2.redeem(r, abi.encodePacked(rr, ss, sv)); // receivable #1 of t2, 10 USDC, E = 10
+        vm.prank(cfo);
+        t2.ownerWithdraw(cfo, 10e6); // the float leaves; the 90 in the vault cover E with 110%
+
+        vm.prank(poolAdmin);
+        p.setTreasury(address(t2), true, 1_000e6);
+        _setShare(1_000);
+        IERC721 rcv2 = IERC721(IFloat402Credit(address(t2)).receivables());
+        vm.startPrank(netVendor);
+        rcv2.approve(address(p), 1);
+        assertEq(p.sell(address(t2), 1, 0), ADVANCE_10);
+        vm.stopPrank();
+
+        lv.lose(lv.totalAssets() * 95 / 100); // TV 4.5 < E 10: underwater
+        uint256 cov = p.treasuryCoverage(address(t2));
+        assertLt(cov, 0.5e18);
+        uint256 cash = usdc.balanceOf(address(p));
+        assertEq(p.totalAssets(), cash + Math.mulDiv(ADVANCE_10, cov, 1e18));
+        vm.warp(block.timestamp + 30 days);
+        // the protocol share comes off BEFORE the pro-rata write-down: netEntitled 8_990_384 scaled by coverage
+        assertEq(p.totalAssets(), cash + Math.mulDiv(ENTITLED_10 - 9_616, cov, 1e18));
     }
 
     // ---- the demo: everything on a 60-second term unit
