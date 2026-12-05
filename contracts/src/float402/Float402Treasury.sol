@@ -82,8 +82,8 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
     mapping(address => VendorStats) private _vendorStats;
     mapping(uint256 => uint256) public override settledPaid;
     // F-23 vendor reservations (IFloat402Reservation). Both totals share one slot: one SLOAD in redeem.
-    uint128 private _reservedTotal;
-    uint128 private _reservedPayNow;
+    uint128 public override reservedTotal;
+    uint128 public override reservedPayNow;
     mapping(address => mapping(address => Hold)) private _holds;
     mapping(address => mapping(uint256 => bool)) public override reservationNonceUsed;
 
@@ -99,19 +99,32 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
         emit ProtocolTransferred(address(0), msg.sender);
     }
 
+    // F-23 (contract size): modifiers call one private check each instead of inlining it at every use
     modifier onlyOwner() {
-        if (msg.sender != owner) revert NotOwner();
+        _onlyOwner();
         _;
+    }
+
+    function _onlyOwner() private view {
+        if (msg.sender != owner) revert NotOwner();
     }
 
     modifier onlyControlPlane() {
-        if (msg.sender != controlPlane) revert NotControlPlane();
+        _onlyControlPlane();
         _;
     }
 
+    function _onlyControlPlane() private view {
+        if (msg.sender != controlPlane) revert NotControlPlane();
+    }
+
     modifier onlyOperator() {
-        if (msg.sender != operator) revert NotOperator();
+        _onlyOperator();
         _;
+    }
+
+    function _onlyOperator() private view {
+        if (msg.sender != operator) revert NotOperator();
     }
 
     function transferOwnership(address newOwner) external override onlyOwner {
@@ -123,8 +136,12 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
     // ---- K-07 protocol revenue (IFloat402Revenue): only the protocol role (the deployer), never the company owner
 
     modifier onlyProtocol() {
-        if (msg.sender != protocol) revert NotProtocol();
+        _onlyProtocol();
         _;
+    }
+
+    function _onlyProtocol() private view {
+        if (msg.sender != protocol) revert NotProtocol();
     }
 
     function setProtocolFee(uint16 feeBps_, address feeRecipient_) external override onlyProtocol {
@@ -399,9 +416,9 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
         if (brakeCause[agent] == BrakeCause.None && _paymentsOpen()) {
             cap = Math.min(
                 Math.min(dailyAvailable(agent), hourlyAvailable(agent)),
-                Math.min(cfg.perReceiptMax, _remaining(floatBalance(), _reservedPayNow))
+                Math.min(cfg.perReceiptMax, _remaining(floatBalance(), reservedPayNow))
             );
-            if (encumbered != 0 || _reservedTotal != 0) cap = Math.min(cap, freeAssets());
+            if (encumbered != 0 || reservedTotal != 0) cap = Math.min(cap, freeAssets());
         }
         return Math.min(cfg.perReceiptMax, held + cap);
     }
@@ -471,16 +488,16 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
         bool payNow = terms.termsDays == 0;
         if (payNow) {
             // the cash left after paying must still cover every OTHER pay-now hold
-            if (floatBalance() + (h.payNow ? covered : 0) < paid + _reservedPayNow) revert InsufficientFloat();
-            if ((encumbered != 0 || _reservedTotal != 0) && excess > freeAssets()) revert ExceedsFree();
+            if (floatBalance() + (h.payNow ? covered : 0) < paid + reservedPayNow) revert InsufficientFloat();
+            if ((encumbered != 0 || reservedTotal != 0) && excess > freeAssets()) revert ExceedsFree();
         } else if (excess > freeAssets()) {
             revert ExceedsFree();
         }
         if (covered != 0) {
             uint128 used = uint128(covered);
             h.amount -= used;
-            _reservedTotal -= used;
-            if (h.payNow) _reservedPayNow -= used;
+            reservedTotal -= used;
+            if (h.payNow) reservedPayNow -= used;
             emit ReservationUsed(r.agent, r.vendor, covered, h.amount);
         }
 
@@ -495,7 +512,7 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
             IERC20(asset).safeTransfer(r.vendor, net);
         } else {
             // the fee is never a promise: paid in cash now (never from held cash), the receivable is the vendor's net claim
-            if (fee + _reservedPayNow > floatBalance()) revert InsufficientFloat();
+            if (fee + reservedPayNow > floatBalance()) revert InsufficientFloat();
             _createReceivable(r, uint128(net), terms);
         }
         if (fee != 0) {
@@ -531,13 +548,13 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
         if (r.amount * 1 hours > hs) revert OverHourlyLimit();
         if (r.amount > freeAssets()) revert ExceedsFree();
         bool payNow = _vendorTerms[r.vendor].termsDays == 0;
-        if (payNow && floatBalance() < r.amount + _reservedPayNow) revert InsufficientFloat();
+        if (payNow && floatBalance() < r.amount + reservedPayNow) revert InsufficientFloat();
 
         reservationNonceUsed[r.agent][r.nonce] = true;
         _bucket[r.agent] = Bucket(hs - r.amount * 1 hours, ds - r.amount * 1 days, uint64(block.timestamp));
         uint128 amount = uint128(r.amount);
-        _reservedTotal += amount;
-        if (payNow) _reservedPayNow += amount;
+        reservedTotal += amount;
+        if (payNow) reservedPayNow += amount;
         h.amount = amount;
         h.expiry = r.expiry;
         h.payNow = payNow;
@@ -557,8 +574,8 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
     function _release(address agent, address vendor, Hold storage h) private returns (uint256 amount) {
         uint128 a = h.amount;
         h.amount = 0;
-        _reservedTotal -= a;
-        if (h.payNow) _reservedPayNow -= a;
+        reservedTotal -= a;
+        if (h.payNow) reservedPayNow -= a;
         emit ReservationReleased(agent, vendor, a, msg.sender);
         return a;
     }
@@ -567,13 +584,6 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
         return _holds[agent][vendor];
     }
 
-    function reservedTotal() external view override returns (uint256) {
-        return _reservedTotal;
-    }
-
-    function reservedPayNow() external view override returns (uint256) {
-        return _reservedPayNow;
-    }
 
     function _createReceivable(Receipt calldata r, uint128 amount, VendorTerms storage terms) private {
         uint64 createdAt = uint64(block.timestamp);
@@ -620,7 +630,7 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
         paid = claim.amount - claim.disputed;
         // F-23: cash held for pay-now vendors is not used; the shortfall comes from the vault (reverts if it cannot)
         uint256 cash = floatBalance();
-        uint256 keep = paid + _reservedPayNow;
+        uint256 keep = paid + reservedPayNow;
         if (cash < keep) _refill(keep - cash);
 
         address holder = token.ownerOf(id);
@@ -704,13 +714,13 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
 
     /// @dev F-23: held money (reservations) is not free either.
     function freeAssets() public view override returns (uint256) {
-        return _remaining(totalValue(), encumbered + _reservedTotal);
+        return _remaining(totalValue(), encumbered + reservedTotal);
     }
 
     function sweep(uint256 assets) external override onlyOperator nonReentrant {
         uint256 cash = floatBalance();
         // F-23: cash held for pay-now vendors stays in the float
-        if (assets > cash || cash - assets < Math.max(floatTarget, _reservedPayNow)) revert BelowFloatTarget();
+        if (assets > cash || cash - assets < Math.max(floatTarget, reservedPayNow)) revert BelowFloatTarget();
         IERC20(asset).forceApprove(vault, assets);
         uint256 shares = IERC4626(vault).deposit(assets, address(this));
         if (!_coveredNow()) revert CollateralBuffer();
@@ -729,7 +739,7 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
     function ownerWithdraw(address to, uint256 assets) external override onlyOwner nonReentrant {
         if (assets > freeAssets()) revert ExceedsFree();
         // F-23: never the cash held for pay-now vendors
-        if (assets + _reservedPayNow > floatBalance()) revert InsufficientFloat();
+        if (assets + reservedPayNow > floatBalance()) revert InsufficientFloat();
         IERC20(asset).safeTransfer(to, assets);
         if (!_coveredNow()) revert CollateralBuffer();
         emit OwnerWithdrawn(to, assets);
@@ -739,13 +749,13 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
     ///      vaultValue * 10_000 >= (E - cash) * MIN_VAULT_COVERAGE_BPS. F-23: E = encumbered + reservedTotal (holds
     ///      count like receivables); the vault is only read when E > cash.
     function _coveredNow() private view returns (bool) {
-        uint256 e = encumbered + _reservedTotal;
+        uint256 e = encumbered + reservedTotal;
         uint256 cash = floatBalance();
         return e <= cash || vaultAssets() * BPS >= (e - cash) * MIN_VAULT_COVERAGE_BPS;
     }
 
     function collateralInVault() public view override returns (uint256) {
-        return _remaining(encumbered + _reservedTotal, floatBalance());
+        return _remaining(encumbered + reservedTotal, floatBalance());
     }
 
     function vaultCoverageBps() external view override returns (uint256) {

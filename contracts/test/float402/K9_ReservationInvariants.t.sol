@@ -134,7 +134,9 @@ contract K9_ResHandler is Test {
         feed.set(1e8, block.timestamp);
     }
 
-    function brake() external {
+    /// rare on purpose (1 in 5): a braked agent makes most other actions no-ops
+    function brake(uint256 seed) external {
+        if (seed % 5 != 0) return;
         vm.prank(cfo);
         t.brake(agent);
     }
@@ -169,7 +171,7 @@ contract K9_ResHandler is Test {
 
     function ownerWithdraw(uint256 a) external {
         vm.prank(cfo);
-        try t.ownerWithdraw(cfo, bound(a, 0, 200e6)) {} catch {}
+        try t.ownerWithdraw(cfo, bound(a, 0, 20e6)) {} catch {}
     }
 }
 

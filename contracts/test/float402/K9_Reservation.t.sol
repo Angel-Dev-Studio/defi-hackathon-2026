@@ -560,7 +560,8 @@ contract K9_ReservationTest is Test {
     }
 
     function test_fujiDemoSizes_stillWork() public {
-        // Fuji demo: cash target ~2.05, ~98 in the vault, receivables ~0.03 -> collateral sits in cash, rule trivially ok
+        // Fuji demo (DeployFloat402.s.sol): agent 2.0/0.1/0.1, L1 agent 0.05 -> cash target 2.05, ~98 in the vault,
+        // receivables ~0.03 -> the collateral sits in cash, the coverage rule is trivially healthy
         MockERC20 u = new MockERC20("USD Coin", "USDC", 6);
         LossyVault v = new LossyVault(u);
         Float402Treasury d = new Float402Treasury(address(u), address(v), cfo);
@@ -570,7 +571,8 @@ contract K9_ReservationTest is Test {
         d.fund(100e6);
         vm.stopPrank();
         vm.startPrank(cfo);
-        d.setAgent(agent, IFloat402Treasury.AgentConfig(2.05e6, 1e6, 0.5e6, 7));
+        d.setAgent(agent, IFloat402Treasury.AgentConfig(2e6, 0.1e6, 0.1e6, 0));
+        d.setAgent(makeAddr("l1Agent"), IFloat402Treasury.AgentConfig(0.05e6, 0.05e6, 0.05e6, 0));
         d.setVendor(vendorT, true);
         d.setAgentVendor(agent, vendorT, true);
         IFloat402Credit(address(d)).setVendorTerms(vendorT, IFloat402Credit.VendorTerms(1, 1_000, 0));
@@ -579,19 +581,21 @@ contract K9_ReservationTest is Test {
         d.setRoles(keeper, address(0));
         vm.stopPrank();
         vm.prank(keeper);
+        assertEq(d.floatTarget(), 2.05e6);
         d.sweep(97.95e6);
         IFloat402Treasury.Receipt memory r =
             IFloat402Treasury.Receipt(agent, vendorT, 0.03e6, keccak256("demo"), uint64(block.timestamp + 1 hours));
         (uint8 vv, bytes32 rr, bytes32 s) = vm.sign(AGENT_KEY, d.hashReceipt(r));
         assertEq(d.redeem(r, abi.encodePacked(rr, s, vv)), 0.03e6);
         IFloat402Reservation.Reservation memory res =
-            IFloat402Reservation.Reservation(agent, vendorA, 0.5e6, uint64(block.timestamp + 30 minutes), 1);
+            IFloat402Reservation.Reservation(agent, vendorA, 0.05e6, uint64(block.timestamp + 30 minutes), 1);
         (vv, rr, s) = vm.sign(AGENT_KEY, IFloat402Reservation(address(d)).hashReservation(res));
         IFloat402Reservation(address(d)).reserve(res, abi.encodePacked(rr, s, vv));
-        r = IFloat402Treasury.Receipt(agent, vendorA, 0.2e6, keccak256("demo2"), uint64(block.timestamp + 1 hours));
+        r = IFloat402Treasury.Receipt(agent, vendorA, 0.02e6, keccak256("demo2"), uint64(block.timestamp + 1 hours));
         (vv, rr, s) = vm.sign(AGENT_KEY, d.hashReceipt(r));
-        assertEq(d.redeem(r, abi.encodePacked(rr, s, vv)), 0.2e6);
-        assertEq(IFloat402Reservation(address(d)).reservedTotal(), 0.3e6);
+        assertEq(d.redeem(r, abi.encodePacked(rr, s, vv)), 0.02e6);
+        assertEq(IFloat402Reservation(address(d)).reservedTotal(), 0.03e6);
+        assertEq(d.hourlyAvailable(agent), 0.1e6 - 0.03e6 - 0.05e6, "term 0.03 + hold 0.05, the draw is not debited again");
     }
 
     // ------------------------------------------------------------------ available() view
