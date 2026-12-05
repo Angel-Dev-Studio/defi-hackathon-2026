@@ -21,17 +21,32 @@ export const PER_CALL_CEILING_E8 = 10_000n;
  *  Float402Treasury.sol, MAX_PROTOCOL_SHARE_BPS = 2_000 in Float402ReceivablePool.sol. pitch.test.ts reads the sources. */
 export const CONTRACT = { maxFeeBps: 100, minVaultCoverageBps: 11_000, maxProtocolShareBps: 2_000 } as const;
 
-/** Measurements already in README.md (not re-measured here): §2 P-256 gas, §1/§11 Foundry test count, §8.1 Slither. */
+/** README measurements from the header (tests), §2 (P-256 gas) and §8.1 (Slither). */
 export const README_FACTS = {
-  /** §2: passkey approval through the P-256 precompile, about 30.8k gas (Fuji, 4 Dec 2026) */
+  /** §2: one precompile call, about 30.8k gas (Fuji, 4 Dec 2026). */
   p256PrecompileGas: "30.8k",
-  /** §2: the same approval verified in Solidity, about 380k gas per execute (forge tests) */
+  /** §2: an entire execute call including Solidity P-256 verification, about 380k gas (forge tests). */
   p256SolidityGas: "380k",
-  /** §1 / §11: `forge test`, 766 passed */
-  foundryTests: 766,
-  /** §8.1: Slither 0.11.6 on the v3 contracts, 0 high */
+  foundryTests: 781,
+  keeperTests: 74,
+  x402Tests: 41,
+  relayerTests: 4,
   slitherHigh: 0,
 } as const;
+
+const EVENT_DATE = "2026-12-05"; // Organizer's pitch template, cover slide.
+const WEB_TESTS = 125; // npm test in web/ on the F-39b worktree.
+const WEEKLY_HOURS = 20; // Jury notes, answer 8: more than 20 hours per week.
+const FUJI_YIELD_PCT = 0; // README, opening example and §13.
+const FUJI_APPROVALS = { unbrake: 1, critical: 2, device: 1 } as const; // README §3.2, §7 and §8.1.
+
+/** README §3.2 and hackathon.json demoTransactions: one live Boundless x402 redemption. */
+const BOUNDLESS_ROUND = {
+  paid: "0.005",
+  vendor: "0.004985",
+  tx: "0x8e6478688b9d3e9c0222181e303903e3606fba0714f276b5e41f321f7c55466e",
+} as const;
+const FUJI_EXPLORER = "https://testnet.snowtrace.io";
 
 /** The deployment.json fields the deck shows. */
 export type PitchDeployment = {
@@ -78,6 +93,7 @@ export function pitchFigures(dep: PitchDeployment) {
     fujiChainId: String(dep.chainId),
     treasury: shortHex(dep.Float402Treasury),
     treasuryFull: dep.Float402Treasury,
+    treasuryUrl: `${FUJI_EXPLORER}/address/${dep.Float402Treasury}`,
     feePct: bpsPct(dep.feeBps),
     sharePct: bpsPct(dep.protocolShareBps),
     l1ChainId: String(dep.l1.chainId),
@@ -91,7 +107,21 @@ export function pitchFigures(dep: PitchDeployment) {
     p256Gas: README_FACTS.p256PrecompileGas,
     solidityGas: README_FACTS.p256SolidityGas,
     foundryTests: String(README_FACTS.foundryTests),
+    keeperTests: String(README_FACTS.keeperTests),
+    x402Tests: String(README_FACTS.x402Tests),
+    webTests: String(WEB_TESTS),
+    relayerTests: String(README_FACTS.relayerTests),
     slitherHigh: String(README_FACTS.slitherHigh),
+    unbrakeApprovals: String(FUJI_APPROVALS.unbrake),
+    criticalApprovals: String(FUJI_APPROVALS.critical),
+    deviceApprovals: String(FUJI_APPROVALS.device),
+    fujiYieldPct: String(FUJI_YIELD_PCT),
+    boundlessPaid: BOUNDLESS_ROUND.paid,
+    boundlessVendor: BOUNDLESS_ROUND.vendor,
+    boundlessTx: shortHex(BOUNDLESS_ROUND.tx),
+    boundlessUrl: `${FUJI_EXPLORER}/tx/${BOUNDLESS_ROUND.tx}`,
+    weeklyHours: String(WEEKLY_HOURS),
+    eventDate: EVENT_DATE,
     /** competitors.ts: the day the positioning was checked */
     checked: CHECKED,
   };

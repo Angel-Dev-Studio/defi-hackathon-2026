@@ -17,6 +17,7 @@ import p from "./pitch.module.css";
 const F = pitchFigures(deployment);
 const TOTAL = PITCH_SLIDES.length;
 const REPO_HOST = REPO_URL.replace(/^https?:\/\//, "");
+const SITE_URL = `https://${SITE_HOST}`;
 
 /** Document-level rules a CSS module cannot hold (html, @page). Only present while /pitch is mounted. */
 const GLOBAL = "html{scroll-snap-type:y mandatory;scrollbar-width:none}html::-webkit-scrollbar{display:none}"
@@ -61,8 +62,13 @@ const Arrow = ({ label }: { label?: string }) => (
 
 export function Deck() {
   const { t, r, lang } = useI18n();
-  const h1 = t("land.h1").split(/(?<=\.)\s+/);
-  const date = deckDate(F.checked, dateLocale(lang));
+  const locale = dateLocale(lang);
+  const tagline = (
+    <p className={cx("coverSub")}>
+      <span>{t("pitch.tagline1")}</span>
+      <span className={cx("earn")}>{t("pitch.tagline2")}</span>
+    </p>
+  );
 
   useEffect(() => {
     const ids = PITCH_SLIDES as readonly string[];
@@ -96,12 +102,10 @@ export function Deck() {
         <Kicker>{t("pitch.s1.kicker")}</Kicker>
         <div className={cx("coverMain")}>
           <h1 className={cx("brandTitle")}><Mark className={p.brandIc} />Float402</h1>
-          <p className={cx("coverSub")}>
-            {h1.length === 2 ? <><span>{h1[0]}</span> <span className={cx("earn")}>{h1[1]}</span></> : h1[0]}
-          </p>
+          {tagline}
           <p className={cx("coverLine")}>{t("pitch.s1.line")}</p>
         </div>
-        <p className={cx("coverFoot")}>{t("pitch.s1.foot")}</p>
+        <p className={cx("coverFoot")}>{t("pitch.s1.foot", { date: deckDate(F.eventDate, locale) })}</p>
       </Slide>
 
       {/* s2 problem */}
@@ -131,7 +135,7 @@ export function Deck() {
             </li>
           ))}
         </ol>
-        <p className={cx("band")}>{t("pitch.s3.foot")}</p>
+        <p className={cx("band")}>{t("pitch.s3.foot", { yield: F.fujiYieldPct })}</p>
       </Slide>
 
       {/* s4 before / after */}
@@ -149,7 +153,7 @@ export function Deck() {
               <span role="rowheader">{t(`pitch.s4.r${k}`)}</span>
               <span role="cell" className={cx("before")}>{t(`pitch.s4.r${k}a`)}</span>
               <span role="cell" className={cx("after")}>
-                {k === "3" ? t("pitch.s4.r3b", { usd: F.perCallCeiling, calls: F.batchCalls }) : k === "4" ? t("pitch.s4.r4b", { pct: F.coveragePct }) : t(`pitch.s4.r${k}b`)}
+                {t(`pitch.s4.r${k}b`, { usd: F.perCallCeiling, calls: F.batchCalls, pct: F.coveragePct, yield: F.fujiYieldPct })}
               </span>
             </div>
           ))}
@@ -172,7 +176,7 @@ export function Deck() {
             <h3>{t("pitch.s5.proof")}</h3>
             <dl>
               <dt>{t("pitch.s5.network")}</dt><dd>Avalanche Fuji · {F.fujiChainId}</dd>
-              <dt>{t("pitch.s5.treasury")}</dt><dd><code>{F.treasury}</code> <span className={cx("ok")}>{t("pitch.s5.verified")}</span></dd>
+              <dt>{t("pitch.s5.treasury")}</dt><dd><a href={F.treasuryUrl}><code>{F.treasury}</code></a> <span className={cx("ok")}>{t("pitch.s5.verified")}</span></dd>
               <dt>{t("pitch.s5.integrations")}</dt><dd>{t("pitch.s5.intVal")}</dd>
               <dt>{t("pitch.s5.ownL1")}</dt><dd>{F.l1ChainId} · {F.l1Order ? r("pitch.s5.order", { tx: <code>{F.l1Order}</code> }) : null}</dd>
             </dl>
@@ -194,7 +198,7 @@ export function Deck() {
                 <Arrow />
                 <Node name={t("pitch.s6.proxy")} />
                 <Arrow />
-                <Node name={t("pitch.s6.api")} />
+                <Node name={t("pitch.s6.api")} sub={t("pitch.s6.apiSub")} />
                 <span className={cx("gap")} />
                 <Node name={t("pitch.s6.keeper")} />
                 <Node name={t("pitch.s6.web")} sub={t("pitch.s6.webSub")} />
@@ -231,10 +235,16 @@ export function Deck() {
             </div>
           </div>
         </div>
-        <p className={cx("risk")}>
-          <span>{t("pitch.s6.risk")}</span>
-          <b>{t("pitch.s6.tests", { tests: F.foundryTests, high: F.slitherHigh })}</b>
-        </p>
+        <div className={cx("risk")}>
+          <p>
+            {t("pitch.s6.risk")}<br />
+            {t("pitch.s6.admin", { unbrake: F.unbrakeApprovals, critical: F.criticalApprovals, device: F.deviceApprovals })}
+          </p>
+          <p>
+            <b>{t("pitch.s6.tests", { foundry: F.foundryTests, keeper: F.keeperTests, x402: F.x402Tests })}</b><br />
+            <b>{t("pitch.s6.otherTests", { web: F.webTests, relayer: F.relayerTests, high: F.slitherHigh })}</b>
+          </p>
+        </div>
       </Slide>
 
       {/* s7 business model */}
@@ -257,7 +267,7 @@ export function Deck() {
             </div>
           ))}
         </div>
-        <p className={cx("lines")}>{t("pitch.s7.users")}<br />{t("pitch.s7.next")}</p>
+        <p className={cx("lines")}>{t("pitch.s7.users")}</p>
       </Slide>
 
       {/* s8 market */}
@@ -268,7 +278,9 @@ export function Deck() {
         <div className={cx("chart")}>
           <Quadrant labelledBy="pitch-pos" plot="minmax(0,1fr)" />
         </div>
-        <p className={cx("note", "noteTight")}>{t("pitch.s8.line", { date })}</p>
+        <p className={cx("note", "noteTight")}>
+          {t("pitch.s8.line", { date: deckDate(F.checked, locale), yield: F.fujiYieldPct })}
+        </p>
       </Slide>
 
       {/* s9 team */}
@@ -277,9 +289,9 @@ export function Deck() {
         <div className={cx("team")}>
           <h2 className={cx("person")}>Serdar Arif</h2>
           <p className={cx("role")}>{t("pitch.s9.role")}</p>
-          <p className={cx("lead")}>{t("pitch.s9.p")}</p>
+          <p className={cx("lead")}>{t("pitch.s9.p", { hours: F.weeklyHours })}</p>
         </div>
-        <p className={cx("lines")}>{t("pitch.s9.built")}<br />{t("pitch.s9.after")}</p>
+        <p className={cx("lines")}>{t("pitch.s9.after")}</p>
       </Slide>
 
       {/* s10 live demo */}
@@ -295,7 +307,15 @@ export function Deck() {
             </li>
           ))}
         </ol>
-        <p className={cx("note")}>{t("pitch.s10.real")}</p>
+        <p className={cx("note")}>
+          {t("pitch.s10.real")}<br />
+          {r("pitch.s10.boundless", {
+            paid: F.boundlessPaid,
+            vendor: F.boundlessVendor,
+            fee: F.feePct,
+            tx: <a href={F.boundlessUrl}>{F.boundlessTx}</a>,
+          })}
+        </p>
       </Slide>
 
       {/* s11 thank you */}
@@ -303,18 +323,16 @@ export function Deck() {
         <Kicker>{t("pitch.s11.kicker")}</Kicker>
         <div className={cx("coverMain")}>
           <h2 className={cx("brandTitle", "brandSm")}><Mark className={p.brandIc} />Float402</h2>
-          <p className={cx("coverSub")}>
-            {h1.length === 2 ? <><span>{h1[0]}</span> <span className={cx("earn")}>{h1[1]}</span></> : h1[0]}
-          </p>
+          {tagline}
         </div>
         <dl className={cx("links")}>
           {([
-            ["pitch.s11.github", REPO_HOST],
-            ["pitch.s11.demo", SITE_HOST],
-            ["pitch.s11.deck", `${SITE_HOST}${DECK_PATH}`],
-            ["pitch.s11.treasury", `${F.treasury} (Fuji)`],
-          ] as const).map(([k, v]) => (
-            <Fragment key={k}><dt>{t(k)}</dt><dd>{v}</dd></Fragment>
+            ["pitch.s11.github", REPO_HOST, REPO_URL],
+            ["pitch.s11.demo", SITE_HOST, SITE_URL],
+            ["pitch.s11.deck", `${SITE_HOST}${DECK_PATH}`, `${SITE_URL}${DECK_PATH}?lang=${lang}`],
+            ["pitch.s11.treasury", F.treasuryFull, F.treasuryUrl],
+          ] as const).map(([k, v, href]) => (
+            <Fragment key={k}><dt>{t(k)}</dt><dd><a href={href}>{v}</a></dd></Fragment>
           ))}
         </dl>
       </Slide>

@@ -1,12 +1,13 @@
 // F-39: /pitch screenshots (1280x720 EN/TR, 390 full page), the video-recorder scroll checks and the PDF (docs/Float402-pitch-deck.pdf).
-// usage: node scripts/pitch-export.mjs <baseUrl> <outDir> [pdfPath|-] [only=s1,s2|-] [langs=en,tr]   (needs next build && next start)
+// usage: node scripts/pitch-export.mjs <baseUrl> <outDir> [pdfPath|-] [only=s1,s2|-] [langs=en,tr] [pdfLang=en]
+// Needs next build && next start.
 // playwright-core comes from %LOCALAPPDATA%/float402-video-tools/node_modules (not a repo dependency).
 import { createRequire } from "node:module";
 import { mkdirSync } from "node:fs";
 const require = createRequire(process.env.LOCALAPPDATA.replace(/\\/g, "/") + "/float402-video-tools/node_modules/");
 const { chromium } = require("playwright-core");
 
-const [base, out, pdf, onlyArg, langsArg] = process.argv.slice(2);
+const [base, out, pdf, onlyArg, langsArg, pdfLang = "en"] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const only = onlyArg && onlyArg !== "-" ? onlyArg.split(",") : null;
 const langs = langsArg ? langsArg.split(",") : ["en", "tr"];
@@ -85,7 +86,7 @@ for (const lang of only ? [] : langs) {
   const c = await page2.evaluate(() => document.querySelector("#s6").getBoundingClientRect().top);
   report.push({ id: "video", s4_scrollIntoView_top: a, s6_scrollTo_top: b, arrowRight_s7_top: k, arrowLeft_s6_top: k2, goto_hash_s6_top: c });
   if (pdf && pdf !== "-") {
-    await page.goto(`${base}/pitch?lang=en`, { waitUntil: "networkidle" });
+    await page.goto(`${base}/pitch?lang=${pdfLang}`, { waitUntil: "networkidle" });
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(500);
     await page.emulateMedia({ media: "print" });
