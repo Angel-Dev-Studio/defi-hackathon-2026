@@ -424,8 +424,8 @@
     "The example company shown in the panel ('Drobe') is a demo label, not a customer",
     "Web panel mock dataset exists only in development (npm run dev with ?mock=1) and is labeled 'Mock data, not on chain'; the production build contains none",
     "Collateral tokens and price feeds of the three Morpho Blue demo markets under ProofVault (low / mid / high risk): test contracts, so the demo can move a price and trip the breaker",
-    "Borrowers in the ProofVault demo markets: our own test keys",
-    "ProofVault yield is not shown on Fuji: the three demo markets use a zero interest-rate model (IRM address(0)) and had no supply and no borrowers when checked on 5 Dec 2026; the vault holds its USDC in reserve (share price 1.0)"
+    "The three ProofVault demo markets had no supply or borrowers when checked on 5 Dec 2026",
+    "ProofVault earns 0% on Fuji. The three demo markets use IRM address(0) and the vault holds its USDC in reserve (share price 1.0). In the local fork rehearsal (scripts/f44-yield.sh), after 24 h the share price reached 1.0000877 (about 3.2% a year) at a 20% borrow APR or 1.0004389 (about 16% a year) at a 100% borrow APR."
   ],
   "aiTools": "Claude Code as lead engineer (catalog, interfaces, task cards, test-first contracts with draft implementations and mutation runs, deploy and demo scripts, README) with the Avalanche MCP server; Claude sub-agents, Codex, Mistral and Gemini (Antigravity) implemented one card each in separate git worktrees, merged only when the card's tests passed unchanged; a GPT model reviewed the product and risk model independently. In the product: AI agents are the paying customers (x402 client), and Jev is an advisory model in the keeper that can only help brake an agent, never loosen a rule or move money."
 }
