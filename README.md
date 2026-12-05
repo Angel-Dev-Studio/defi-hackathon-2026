@@ -2,7 +2,7 @@
 
 **A card network for AI agents, backed by collateral that keeps earning.** A company's treasury earns yield in ProofVault and backs on-chain credit for its AI agents: every agent spends under hourly and daily limits and a brake that a contract enforces, vendors are paid per call with x402 receipts settled in one transaction, and a vendor's term receivable can be sold for cash today into a liquidity pool.
 
-> **Live demo:** [float402.vercel.app](https://float402.vercel.app) · **Video:** __VIDEO__ · Avalanche Fuji C-Chain · 721 Foundry tests, 64 keeper tests, 26 x402 tests, 88 web tests, 4 relayer tests (all passing, measured 5 Dec 2026)
+> **Live demo:** [float402.vercel.app](https://float402.vercel.app) · **Video:** __VIDEO__ · Avalanche Fuji C-Chain · 721 Foundry tests, 64 keeper tests, 26 x402 tests, 94 web tests, 4 relayer tests (all passing, measured 5 Dec 2026)
 
 AI agents spend. Businesses stay in control. Merchants get paid. Liquidity earns.
 
@@ -279,7 +279,7 @@ cp .env.example .env                                  # your own Fuji-only keys
 (cd contracts && forge build && forge test)           # 721 tests
 (cd x402 && npm ci && npm test)                       # 26 tests
 python -I -B -m unittest discover -s keeper/tests     # 64 tests
-(cd web && npm ci && npm test)                        # 88 tests
+(cd web && npm ci && npm test)                        # 94 tests
 bash scripts/f402-rehearse-local.sh                   # fresh anvil: deploy, 19 on-chain checks, the whole demo incl. maturity
 (cd web && npm run dev)                               # http://localhost:3000 (add ?mock=1 for the labeled mock dataset)
 ```
@@ -337,7 +337,7 @@ Fuji deployment and the live demo follow the runbook `plan/kartlar/F-08.md` (dep
 | Treasury, receivables, pool, passkey approver, timelock, control-plane receiver | Works in tests (721/721) and in the local end-to-end rehearsal; Fuji addresses in section 3.1 |
 | x402 agent client and vendor proxy | Works (26 tests; live in the demo driver); the upstream API behind the proxy is a stub in the demo |
 | Keeper (sweep, refill, rebalance, settle, spike brake) | Works (64 tests; ran with `--send` in the rehearsal) |
-| Web panel | Works on live Fuji reads (88 tests); EN/TR toggle; wallet-less passkey relay live (gas only, passkey verified on chain); mock dataset only in development, labeled |
+| Web panel | Works on live Fuji reads (94 tests); EN/TR toggle; wallet-less passkey relay live (gas only, passkey verified on chain); mock dataset only in development, labeled |
 | ProofVault stack on Fuji | Works: deployed, read back and checked on chain (4 Dec) |
 | L1 control plane | Contracts built and tested with a mock Teleporter; one real passkey-signed order on the L1 (governor #2) and governor #3 keyed to the CFO phone passkey deployed (section 3.3); ICM delivery: section 3.3 |
 
