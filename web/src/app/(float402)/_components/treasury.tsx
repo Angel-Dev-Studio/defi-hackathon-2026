@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import type { Address } from "viem";
 import type { AgentView, Snapshot, VendorView } from "@/lib/float402/chain";
 import type { Activity } from "@/lib/float402/events";
-import { pct, usdc } from "@/lib/float402/format";
+import { brakeCauseLabel, pct, usdc } from "@/lib/float402/format";
 import { COMPANY } from "@/lib/float402/site";
 import { readNote, useF402 } from "./data";
 import { Addr, c, Empty, KeyIcon, Mark, Meter, Roll, Stat, Tx, utcTime } from "./ui";
@@ -40,7 +40,7 @@ export function auditText(x: Activity, snap: Snapshot): React.ReactNode | null {
     case "receivableCreated": return <><b>Receivable #{String(x.rid)}</b> created · {label(x.vendor, snap)} · {usdc(x.amount)} due {new Date(Number(x.dueAt) * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}</>;
     case "receivableSettled": return <><b>Receivable #{String(x.rid)}</b> settled · {usdc(x.paid)} paid</>;
     case "agentSet": return <><b>{label(x.agent, snap)}</b> limits set to {usdc(x.dailyLimit)} a day · {usdc(x.hourlyLimit)} an hour</>;
-    case "braked": return <><b>{label(x.agent, snap)}</b> braked on-chain</>;
+    case "braked": return <><b>{label(x.agent, snap)}</b> {x.cause === 4 ? "frozen by the L1 control plane" : "braked on-chain"}</>;
     case "unbraked": return <><b>{label(x.agent, snap)}</b> brake lifted</>;
     case "paused": return <><b>Payments paused</b> by the price gate</>;
     case "resumed": return <><b>Payments resumed</b></>;
@@ -109,6 +109,7 @@ export function TreasuryScreen() {
                 <span>Promised to receivables <b>{usdc(t.encumbered)}</b></span>
                 <span>Vault coverage <b>{t.vaultCoverageBps === null ? "n/a" : t.vaultCoverageBps === MAX ? "cash covers it" : pct(t.vaultCoverageBps)}</b>{t.rebalanceNeeded ? <> · rebalance <b>{usdc(t.rebalanceNeeded)}</b> due</> : null}</span>
                 <span>{t.paymentsPaused ? <b>Payments paused</b> : t.gateOk ? "Price gate ok" : <b>Price gate failing</b>}</span>
+                {t.controlPlane ? <span>L1 control plane <Addr value={t.controlPlane} live={f.live} /></span> : null}
               </p>
             </>
           )}
@@ -146,6 +147,7 @@ export function TreasuryScreen() {
                       <div className={c("row1")}><b>{usdc(a.dailyAvailable)}<small>available today</small></b><Stat kind={st} /></div>
                       <Meter used={used} limit={a.dailyLimit} label={`${a.label} daily budget in use`} tone={st === "braked" ? "bad" : undefined} className={c("meter")} />
                       <span className={c("lims")}>{usdc(a.dailyLimit)} a day · {usdc(a.hourlyLimit)} an hour · {usdc(a.hourlyAvailable)} free this hour<br />{vendorLine(a, snap.vendors)}</span>
+                      {st === "braked" ? <span className={c("causeNote")}>{brakeCauseLabel(a.brakeCause)}</span> : null}
                     </div>
                   </div>
                 );

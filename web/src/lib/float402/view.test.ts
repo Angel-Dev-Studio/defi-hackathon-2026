@@ -6,7 +6,9 @@
 // - mode.ts: live Fuji reads by default; labeled mock data only in a non-production build with ?mock=1.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { brakeCauseName, callsIn, parseWireReceipt, pct, shareBps, usdc, usdcExact } from "./format.ts";
+import { brakeCauseLabel, brakeCauseName, callsIn, parseWireReceipt, pct, shareBps, usdc, usdcExact } from "./format.ts";
+import { cleanTx, l1State } from "./l1.ts";
+import deployment from "./deployment.json" with { type: "json" };
 import { poolQuote, riskPremiumBps } from "./quote.ts";
 import { MEASURED, redeemCostE8, usdSig } from "./cost.ts";
 import { dataMode } from "./mode.ts";
@@ -48,9 +50,9 @@ test("shareBps / pct: part of a limit in basis points (floor), shown with 2 deci
   assert.equal(pct(10_000n), "100.00%");
 });
 
-test("brakeCauseName follows IFloat402Treasury.BrakeCause {None, Velocity, Sentinel, Owner}", () => {
-  assert.deepEqual([0, 1, 2, 3].map(brakeCauseName), ["none", "velocity", "sentinel", "owner"]);
-  assert.equal(brakeCauseName(4), "unknown");
+test("brakeCauseName follows IFloat402Treasury.BrakeCause {None, Velocity, Sentinel, Owner, ControlPlane}", () => {
+  assert.deepEqual([0, 1, 2, 3, 4].map(brakeCauseName), ["none", "velocity", "sentinel", "owner", "controlPlane"]);
+  assert.equal(brakeCauseName(5), "unknown");
   assert.equal(brakeCauseName(-1), "unknown");
 });
 
@@ -125,4 +127,46 @@ test("dataMode: live by default; mock only outside production and only with ?moc
   assert.equal(dataMode("development", "?mock=true"), "live");
   assert.equal(dataMode("production", "?mock=1"), "live", "the deployed build never shows mock data");
   assert.equal(dataMode(undefined, "?mock=1"), "mock");
+});
+
+test("brakeCauseLabel: cause 4 is the human 'Frozen by the L1 control plane'; an unknown newer cause still reads as braked", () => {
+  assert.equal(brakeCauseLabel(4), "Frozen by the L1 control plane");
+  assert.equal(brakeCauseLabel(1), "Braked by the velocity rule");
+  assert.equal(brakeCauseLabel(3), "Braked by the owner");
+  assert.equal(brakeCauseLabel(99), "Braked on-chain");
+  assert.equal(new Set([1, 2, 3, 4].map(brakeCauseLabel)).size, 4, "every cause has its own label");
+});
+
+const H1 = "0x" + "a1".repeat(32);
+const H2 = "0x" + "b2".repeat(32);
+const none = { orderTx: null, orderTxUrl: null, deliveryTx: null, fallbackUrl: null };
+
+test("l1State: no order tx keeps the preview chip (never a claim without evidence)", () => {
+  assert.deepEqual(l1State(none), { state: "preview", orderUrl: null, deliveryTx: null });
+  assert.equal(l1State({ ...none, orderTx: "not-a-hash" }).state, "preview", "garbage is not evidence");
+  assert.equal(l1State({ ...none, orderTxUrl: "javascript:alert(1)" }).state, "preview", "only http(s) links count");
+});
+
+test("l1State: an order tx without a delivery tx is 'ordered', never 'delivered'", () => {
+  const s = l1State({ ...none, orderTx: H1, orderTxUrl: "https://l1.example/tx/" + H1 });
+  assert.deepEqual(s, { state: "ordered", orderUrl: "https://l1.example/tx/" + H1, deliveryTx: null });
+  assert.equal(l1State({ ...none, orderTx: H1 }).state, "ordered", "recorded without a link is still ordered, link-less");
+  assert.equal(l1State({ ...none, orderTx: H1, deliveryTx: "0x1234" }).state, "ordered", "a malformed delivery hash is no delivery");
+});
+
+test("l1State: only a delivery tx makes it 'delivered'", () => {
+  assert.deepEqual(l1State({ ...none, orderTx: H1, orderTxUrl: "https://l1.example/tx/1", deliveryTx: H2 }),
+    { state: "delivered", orderUrl: "https://l1.example/tx/1", deliveryTx: H2 });
+});
+
+test("l1State: deployment.json's order link wins over the site.ts constant, which stays as the fallback", () => {
+  assert.equal(l1State({ ...none, orderTx: H1, orderTxUrl: "https://a.example/1", fallbackUrl: "https://b.example/2" }).orderUrl, "https://a.example/1");
+  assert.equal(l1State({ ...none, fallbackUrl: "https://b.example/2" }).orderUrl, "https://b.example/2");
+  assert.equal(cleanTx(H1), H1);
+  assert.equal(cleanTx(null), null);
+});
+
+test("deployment.json carries the F-10 keys, all null before the deploy (the web treats a missing key as null too)", () => {
+  assert.equal(deployment.Float402ControlReceiver, null);
+  assert.deepEqual(deployment.l1, { chainId: 161901, name: null, governor: null, orderTx: null, orderTxUrl: null, deliveryTx: null });
 });

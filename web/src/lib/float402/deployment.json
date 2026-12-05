@@ -1,1 +1,1 @@
-{"chainId": 43113, "deployBlock": null, "Float402Treasury": null, "Float402ReceivablePool": null, "VendorTreasury": null, "agents": [], "vendors": [], "receiptFeedUrl": null}
+{"chainId": 43113, "deployBlock": null, "Float402Treasury": null, "Float402ReceivablePool": null, "VendorTreasury": null, "Float402ControlReceiver": null, "l1": {"chainId": 161901, "name": null, "governor": null, "orderTx": null, "orderTxUrl": null, "deliveryTx": null}, "agents": [], "vendors": [], "receiptFeedUrl": null}

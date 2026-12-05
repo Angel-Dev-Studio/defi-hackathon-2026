@@ -52,7 +52,15 @@ Everything else is read from the chain: `owner` (the PasskeyApprover: keys, thre
 (`collateralInVault`, `vaultCoverageBps`, `rebalanceNeeded`), the pool (`totalAssets`, `liquidAssets`, `exposure`, `treasuryCoverage`,
 `quote`) and, when the pool owner is a TimelockController, its delay and `CallScheduled` operations with their ETA. `chainId` 31337
 points the panel at a local anvil (badge **Local rehearsal**). `src/lib/float402/site.ts` holds the repo and video links, the L1 plate
-link (`L1_CONTROL_PLANE.txUrl`; while it is null the plate carries a **preview** chip) and optional passkey names.
+link (`L1_CONTROL_PLANE.txUrl`, now only the fallback) and optional passkey names.
+
+F-10 adds two optional keys to `deployment.json` (a missing key is null): `"Float402ControlReceiver": "0x…"` and
+`"l1": {"chainId": 161901, "name": "…", "governor": "0x…", "orderTx": "0x…", "orderTxUrl": "https://…", "deliveryTx": "0x…"}`. The Why
+Avalanche L1 plate reads them: no order tx = **preview** chip; order tx without `deliveryTx` = "Freeze order signed and recorded on our L1
+(link); on C-Chain the same freeze is applied by passkey"; `deliveryTx` = "Delivered to C-Chain over ICM (link)". Delivery is never
+claimed without `deliveryTx`. A treasury with a non-zero `controlPlane()` shows it on the Treasury screen, and `BrakeCause` 4 reads
+"Frozen by the L1 control plane" everywhere. ABIs: `node scripts/export-abi.mjs` after `forge build` (writes `src/abi/float402/*`).
+In dev, `?mock=1&l1=none|delivered` switches the mock plate state.
 
 **Mock only in development:** `npm run dev`, then any route with `?mock=1`. The dataset (`src/lib/float402/mock.ts`) is loaded by a
 dynamic import inside a `NODE_ENV !== "production"` branch; every mock screen shows **Mock data · not on chain** (`data-mock="true"`)
