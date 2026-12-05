@@ -59,6 +59,8 @@ CFO_X=$(echo "$CFO" | grep PASSKEY_X | sed 's/.*= "\(.*\)"/\1/')
 CFO_Y=$(echo "$CFO" | grep PASSKEY_Y | sed 's/.*= "\(.*\)"/\1/')
 
 export F402_REHEARSAL=1 F402_FUJI_CHAIN_ID=31338 F402_L1_CHAIN_ID=31339 F402_ENV_DIR="$ENVD" F402_WEB_CONFIG="$ENVD/web-deployment.json"
+# own driver ports, so a live `demo --keep` (8411, 8412, 8402) on the same machine is never disturbed
+export F402_DRIVER_PORTS=8421,8422,8403
 R() { echo; echo "################ f402-fuji-run $*"; node scripts/f402-fuji-run.mjs "$@"; }
 steps() {
   R preflight

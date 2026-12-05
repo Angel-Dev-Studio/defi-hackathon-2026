@@ -18,11 +18,16 @@ import {PasskeyPolicyGovernor} from "../src/proofvault/l2/PasskeyPolicyGovernor.
 ///                                  C-Chain TeleporterMessenger (never typed in by hand)
 ///           FLOAT402_DEPLOYMENT    C-Chain deployment JSON (default deployments/43113-float402.json): the receiver address
 ///           L1_EXPECTED_CHAIN_ID   default 161901 (a local rehearsal passes its anvil chain id)
-///           L1_AGENT_ADDRESS       freeze(): the agent to freeze (the dedicated L1-demo agent, never the main demo agent)
+///           L1_AGENT_ADDRESS       freezeCalldata(): the agent to freeze (the dedicated L1-demo agent, never the main demo agent)
 ///           TELEPORTER_ADDRESS     default 0x253b…5fcf
 ///         Usage (from contracts/):
 ///           forge script script/Float402L1.s.sol --sig "deployGovernor()" --rpc-url <L1 rpc> --broadcast
-///           forge script script/Float402L1.s.sol --sig "freeze()"         --rpc-url <L1 rpc> --broadcast
+///           forge script script/Float402L1.s.sol --sig "freezeCalldata()" --rpc-url <L1 rpc>      (NO --broadcast: it sends nothing)
+///         Why the order is not broadcast by forge: `submit` calls TeleporterMessenger.sendCrossChainMessage, which calls the
+///         Avalanche Warp precompile 0x0200…0005. Foundry's EVM (revm) has no such precompile, so forge's LOCAL execution of
+///         `submit` always reverts (measured on 5 Dec: StackUnderflow inside sendWarpMessage). freezeCalldata() therefore only
+///         signs the WebAuthn assertion and writes the ready `submit` calldata to deployments/<chainId>-float402-freeze.json;
+///         scripts/f402-fuji-run.mjs l1 sends it as a plain transaction, so the REAL L1 node executes (and gas-estimates) it.
 contract Float402L1 is Script {
     address constant TELEPORTER = 0x253b2784c75e510dD0fF1da844684a1aC0aa5fcf;
     uint256 constant N = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551; // P-256 group order
@@ -74,8 +79,11 @@ contract Float402L1 is Script {
         vm.writeJson(vm.serializeAddress(k, "peer", receiver), _l1Path());
     }
 
-    /// @notice The demo L1 transaction: a passkey-signed "freeze agent X" order to the C-Chain receiver.
-    function freeze() external {
+    /// @notice The demo L1 transaction, PREPARED (not sent): a passkey-signed "freeze agent X" order to the C-Chain receiver.
+    ///         Reads the governor's nonce / peer / actionHash from the L1, signs the WebAuthn assertion with PASSKEY_TEST_KEY and
+    ///         writes the complete `submit(target, data, auth)` calldata to deployments/<chainId>-float402-freeze.json. Nothing is
+    ///         broadcast (see the contract NatSpec: forge cannot execute the Warp precompile call inside `submit`).
+    function freezeCalldata() external {
         _expectL1();
         PasskeyPolicyGovernor governor = _governor();
         address agent = vm.envAddress("L1_AGENT_ADDRESS");
@@ -86,17 +94,26 @@ contract Float402L1 is Script {
         uint256 n = governor.nonce();
         bytes32 challenge = governor.actionHash(target, data, n);
         PasskeyPolicyGovernor.WebAuthnAuth memory auth = _sign(vm.envUint("PASSKEY_TEST_KEY"), challenge);
+        bytes memory callData = abi.encodeCall(PasskeyPolicyGovernor.submit, (target, data, auth));
 
-        vm.startBroadcast(vm.envUint("DEPLOYER_PRIVATE_KEY"));
-        governor.submit(target, data, auth);
-        vm.stopBroadcast();
-
-        require(governor.nonce() == n + 1, "nonce did not advance");
         console2.log("order nonce", n);
         console2.log("frozen agent", agent);
         console2.log("target (receiver)", target);
         console2.log("actionHash");
         console2.logBytes32(challenge);
+        console2.log("submit calldata bytes", callData.length);
+
+        string memory k = "freeze";
+        vm.serializeUint(k, "chainId", block.chainid);
+        vm.serializeAddress(k, "governor", address(governor));
+        vm.serializeAddress(k, "target", target);
+        vm.serializeAddress(k, "agent", agent);
+        vm.serializeUint(k, "nonce", n);
+        vm.serializeBytes32(k, "actionHash", challenge);
+        vm.writeJson(
+            vm.serializeBytes(k, "calldata", callData),
+            string.concat("./deployments/", vm.toString(block.chainid), "-float402-freeze.json")
+        );
     }
 
     function _publicKey() internal view returns (bytes32, bytes32) {

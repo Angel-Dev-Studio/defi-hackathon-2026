@@ -297,8 +297,11 @@ function run(command, args, { cwd = root, env = childEnv(), timeoutMs } = {}) {
 }
 const forge = (args, opts) => run("forge", args, { cwd: join(root, "contracts"), ...opts });
 const node = (args, opts) => run(process.execPath, args, opts);
+// F402_DRIVER_PORTS="a,b,feed" moves the vendor proxies / receipt feed off 8411,8412,8402 (e.g. while a `demo --keep` holds them)
+const driverPorts = (process.env.F402_DRIVER_PORTS || "").split(",").filter(Boolean);
+const portArgs = driverPorts.length === 3 ? ["--port-a", driverPorts[0], "--port-b", driverPorts[1], "--feed-port", driverPorts[2]] : [];
 const driver = (args, opts) =>
-  node(["--experimental-strip-types", "demo/driver.ts", "--deployment", paths.cDep, "--rpc", FUJI_RPC, ...args], { cwd: join(root, "x402"), ...opts });
+  node(["--experimental-strip-types", "demo/driver.ts", "--deployment", paths.cDep, "--rpc", FUJI_RPC, ...portArgs, ...args], { cwd: join(root, "x402"), ...opts });
 
 function gate(n, what) {
   say(`\nAPPROVAL ${n}: ${what}`);
@@ -570,16 +573,47 @@ async function l1Step() {
   say(`C-Chain blockchainID ${cid.id} (${cid.source})\nL1 blockchainID      ${lbid.id} (${lbid.source})`);
   let j = readJson(paths.l1Dep);
   const [peer, peerChain] = await Promise.all([call(fuji(), receiver, abi.receiver, "peer"), call(fuji(), receiver, abi.receiver, "peerChainId")]);
+  // idempotent: every step is checked ON CHAIN, so a re-run resumes where the last one stopped
+  if (j?.PasskeyPolicyGovernor) {
+    const code = await L.getCode({ address: j.PasskeyPolicyGovernor });
+    if (!code || code === "0x") die(`${paths.l1Dep} names governor ${j.PasskeyPolicyGovernor}, but it has no code on chain ${L1_CHAIN}`);
+    const [gPeer, gChain] = await Promise.all([call(L, j.PasskeyPolicyGovernor, abi.governor, "peer"), call(L, j.PasskeyPolicyGovernor, abi.governor, "peerChainId")]);
+    if (gPeer.toLowerCase() !== receiver.toLowerCase() || gChain.toLowerCase() !== cid.id.toLowerCase()) {
+      die(`governor #2 ${j.PasskeyPolicyGovernor} points at ${gPeer} on ${gChain}, not at this receiver: stop (no silent redeploy)`);
+    }
+    say(`  governor #2 ${j.PasskeyPolicyGovernor}: on chain, peer = receiver on the C-Chain (deploy step done)`);
+  }
+  if (j?.pendingOrderTx && !j.orderTx) {
+    // a previous run sent the order but stopped before recording it: never send a second one blindly
+    const rc = await tryRead(L.getTransactionReceipt({ hash: j.pendingOrderTx }));
+    if (rc?.status === "success") {
+      const v = await verifyOrder(j.pendingOrderTx, j.PasskeyPolicyGovernor, receiver, BigInt(j.pendingOrderNonce));
+      Object.assign(j, { orderTx: j.pendingOrderTx, orderNonce: Number(v.nonce), orderMessageId: v.messageId, orderAgent: l1Agent, orderBlock: v.block, deliveryTx: null });
+      delete j.pendingOrderTx;
+      delete j.pendingOrderNonce;
+      writeJson(paths.l1Dep, j);
+    } else if (rc) {
+      say(`  the previous order tx ${j.pendingOrderTx} REVERTED on the L1: it will be prepared and sent again`);
+      delete j.pendingOrderTx;
+      writeJson(paths.l1Dep, j);
+    } else die(`order tx ${j.pendingOrderTx} from a previous run has no receipt yet: wait and re-run (it is not sent twice)`);
+  }
   const todo = {
     governor: !j?.PasskeyPolicyGovernor,
     wire: !j?.PasskeyPolicyGovernor || peer.toLowerCase() !== j.PasskeyPolicyGovernor.toLowerCase() || peerChain.toLowerCase() !== lbid.id.toLowerCase(),
     order: !j?.orderTx || flag("--again"),
   };
+  if (!todo.wire) say(`  receiver ${receiver}: peer = governor #2 on the L1 (wire step done)`);
   say(`\nplan: ${todo.governor ? "[L1] deploy governor #2 (peer = receiver)  " : ""}${todo.wire ? "[Fuji] receiver.setPeer via 2 approvals  " : ""}${todo.order ? "[L1] passkey-signed freeze order  " : ""}${flag("--deliver") ? "[relay] delivery attempt" : ""}`);
   say(`  freeze target: the L1-demo agent ${l1Agent} (never the main demo agent ${dep.agent})`);
+  const env = childEnv({ C_BLOCKCHAIN_ID: cid.id, FLOAT402_DEPLOYMENT: paths.cDep, L1_EXPECTED_CHAIN_ID: String(L1_CHAIN), L1_AGENT_ADDRESS: l1Agent });
+  if (!GO && !todo.governor && !todo.wire && todo.order) {
+    // read-only preview: prepare the signed order and let the REAL L1 node estimate it (eth_estimateGas, nothing is sent)
+    const fz = await prepareFreeze(env, j, l1Agent);
+    await estimateFreeze(fz);
+  }
   if (!gate(5, "L1 control plane: governor #2 on our L1, receiver.setPeer on Fuji, the passkey-signed freeze order on the L1 (public transactions)")) return;
 
-  const env = childEnv({ C_BLOCKCHAIN_ID: cid.id, FLOAT402_DEPLOYMENT: paths.cDep, L1_EXPECTED_CHAIN_ID: String(L1_CHAIN), L1_AGENT_ADDRESS: l1Agent });
   if (todo.governor) {
     const r = await forge(["script", "script/Float402L1.s.sol", "--sig", "deployGovernor()", "--rpc-url", L1_RPC, "--broadcast"], { env });
     if (r.code !== 0) die("L1 governor deploy failed");
@@ -599,13 +633,20 @@ async function l1Step() {
     if (r.code !== 0) die("receiver.setPeer failed");
   }
   if (todo.order) {
-    const before = await call(L, j.PasskeyPolicyGovernor, abi.governor, "nonce");
-    const r = await forge(["script", "script/Float402L1.s.sol", "--sig", "freeze()", "--rpc-url", L1_RPC, "--broadcast"], { env });
-    if (r.code !== 0) die("L1 freeze order failed");
-    const b = readJson(join(root, "contracts", "broadcast", "Float402L1.s.sol", String(L1_CHAIN), "freeze-latest.json"));
-    const tx = b.transactions[b.transactions.length - 1].hash;
-    const v = await verifyOrder(tx, j.PasskeyPolicyGovernor, receiver, before);
+    // forge cannot execute submit() (Warp precompile missing in revm): forge only signs and writes the calldata, the runner
+    // sends it as a plain transaction from the deployer, and the real L1 node executes and gas-estimates it
+    const fz = await prepareFreeze(env, j, l1Agent);
+    const gas = await estimateFreeze(fz);
+    const w = createWalletClient({ account: deployerAccount(), chain: L.chain, transport: http(L1_RPC) });
+    const tx = await w.sendTransaction({ to: fz.governor, data: fz.calldata, gas });
+    Object.assign(j, { pendingOrderTx: tx, pendingOrderNonce: Number(fz.nonce) });
+    writeJson(paths.l1Dep, j); // recorded before waiting: a crash here never leads to a second order
+    say(`    sent ${tx} (gas limit ${gas}); waiting for the receipt`);
+    await L.waitForTransactionReceipt({ hash: tx, timeout: 180_000 });
+    const v = await verifyOrder(tx, j.PasskeyPolicyGovernor, receiver, BigInt(fz.nonce));
     Object.assign(j, { orderTx: tx, orderNonce: Number(v.nonce), orderMessageId: v.messageId, orderAgent: l1Agent, orderBlock: v.block, deliveryTx: null });
+    delete j.pendingOrderTx;
+    delete j.pendingOrderNonce;
     writeJson(paths.l1Dep, j);
   } else {
     say(`  order already sent: ${j.orderTx} (--again sends another one)`);
@@ -618,6 +659,34 @@ async function l1Step() {
   if (flag("--deliver")) await deliver(j, receiver, l1Agent);
   else say("\n  ICM delivery not attempted (add --deliver; optional: Glacier aggregation returned 500 for our L1 on 5 Dec)");
   await checks();
+}
+
+/** forge (no --broadcast): signs the WebAuthn assertion for the governor's CURRENT nonce and writes the submit() calldata. */
+async function prepareFreeze(env, j, l1Agent) {
+  const fzPath = join(root, "contracts", "deployments", `${L1_CHAIN}-float402-freeze.json`);
+  rmSync(fzPath, { force: true });
+  const r = await forge(["script", "script/Float402L1.s.sol", "--sig", "freezeCalldata()", "--rpc-url", L1_RPC], { env });
+  if (r.code !== 0 || !existsSync(fzPath)) die("preparing the L1 freeze order failed (forge freezeCalldata)");
+  const fz = readJson(fzPath);
+  const nonce = await call(l1(), j.PasskeyPolicyGovernor, abi.governor, "nonce");
+  if (fz.governor.toLowerCase() !== j.PasskeyPolicyGovernor.toLowerCase() || BigInt(fz.nonce) !== nonce || fz.agent.toLowerCase() !== l1Agent.toLowerCase()) {
+    die(`prepared order does not match (governor ${fz.governor}, nonce ${fz.nonce} vs ${nonce}, agent ${fz.agent})`);
+  }
+  say(`  prepared: submit(receiver, BRAKE(L1-demo agent), passkey assertion) for nonce ${fz.nonce}, actionHash ${fz.actionHash}, ${(fz.calldata.length - 2) / 2} bytes of calldata (${fzPath.replace(root, ".")})`);
+  return fz;
+}
+
+/** eth_estimateGas of the prepared order on the REAL L1 (read-only); +30% margin; 1,500,000 if the node cannot estimate. */
+async function estimateFreeze(fz) {
+  const from = deployerAccount().address;
+  try {
+    const est = await l1().estimateGas({ account: from, to: fz.governor, data: fz.calldata });
+    say(`  eth_estimateGas on chain ${L1_CHAIN} (read-only, from the deployer): ${est} gas -> gas limit ${(est * 13n) / 10n}`);
+    return (est * 13n) / 10n;
+  } catch (e) {
+    say(`  eth_estimateGas failed: ${(e.shortMessage || e.message || String(e)).split("\n")[0]} -> explicit gas limit 1500000`);
+    return 1_500_000n;
+  }
 }
 
 async function verifyOrder(tx, governor, receiver, nonceBefore) {

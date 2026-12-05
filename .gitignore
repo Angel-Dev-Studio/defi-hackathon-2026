@@ -42,3 +42,4 @@ contracts/deployments/31338-float402-demo.json
 contracts/deployments/31337-float402-demo.json
 contracts/deployments/31339-float402.json
 contracts/broadcast/*/31339/
+contracts/deployments/31339-float402-freeze.json
