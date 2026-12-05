@@ -509,14 +509,14 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
         _vendorStats[r.vendor].lastProof = r.requestHash;
         if (payNow) {
             _vendorStats[r.vendor].paidVolume += uint128(net);
-            IERC20(asset).safeTransfer(r.vendor, net);
+            _send(r.vendor, net);
         } else {
             // the fee is never a promise: paid in cash now (never from held cash), the receivable is the vendor's net claim
             if (fee + reservedPayNow > floatBalance()) revert InsufficientFloat();
             _createReceivable(r, uint128(net), terms);
         }
         if (fee != 0) {
-            IERC20(asset).safeTransfer(feeRecipient, fee);
+            _send(feeRecipient, fee);
             emit SettlementFeeCharged(r.vendor, r.agent, paid, fee);
         }
         // F-23 B: 110% coverage at mint. A draw fully inside a hold leaves CV unchanged, so only new money is checked.
@@ -637,7 +637,7 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
         encumbered -= paid;
         settledPaid[id] = paid;
         token.burn(id);
-        if (paid != 0) IERC20(asset).safeTransfer(holder, paid);
+        if (paid != 0) _send(holder, paid);
         VendorStats storage stats = _vendorStats[claim.vendor];
         stats.settledCount++;
         stats.paidVolume += uint128(paid);
@@ -732,15 +732,25 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
     }
 
     function _refill(uint256 assets) private {
-        IERC4626(vault).withdraw(assets, address(this), address(this));
+        _vaultWithdraw(assets);
         emit Refilled(assets);
+    }
+
+    /// @dev F-23 (contract size): the one vault withdraw call site (refill, settle, rebalance)
+    function _vaultWithdraw(uint256 assets) private {
+        IERC4626(vault).withdraw(assets, address(this), address(this));
+    }
+
+    /// @dev F-23 (contract size): the one asset transfer call site (redeem, fee, settle, ownerWithdraw)
+    function _send(address to, uint256 amount) private {
+        IERC20(asset).safeTransfer(to, amount);
     }
 
     function ownerWithdraw(address to, uint256 assets) external override onlyOwner nonReentrant {
         if (assets > freeAssets()) revert ExceedsFree();
         // F-23: never the cash held for pay-now vendors
         if (assets + reservedPayNow > floatBalance()) revert InsufficientFloat();
-        IERC20(asset).safeTransfer(to, assets);
+        _send(to, assets);
         if (!_coveredNow()) revert CollateralBuffer();
         emit OwnerWithdrawn(to, assets);
     }
@@ -778,7 +788,7 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
         if (needed == 0) return 0;
         pulled = Math.min(needed, IERC4626(vault).maxWithdraw(address(this)));
         if (pulled == 0) return 0;
-        IERC4626(vault).withdraw(pulled, address(this), address(this));
+        _vaultWithdraw(pulled);
         emit Rebalanced(msg.sender, pulled);
     }
 }

@@ -580,8 +580,8 @@ contract K9_ReservationTest is Test {
         d.setAgentVendor(agent, vendorA, true);
         d.setRoles(keeper, address(0));
         vm.stopPrank();
-        vm.prank(keeper);
         assertEq(d.floatTarget(), 2.05e6);
+        vm.prank(keeper);
         d.sweep(97.95e6);
         IFloat402Treasury.Receipt memory r =
             IFloat402Treasury.Receipt(agent, vendorT, 0.03e6, keccak256("demo"), uint64(block.timestamp + 1 hours));
