@@ -90,6 +90,8 @@ export const en = {
   "pos.item": "{name}: spending rule {y}, money {x}",
   "pos.itemUnverified": "{name} (unverified): spending rule {y}, money {x}",
   "pos.sources": "Check each position: reasons and sources",
+  "pos.expandAll": "Expand all",
+  "pos.collapseAll": "Collapse all",
   "pos.rule": "Spending rule",
   "pos.money": "Money",
   "pos.unverified": "unverified",

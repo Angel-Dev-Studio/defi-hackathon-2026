@@ -5,6 +5,7 @@
 // and its two levels underneath. The levels and sources are F-20's (lib/float402/competitors.ts), unchanged: three discrete
 // levels per axis, evenly spaced, so the axes cross at level 1. Products in one cell sit side by side (placeCell).
 // Skyfire is unverified: dashed hollow marker. The sources list stays open under the chart.
+import { useState } from "react";
 import { AXIS_LEVELS, COMPETITORS, SELF_ID, inCell, type Position } from "@/lib/float402/competitors";
 import { placeCell } from "@/lib/float402/landing";
 import { useI18n } from "./i18n";
@@ -49,6 +50,9 @@ export function Positioning() {
     list: ordered.map((p) => t(p.verified ? "pos.item" : "pos.itemUnverified", { name: p.name, y: t(Y_KEY[p.y]), x: t(X_KEY[p.x]) })).join("; "),
   });
   const hollow = COMPETITORS.some((p) => !p.verified);
+  // F-29: every row starts closed (native <details>, works without JS); the button drives them all.
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const allOpen = ordered.every((p) => open[p.id]);
 
   return (
     <section id="positioning" className={c("sec", "sec-pos")} aria-labelledby="pos-title" data-beat-key="positioning">
@@ -92,21 +96,31 @@ export function Positioning() {
       </figure>
 
       <div className={c("q-src")}>
-        <h3>{t("pos.sources")}</h3>
+        <div className={c("q-src-top")}>
+          <h3>{t("pos.sources")}</h3>
+          <button type="button" className={c("q-all")} aria-controls={ordered.map((p) => `src-${p.id}`).join(" ")} onClick={() => setOpen(allOpen ? {} : Object.fromEntries(ordered.map((p) => [p.id, true])))}>
+            {t(allOpen ? "pos.collapseAll" : "pos.expandAll")}
+          </button>
+        </div>
         <ul>
           {ordered.map((p) => (
             <li key={p.id} className={c(p.id === SELF_ID && "self")}>
-              <p className={c("q-src-h")}>
-                <b>{p.name}</b>
-                <span>{t(Y_KEY[p.y])} · {t(X_KEY[p.x])}</span>
-                {p.verified ? null : <span className={c("chip", "chip-line")}>{t("pos.unverified")}</span>}
-              </p>
-              <p><span className={c("pos-k")}>{t("pos.rule")}:</span> {p.reason.y[lang]}</p>
-              <p><span className={c("pos-k")}>{t("pos.money")}:</span> {p.reason.x[lang]}</p>
-              {p.unverified ? <p><span className={c("pos-k")}>{t("pos.why")}</span> {p.unverified[lang]}</p> : null}
-              <p className={c("pos-links")}>
-                {p.sources.map((s) => <Ext key={s.url} href={s.url}>{linkText(s.url)}</Ext>)}
-              </p>
+              <details id={`src-${p.id}`} open={!!open[p.id]} onToggle={(e) => { const o = e.currentTarget.open; setOpen((m) => (!!m[p.id] === o ? m : { ...m, [p.id]: o })); }}>
+                <summary className={c("q-src-h")}>
+                  <b>{p.name}</b>
+                  <span>{t(Y_KEY[p.y])} · {t(X_KEY[p.x])}</span>
+                  {p.verified ? null : <span className={c("chip", "chip-line")}>{t("pos.unverified")}</span>}
+                  <i className={c("q-chev")} aria-hidden="true" />
+                </summary>
+                <div className={c("q-src-body")}>
+                  <p><span className={c("pos-k")}>{t("pos.rule")}:</span> {p.reason.y[lang]}</p>
+                  <p><span className={c("pos-k")}>{t("pos.money")}:</span> {p.reason.x[lang]}</p>
+                  {p.unverified ? <p><span className={c("pos-k")}>{t("pos.why")}</span> {p.unverified[lang]}</p> : null}
+                  <p className={c("pos-links")}>
+                    {p.sources.map((s) => <Ext key={s.url} href={s.url}>{linkText(s.url)}</Ext>)}
+                  </p>
+                </div>
+              </details>
             </li>
           ))}
         </ul>

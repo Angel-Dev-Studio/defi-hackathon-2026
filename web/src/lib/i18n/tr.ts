@@ -90,6 +90,8 @@ export const tr: Record<keyof typeof en, string> = {
   "pos.item": "{name}: harcama kuralı {y}, para {x}",
   "pos.itemUnverified": "{name} (doğrulanmadı): harcama kuralı {y}, para {x}",
   "pos.sources": "Her konumu kontrol et: gerekçeler ve kaynaklar",
+  "pos.expandAll": "Tümünü aç",
+  "pos.collapseAll": "Tümünü kapat",
   "pos.rule": "Harcama kuralı",
   "pos.money": "Para",
   "pos.unverified": "doğrulanmadı",
