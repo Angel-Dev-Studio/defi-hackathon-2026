@@ -10,7 +10,7 @@
       "infra"
     ],
     "tagline": "A card network for AI agents, backed by collateral that keeps earning.",
-    "description": "A company's treasury sits in ProofVault (ERC-4626 on Morpho Blue), built to earn yield (not shown on Fuji, see mocked), and that money is the collateral. Each AI agent gets an on-chain budget in Float402Treasury: hourly and daily token buckets, a per-receipt cap, a vendor allow-list and a brake that fires in the same transaction when the hourly bucket is short. A vendor can ask for an on-chain reservation (signed by the agent, at most one hour, debited from its buckets) and serves only once the hold is on chain. The C-Chain P-256 precompile verifies admin approvals. Fuji has three keys: the CFO's phone passkey, the CEO's tablet passkey and a software recovery key. Unbrake needs one approval. Critical actions need two, including at least one device passkey. Vendors are paid with x402 cumulative receipts and settle a whole batch in one transaction. A vendor on terms receives an ERC-721 receivable that it can sell early into an ERC-4626 LP pool; the pool is owned by a timelock so LPs can exit before any change; collateral in ProofVault is kept at 110% of what it backs and a shortfall is written down pro rata for all LPs. Settlement writes payment-backed history to ERC-8004. Control orders are passkey-signed and recorded on our own permissioned L1 and can only tighten C-Chain policy. Money stays on C-Chain. End-to-end ICM delivery was shown on a local Avalanche network, chain 161902 → 1337 (L1 order tx 0x13bdb0001f893fecb7e23a39d6495e2d77dd0ebc9f9260f8b4a386969435b56a, C-Chain delivery tx 0x9e4ac039cab530aa0ce197188b9f6eddf0e2a4aadcb67bb68f324769d6d02ab5). Fuji delivery still waits on a signature aggregator that reaches the managed validator.",
+    "description": "A company's treasury sits in ProofVault (ERC-4626 on Morpho Blue), earning real Morpho Blue interest on Fuji since 5 Dec (only our own demo borrower pays it, see mocked), and that money is the collateral. Each AI agent gets an on-chain budget in Float402Treasury: hourly and daily token buckets, a per-receipt cap, a vendor allow-list and a brake that fires in the same transaction when the hourly bucket is short. A vendor can ask for an on-chain reservation (signed by the agent, at most one hour, debited from its buckets) and serves only once the hold is on chain. The C-Chain P-256 precompile verifies admin approvals. Fuji has three keys: the CFO's phone passkey, the CEO's tablet passkey and a software recovery key. Unbrake needs one approval. Critical actions need two, including at least one device passkey. Vendors are paid with x402 cumulative receipts and settle a whole batch in one transaction. A vendor on terms receives an ERC-721 receivable that it can sell early into an ERC-4626 LP pool; the pool is owned by a timelock so LPs can exit before any change; collateral in ProofVault is kept at 110% of what it backs and a shortfall is written down pro rata for all LPs. Settlement writes payment-backed history to ERC-8004. Control orders are passkey-signed and recorded on our own permissioned L1 and can only tighten C-Chain policy. Money stays on C-Chain. End-to-end ICM delivery was shown on a local Avalanche network, chain 161902 → 1337 (L1 order tx 0x13bdb0001f893fecb7e23a39d6495e2d77dd0ebc9f9260f8b4a386969435b56a, C-Chain delivery tx 0x9e4ac039cab530aa0ce197188b9f6eddf0e2a4aadcb67bb68f324769d6d02ab5). On 5 Dec two passkey-signed policy orders from Dispatch (Avalanche's public test L1) were delivered to Fuji over ICM and applied (Fuji txs 0xa89b83fd6d407d161a491b2ffe79ffc94106dd2e6633587ad04183874de05f9a, 0x062bc3e1a8d6152de6b4ba6041a0789ba32826ac9a20b521a600070420e72338); delivery from our own L1 to Fuji still waits on a signature aggregator that reaches the managed validator.",
     "techStack": [
       "Solidity 0.8, Foundry, OpenZeppelin 5 (ERC-4626, ERC-721, P256, TimelockController)",
       "Avalanche Fuji C-Chain, P-256 precompile (ACP-204)",
@@ -447,6 +447,21 @@
       "what": "approver.execute(approver.removeKey(setup key)) (software backup key approval 2/2, executed with the setup key removed)",
       "chainId": 43113,
       "txHash": "0x3fbbe5aa4b73641d5b86fb84f80411ab55c3c9eac794ba80e8a4f7c26b036856"
+    },
+    {
+      "what": "ICM delivery on Fuji, order 0: PolicyAdminReceiver applied a passkey-signed policy order sent from Dispatch (PolicyOrderApplied on PolicyRegistry; Dispatch order tx 0x7d94a4b062feb1fd915e1380cb64994167a0f947144184afcfeaa5b45fe464ac)",
+      "chainId": 43113,
+      "txHash": "0xa89b83fd6d407d161a491b2ffe79ffc94106dd2e6633587ad04183874de05f9a"
+    },
+    {
+      "what": "ICM delivery on Fuji, order 1: PolicyAdminReceiver applied the second policy order sent from Dispatch (PolicyOrderApplied on PolicyRegistry; Dispatch order tx 0x1bf97ff4491cdc372f38f35f41f2d25fb6b00422f9730743d559b5c29c665166)",
+      "chainId": 43113,
+      "txHash": "0x062bc3e1a8d6152de6b4ba6041a0789ba32826ac9a20b521a600070420e72338"
+    },
+    {
+      "what": "Fund the new Morpho Blue market (last of four txs): ProofVault supplies 39.139 USDC and our demo borrower borrows 31.3112 USDC, so interest accrues",
+      "chainId": 43113,
+      "txHash": "0xd5e07813bae7bf73f9fc88e05af1cb449718fecc25317b47414256b252881f5a"
     }
   ],
   "mocked": [
@@ -461,7 +476,7 @@
     "Web panel mock dataset exists only in development (npm run dev with ?mock=1) and is labeled 'Mock data, not on chain'; the production build contains none",
     "Collateral tokens and price feeds of the three Morpho Blue demo markets under ProofVault (low / mid / high risk): test contracts, so the demo can move a price and trip the breaker",
     "Borrowers in the ProofVault demo markets: our own test keys",
-    "ProofVault yield is not shown on Fuji: the three demo markets use a zero interest-rate model (IRM address(0)) and had no supply and no borrowers when checked on 5 Dec 2026; the vault holds its USDC in reserve (share price 1.0)"
+    "ProofVault's yield on Fuji comes from a single demo borrower: since 5 Dec 2026 ProofVault supplies 39.139 USDC to a new Morpho Blue market with a real interest-rate model and the only borrower is our own demo borrower (31.3112 USDC, our test token as collateral), so this shows the yield path works, not market demand; the +24 h figure (share price 1 to 1.0000877, about 3.2% a year) is from the fork rehearsal, not measured live. The orders came from Dispatch (Avalanche's public test L1), not from our own control-plane L1 161901 (its delivery to Fuji is still blocked by the managed validator); the Fuji receiver is now peered to the Dispatch governor. The three older demo markets still use a zero interest-rate model (IRM address(0)) and had no supply and no borrowers when checked on 5 Dec 2026"
   ],
   "aiTools": "Claude Code as lead engineer (catalog, interfaces, task cards, test-first contracts with draft implementations and mutation runs, deploy and demo scripts, README) with the Avalanche MCP server; Claude sub-agents, Codex, Mistral and Gemini (Antigravity) implemented one card each in separate git worktrees, merged only when the card's tests passed unchanged; a GPT model reviewed the product and risk model independently. In the product: AI agents are the paying customers (x402 client), and Jev is an advisory model in the keeper that can only help brake an agent, never loosen a rule or move money."
 }
