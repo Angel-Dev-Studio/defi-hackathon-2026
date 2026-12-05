@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Funnel_Display, Funnel_Sans, Martian_Mono } from "next/font/google";
 import { Float402Provider } from "./_components/data";
+import { I18nProvider } from "./_components/i18n";
 import s from "./float402.module.css";
 
 // TASARIM-v2 §2: Funnel Display (display), Funnel Sans (UI), Martian Mono (receipts, hashes), self-hosted at build time.
@@ -20,7 +21,7 @@ export default function Float402Layout({ children }: Readonly<{ children: React.
     <div className={`${s.root} ${display.variable} ${sans.variable} ${mono.variable}`}>
       {/* root rem scale of the design (1920 -> 18 px, 1280 -> 14 px); only present while a Float402 page is mounted */}
       <style>{"html{font-size:clamp(14px,calc(.625vw + 6px),18px);-webkit-text-size-adjust:100%}body{background:#F3F4EE}"}</style>
-      <Float402Provider>{children}</Float402Provider>
+      <I18nProvider><Float402Provider>{children}</Float402Provider></I18nProvider>
     </div>
   );
 }

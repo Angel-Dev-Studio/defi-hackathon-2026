@@ -729,3 +729,13 @@
 .via:disabled{opacity:.5;cursor:default}
 .sheetNote{margin-top:.6rem;font-size:.9rem;color:var(--text-2)}
 .relayed{font-size:.86rem;color:var(--muted)}
+
+/* EN | TR switch (F-17) */
+.langSw{display:inline-flex;align-items:center;gap:.1rem;padding:.15rem;border-radius:var(--r-pill);box-shadow:inset 0 0 0 1.5px var(--line);flex:none}
+.langSw button{height:2.1rem;min-width:2.3rem;padding:0 .6rem;border:0;border-radius:var(--r-pill);background:transparent;color:var(--text-2);font:inherit;font-size:.82rem;font-weight:700;letter-spacing:.04em;cursor:pointer}
+.langSw button:hover{color:var(--ink);background:var(--well)}
+.langSw button[aria-pressed="true"]{background:var(--lime);color:var(--ink)}
+.langSw button:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+@media (max-width:980px){
+  .langSw button{height:44px;min-width:44px;padding:0 .35rem}
+}

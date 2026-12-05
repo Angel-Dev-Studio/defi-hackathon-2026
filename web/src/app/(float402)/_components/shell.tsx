@@ -6,30 +6,33 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { network, poolAddress, treasuryAddress, vendorTreasuryAddress } from "@/lib/float402/config";
 import { COMPANY, REPO_URL } from "@/lib/float402/site";
 import { useF402 } from "./data";
+import { LangToggle, useT } from "./i18n";
 import { usePendingApprovals } from "./passkey";
 import { Addr, c, Ext, KeyIcon, Mark } from "./ui";
 
 const TABS = [
-  { href: "/panel", label: "Treasury" },
-  { href: "/panel/payments", label: "Payments" },
-  { href: "/panel/vendor", label: "Vendor" },
-  { href: "/panel/cost", label: "Why Avalanche" },
-  { href: "/panel/passkey", label: "Approvals" },
-];
+  { href: "/panel", label: "nav.treasury" },
+  { href: "/panel/payments", label: "nav.payments" },
+  { href: "/panel/vendor", label: "nav.vendor" },
+  { href: "/panel/cost", label: "nav.cost" },
+  { href: "/panel/passkey", label: "nav.approvals" },
+] as const;
 
 /** Fixed, readable mock badge: in every frame of a mock screen (card F-07 §2). */
 export function MockBadge() {
   const f = useF402();
+  const t = useT();
   if (f.mode !== "mock") return null;
-  return <span className={c("mockBadge")} data-mock="true" role="status"><i />Mock data<span className={c("long")}> · not on chain</span></span>;
+  return <span className={c("mockBadge")} data-mock="true" role="status"><i />{t("shell.mock")}<span className={c("long")}>{t("shell.notOnChain")}</span></span>;
 }
 
 export function NetChip() {
   const f = useF402();
+  const t = useT();
   if (f.status === "mock") return <MockBadge />;
-  if (f.status === "live") return <span className={c("net")}><i />Fuji testnet · live contracts</span>;
-  if (f.status === "local") return <span className={c("net", "warn")}><i />Local rehearsal</span>;
-  if (f.status === "not-deployed") return <span className={c("net", "off")}><i />Not deployed yet</span>;
+  if (f.status === "live") return <span className={c("net")}><i />{t("shell.live")}</span>;
+  if (f.status === "local") return <span className={c("net", "warn")}><i />{t("shell.local")}</span>;
+  if (f.status === "not-deployed") return <span className={c("net", "off")}><i />{t("common.notDeployed")}</span>;
   return <span className={c("net", "off")}><i />{network.name}</span>;
 }
 
@@ -43,6 +46,7 @@ function useApprovalCount(): number {
 }
 
 export function PanelShell({ children }: { children: ReactNode }) {
+  const t = useT();
   const path = usePathname() ?? "/panel";
   const count = useApprovalCount();
   const tabs = useRef<HTMLElement>(null);
@@ -59,25 +63,26 @@ export function PanelShell({ children }: { children: ReactNode }) {
   const contracts: [string, string | null][] = [
     ["Float402Treasury", treasuryAddress],
     ["PasskeyApprover", snap?.approver?.address ?? null],
-    ["Receivable pool", poolAddress],
+    [t("shell.pool"), poolAddress],
     ["Pool timelock", snap?.pool?.timelock?.address ?? null],
-    ["Vendor treasury", vendorTreasuryAddress],
+    [t("shell.vendorTreasury"), vendorTreasuryAddress],
   ];
 
   return (
     <>
       <div className={c("app")}>
         <header className={c("bar")}>
-          <Link className={c("brand")} href="/" aria-label="Float402 overview"><Mark />Float402</Link>
-          <div className={c("org")}><b>{COMPANY}</b><span>Treasury on Avalanche Fuji</span></div>
-          <nav className={c("tabs")} aria-label="Panel" ref={tabs}>
-            {TABS.map((t) => (
-              <Link key={t.href} href={t.href} aria-current={path === t.href ? "page" : undefined}>
-                {t.label}{t.href === "/panel/passkey" && count > 0 ? <span className={c("cnt")} aria-label={`${count} waiting`}>{count}</span> : null}
+          <Link className={c("brand")} href="/" aria-label={t("shell.overview")}><Mark />Float402</Link>
+          <div className={c("org")}><b>{COMPANY}</b><span>{t("shell.org")}</span></div>
+          <nav className={c("tabs")} aria-label={t("shell.panel")} ref={tabs}>
+            {TABS.map((tab) => (
+              <Link key={tab.href} href={tab.href} aria-current={path === tab.href ? "page" : undefined}>
+                {t(tab.label)}{tab.href === "/panel/passkey" && count > 0 ? <span className={c("cnt")} aria-label={t("shell.waiting", { n: count })}>{count}</span> : null}
               </Link>
             ))}
           </nav>
           <div className={c("who")}>
+            <LangToggle />
             <NetChip />
             <Link className={c("cfo")} href="/panel/passkey"><KeyIcon />CFO</Link>
           </div>
@@ -86,17 +91,17 @@ export function PanelShell({ children }: { children: ReactNode }) {
       </div>
       <footer className={c("pfoot")}>
         <div>
-          <p>Float402 runs on Avalanche Fuji testnet; amounts are test USDC. {COMPANY} is the example company. Built for the Avalanche x 4Vision DeFi hackathon.</p>
-          <ul aria-label="Contracts">
+          <p>{t("shell.footer", { company: COMPANY })}</p>
+          <ul aria-label={t("shell.contracts")}>
             {contracts.map(([name, a]) => (
-              <li key={name}><span>{name}</span>{a ? <Addr value={a} live={f.live} /> : <span className={c("dash")}>Not deployed yet</span>}</li>
+              <li key={name}><span>{name}</span>{a ? <Addr value={a} live={f.live} /> : <span className={c("dash")}>{t("common.notDeployed")}</span>}</li>
             ))}
           </ul>
         </div>
-        <nav aria-label="Links">
+        <nav aria-label={t("shell.links")}>
           <Ext className={c("btn", "btn-line", "btn-sm")} href={REPO_URL}>GitHub</Ext>
           <Link className={c("btn", "btn-line", "btn-sm")} href="/proofvault">ProofVault</Link>
-          <Link className={c("btn", "btn-line", "btn-sm")} href="/l1">L1 viewer</Link>
+          <Link className={c("btn", "btn-line", "btn-sm")} href="/l1">{t("shell.l1viewer")}</Link>
         </nav>
       </footer>
     </>

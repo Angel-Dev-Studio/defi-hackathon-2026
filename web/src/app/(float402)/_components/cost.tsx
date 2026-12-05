@@ -7,9 +7,10 @@ import { MEASURED, redeemCostE8, usdSig } from "@/lib/float402/cost";
 import type { Activity } from "@/lib/float402/events";
 import { explorerTx, l1Plate } from "@/lib/float402/config";
 import { callsIn, usdc } from "@/lib/float402/format";
-import { L1_NOTE, l1State } from "@/lib/float402/l1";
+import { l1State } from "@/lib/float402/l1";
 import { ERC8004_FUJI_REPUTATION, L1_CONTROL_PLANE } from "@/lib/float402/site";
 import { useF402 } from "./data";
+import { useI18n } from "./i18n";
 import { Addr, c, Ext, Roll, Tx } from "./ui";
 
 const PER_REDEEM = redeemCostE8(MEASURED.redeemGasMedian, MEASURED.gasPriceWei, MEASURED.avaxUsdE8);
@@ -20,6 +21,7 @@ const pad = (s: string, len: number) => (s.length >= len ? s : s + "0".repeat(le
 
 export function CostScreen() {
   const f = useF402();
+  const { t, r } = useI18n();
   const mock = f.mode === "mock" ? f.mock : null;
   const snap = mock ? mock.snapshot() : f.snap.data;
   const [phase, setPhase] = useState<"start" | "folded" | "scored" | "done">("done");
@@ -65,47 +67,47 @@ export function CostScreen() {
     <main className={c("view")} data-screen="cost" aria-labelledby="a-h">
       <div className={c("avg")}>
         <div className={c("av-l")}>
-          <h1 id="a-h">Built for <span className={c("nw")}>machine-scale</span> commerce.</h1>
+          <h1 id="a-h">{r("cost.h1", { w: <span className={c("nw")}>{t("cost.machineScale")}</span> })}</h1>
           <div className={c("av-num")} data-beat-key="cost">
             <p className={c("hero-n")}><Roll text={heroText} /></p>
-            <p className={c("hk")}>{end ? "per paid API call, settled on Avalanche C-Chain" : "for one redeem, before it is split across its calls"}</p>
-            <p className={c("eqn", end && "show")}><b>{fmtUsd(PER_REDEEM)}</b> one redeem <span>÷</span> <b>100</b> calls in its receipt</p>
+            <p className={c("hk")}>{end ? t("cost.perCall") : t("cost.perRedeem")}</p>
+            <p className={c("eqn", end && "show")}>{r("cost.eqn", { v: fmtUsd(PER_REDEEM) })}</p>
           </div>
           <p className={c("src")}>
-            {MEASURED.source} Demo contracts run on Fuji.
+            {t("cost.source", { at: t("cost.measuredAt"), gas: MEASURED.redeemGasMedian.toLocaleString("en-US"), n: MEASURED.redeemSamples.toLocaleString("en-US") })} {t("cost.demoFuji")}
             {redeem ? (
-              <><br />Latest Fuji redeem: {liveCalls !== null ? `${liveCalls} paid calls` : `${usdc(redeem.amount)} USDC`} in one transaction
-                {gas && liveCost !== null ? <>, {gas.gas.toLocaleString("en-US")} gas: ≈ {fmtUsd(liveCost)} at mainnet prices{liveCalls ? <>, ≈ {fmtUsd(liveCost / liveCalls)} per call</> : null}</> : null}.</>
+              <><br />{t("cost.latest", { what: liveCalls !== null ? t("cost.paidCalls", { n: Number(liveCalls) }) : `${usdc(redeem.amount)} USDC` })}
+                {gas && liveCost !== null ? <>, {t("cost.gasAt", { gas: gas.gas.toLocaleString("en-US"), v: fmtUsd(liveCost) })}{liveCalls ? <>, {t("cost.perCallApprox", { v: fmtUsd(liveCost / liveCalls) })}</> : null}</> : null}.</>
             ) : null}
           </p>
         </div>
 
-        <div className={c("av-r", folded && "folded", scored && "scored")} aria-label="One receipt's path: signed through x402, redeemed in one C-Chain transaction, written to ERC-8004">
+        <div className={c("av-r", folded && "folded", scored && "scored")} aria-label={t("cost.pathLabel")}>
           <div className={c("l1")}>
             <div className={c("nm")}>
-              {plate.state === "preview" ? <>{L1_CONTROL_PLANE.label}<span className={c("pv")}>preview</span></> : plate.orderUrl ? <Ext href={plate.orderUrl}>{L1_CONTROL_PLANE.label}</Ext> : L1_CONTROL_PLANE.label}
-              <span>Control layer, our Avalanche L1</span>
+              {plate.state === "preview" ? <>{L1_CONTROL_PLANE.label}<span className={c("pv")}>{t("cost.preview")}</span></> : plate.orderUrl ? <Ext href={plate.orderUrl}>{L1_CONTROL_PLANE.label}</Ext> : L1_CONTROL_PLANE.label}
+              <span>{t("cost.controlLayer")}</span>
               {plate.state === "ordered" ? (
                 <span className={c("l1note")}>
-                  {plate.orderUrl ? <Ext href={plate.orderUrl}>{L1_NOTE.ordered}</Ext> : L1_NOTE.ordered}. {L1_NOTE.orderedTail}
+                  {plate.orderUrl ? <Ext href={plate.orderUrl}>{t("cost.l1Ordered")}</Ext> : t("cost.l1Ordered")}. {t("cost.l1OrderedTail")}
                 </span>
               ) : null}
               {plate.state === "delivered" ? (
-                <span className={c("l1note")}>{deliveryUrl ? <Ext href={deliveryUrl}>{L1_NOTE.delivered}</Ext> : L1_NOTE.delivered}.</span>
+                <span className={c("l1note")}>{deliveryUrl ? <Ext href={deliveryUrl}>{t("cost.l1Delivered")}</Ext> : t("cost.l1Delivered")}.</span>
               ) : null}
             </div>
-            <ul><li>Policies</li><li>Passkey approvals</li><li>Audit log</li></ul>
+            <ul><li>{t("cost.policies")}</li><li>{t("cost.passkeyApprovals")}</li><li>{t("cost.auditLog")}</li></ul>
           </div>
-          <div className={c("icm")}><span><b>ICM</b>rules reach C-Chain; money never leaves it</span></div>
+          <div className={c("icm")}><span><b>ICM</b>{t("cost.icm")}</span></div>
           <div className={c("lane")}>
-            <span className={c("lane-k")}><b>Avalanche C-Chain</b><span>where USDC moves</span></span>
+            <span className={c("lane-k")}><b>Avalanche C-Chain</b><span>{t("cost.whereMoves")}</span></span>
             <div className={c("tape", "rcpt")}>
-              <span className={c("stamp", "stamp-x")}><span><b>x402 v2</b>on Fuji</span></span>
+              <span className={c("stamp", "stamp-x")}><span><b>x402 v2</b>{t("cost.onFuji")}</span></span>
               <div className={c("slot")} />
               <div className={c("paper")}>
                 {mock ? (
                   <>
-                    <div className={c("cnt")}><b>{count}</b><span>signed receipts</span></div>
+                    <div className={c("cnt")}><b>{count}</b><span>{t("cost.signedReceipts")}</span></div>
                     <div className={c("rt")}>try-on-agent to Try-on API</div>
                     <ol>
                       <li className={c(!shown(1, 7) && "off")}><span>#4,124 try-on</span><span>+0.20</span></li>
@@ -119,21 +121,21 @@ export function CostScreen() {
                   </>
                 ) : redeem ? (
                   <>
-                    <div className={c("cnt")}><b>{liveCalls !== null ? String(liveCalls) : "1"}</b><span>{liveCalls !== null ? "paid calls" : "receipt"}</span></div>
-                    <div className={c("rt")}>{snap?.agents.find((a) => a.address === redeem.agent)?.label ?? "agent"} to {vendor?.label ?? "vendor"}</div>
+                    <div className={c("cnt")}><b>{liveCalls !== null ? String(liveCalls) : "1"}</b><span>{liveCalls !== null ? t("cost.paidCallsLabel") : t("cost.receipt")}</span></div>
+                    <div className={c("rt")}>{snap?.agents.find((a) => a.address === redeem.agent)?.label ?? t("common.agent")} {t("cost.to")} {vendor?.label ?? t("common.vendor")}</div>
                     <ol>
-                      <li><span>paid before</span><span>{usdc(redeem.cumulative - redeem.amount)}</span></li>
-                      <li className={c("fold")}><span>every call folded into the latest</span></li>
-                      <li className={c("last")}><span>latest total</span><span>{usdc(redeem.cumulative)}</span></li>
+                      <li><span>{t("cost.paidBefore")}</span><span>{usdc(redeem.cumulative - redeem.amount)}</span></li>
+                      <li className={c("fold")}><span>{t("cost.everyFolded")}</span></li>
+                      <li className={c("last")}><span>{t("cost.latestTotal")}</span><span>{usdc(redeem.cumulative)}</span></li>
                     </ol>
                   </>
                 ) : (
                   <>
-                    <div className={c("cnt")}><b>100</b><span>signed receipts</span></div>
-                    <div className={c("rt")}>One cumulative receipt per agent and vendor</div>
+                    <div className={c("cnt")}><b>100</b><span>{t("cost.signedReceipts")}</span></div>
+                    <div className={c("rt")}>{t("cost.oneCum")}</div>
                     <ol>
-                      <li className={c("fold")}><span>99 folded into the latest</span></li>
-                      <li className={c("last")}><span>No redeem on Fuji yet</span><span>–</span></li>
+                      <li className={c("fold")}><span>{t("cost.fold99")}</span></li>
+                      <li className={c("last")}><span>{t("cost.noRedeemFuji")}</span><span>–</span></li>
                     </ol>
                   </>
                 )}
@@ -141,21 +143,21 @@ export function CostScreen() {
             </div>
             <i className={c("l-arrow")} aria-hidden="true" />
             <div className={c("txs")}>
-              <p className={c("t1")}>1 transaction</p>
-              <p className={c("t2")}>The vendor redeems the latest receipt. {mock ? "100 receipts paid." : liveCalls ? `${liveCalls} calls paid.` : "Every call in it is paid."}</p>
+              <p className={c("t1")}>{t("ven.oneTx")}</p>
+              <p className={c("t2")}>{t("cost.t2")} {mock ? t("cost.paid100") : liveCalls ? t("cost.callsPaid", { n: Number(liveCalls) }) : t("cost.everyPaid")}</p>
               <dl>
-                <div><dt>{redeem && gas ? "Gas, this tx" : "Gas, median"}</dt><dd>{(redeem && gas ? gas.gas : mock ? mock.cost.gasUsed : MEASURED.redeemGasMedian).toLocaleString("en-US")}</dd></div>
-                <div><dt>Cost, mainnet</dt><dd>{fmtUsd(liveCost ?? PER_REDEEM)}</dd></div>
+                <div><dt>{redeem && gas ? t("cost.gasThis") : t("cost.gasMedian")}</dt><dd>{(redeem && gas ? gas.gas : mock ? mock.cost.gasUsed : MEASURED.redeemGasMedian).toLocaleString("en-US")}</dd></div>
+                <div><dt>{t("cost.costMainnet")}</dt><dd>{fmtUsd(liveCost ?? PER_REDEEM)}</dd></div>
                 <div><dt>Tx</dt><dd className={c("mono")}>{mock ? <Tx hash={mock.cost.tx} live={false} prefix="" /> : redeem ? <Tx hash={redeem.tx} live prefix="" /> : "–"}</dd></div>
               </dl>
             </div>
             <i className={c("l-arrow")} aria-hidden="true" />
             <div className={c("erc")}>
-              <span className={c("stamp", "stamp-e")}><span><b>Live</b>on Fuji</span></span>
+              <span className={c("stamp", "stamp-e")}><span><b>{t("cost.live")}</b>{t("cost.onFuji")}</span></span>
               <p className={c("e1")}>ERC-8004</p>
-              <p className={c("e2")}>Payment-backed history, not a credit score</p>
-              <p className={c("entry")}>{mock ? "+1 settled payment" : rep ? `${rep.value > 0n ? "+" : ""}${String(rep.value)} ${rep.ok ? "written" : "not written"}` : "Written when a receivable settles"}</p>
-              <p className={c("addr")}>Reputation registry<br /><Addr value={registry} live={!mock} /></p>
+              <p className={c("e2")}>{t("cost.e2")}</p>
+              <p className={c("entry")}>{mock ? t("cost.plus1") : rep ? `${rep.value > 0n ? "+" : ""}${String(rep.value)} ${rep.ok ? t("ven.written") : t("cost.notWritten")}` : t("cost.writtenWhen")}</p>
+              <p className={c("addr")}>{t("cost.registry")}<br /><Addr value={registry} live={!mock} /></p>
             </div>
           </div>
         </div>

@@ -8,13 +8,19 @@ import type { Activity } from "@/lib/float402/events";
 import { callsIn, pct, usdc } from "@/lib/float402/format";
 import { COMPANY } from "@/lib/float402/site";
 import { send, txError } from "@/lib/float402/tx";
+import deployment from "@/lib/float402/deployment.json";
 import { readNote, useF402 } from "./data";
-import { c, Empty, Roll, Tx, utcDate, utcTime } from "./ui";
+import { useI18n } from "./i18n";
+import { c, Empty, Roll, Tx, utcDate, utcDateTime, utcTime } from "./ui";
 
 const DAY = 86_400n;
+/** Seconds in one "term day" on this deployment (60 on the Fuji demo, 86400 in production). */
+const TERM_UNIT = BigInt((deployment as { termUnit?: number }).termUnit ?? 86_400);
+const DEMO_UNIT = TERM_UNIT > 0n && TERM_UNIT < DAY;
 type Stage = 0 | 1 | 2 | 3; // mock: start, redeemed, sold, settled
 
 function Calculator() {
+  const { t } = useI18n();
   const [a, setA] = useState("10,000");
   const [d, setD] = useState("30");
   const [r, setR] = useState("1");
@@ -24,24 +30,25 @@ function Calculator() {
   const f2 = (x: number) => x.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return (
     <section className={c("pn", "v-calc")} aria-labelledby="v-c">
-      <div className={c("pn-h")}><h2 id="v-c">Early payment calculator</h2></div>
+      <div className={c("pn-h")}><h2 id="v-c">{t("ven.calc")}</h2></div>
       <div className={c("calc")}>
-        <label>Invoice, USDC<input inputMode="decimal" value={a} onChange={(e) => setA(e.target.value)} /></label>
-        <label>Days to due<input inputMode="numeric" value={d} onChange={(e) => setD(e.target.value)} /></label>
-        <label>Discount, %<input inputMode="decimal" value={r} onChange={(e) => setR(e.target.value)} /></label>
+        <label>{t("ven.invoice")}<input inputMode="decimal" value={a} onChange={(e) => setA(e.target.value)} /></label>
+        <label>{t("ven.daysToDue")}<input inputMode="numeric" value={d} onChange={(e) => setD(e.target.value)} /></label>
+        <label>{t("ven.discount")}<input inputMode="decimal" value={r} onChange={(e) => setR(e.target.value)} /></label>
       </div>
       <div className={c("calc-out")} aria-live="polite">
-        <span className={c("k")}>Vendor gets today</span><span className={c("hero-n", "r")}>{ok ? f2(A * (1 - R)) : "–"}</span>
-        <span className={c("k")}>Liquidity earns</span><span className={c("r")}>{ok ? f2(A * R) : "–"}</span>
-        <span className={c("k")}>Gross, annualized</span><span className={c("r")}>{ok ? `≈ ${(R / (1 - R) * 365 / D * 100).toFixed(2)}%` : "Enter an amount, days ≥ 1, discount under 100%"}</span>
+        <span className={c("k")}>{t("ven.getsToday")}</span><span className={c("hero-n", "r")}>{ok ? f2(A * (1 - R)) : "–"}</span>
+        <span className={c("k")}>{t("ven.liqEarns")}</span><span className={c("r")}>{ok ? f2(A * R) : "–"}</span>
+        <span className={c("k")}>{t("ven.annualized")}</span><span className={c("r")}>{ok ? `≈ ${(R / (1 - R) * 365 / D * 100).toFixed(2)}%` : t("ven.enter")}</span>
       </div>
-      <p className={c("calc-note")}>Arithmetic, not a market rate: discount ÷ cash paid × 365 ÷ days. The pool&apos;s own price comes from the contract.</p>
+      <p className={c("calc-note")}>{t("ven.calcNote")}</p>
     </section>
   );
 }
 
 export function VendorScreen() {
   const f = useF402();
+  const { t, r, lang } = useI18n();
   const note = readNote(f);
   const mock = f.mode === "mock" ? f.mock : null;
   const snap = mock ? mock.snapshot() : f.snap.data;
@@ -95,7 +102,7 @@ export function VendorScreen() {
   }
 
   /* ---------- mock clicks (TASARIM-v2 §5.4) ---------- */
-  function mockRedeem() { setStage(1); setSay("100 calls paid in one transaction."); }
+  function mockRedeem() { setStage(1); setSay(t("ven.say100")); }
   function mockSell() {
     const a = nftRef.current?.getBoundingClientRect();
     const t = slotRef.current?.getBoundingClientRect();
@@ -104,7 +111,7 @@ export function VendorScreen() {
       setTimeout(() => { setStage(2); setFlying(null); }, 950);
     } else setStage(2);
   }
-  function mockSettle() { setStage(3); setSay("Receivable settled; +1 paid on time."); }
+  function mockSettle() { setStage(3); setSay(t("ven.sayDone")); }
 
   const MV = mock?.vendor;
   const redeemed = mock ? stage >= 1 : !!redeem;
@@ -117,22 +124,23 @@ export function VendorScreen() {
 
   // receivable card numbers: mock from the pool formula mirror, live from pool.quote()
   const R = MV ? { id: MV.receivable.id, amount: MV.receivable.amount, dueAt: MV.receivable.dueAt, holdbackBps: MV.receivable.holdbackBps, quote: MV.receivable.quote as ReceivableView["quote"] } : rcv;
-  const days = R ? (R.dueAt > now ? (R.dueAt - now + DAY - 1n) / DAY : 0n) : 0n;
+  const unit = DEMO_UNIT ? TERM_UNIT : DAY;
+  const days = R ? (R.dueAt > now ? (R.dueAt - now + unit - 1n) / unit : 0n) : 0n;
   const due = R ? now >= R.dueAt : false;
 
   return (
     <main className={c("view")} data-screen="vendor" aria-labelledby="v-h">
       <div className={c("vhead")}>
         <div>
-          <h1 id="v-h">Merchants get paid. Liquidity earns.</h1>
-          <p>Pay-per-call vendors collect in one transaction. Term vendors sell their receivable and take cash today.</p>
+          <h1 id="v-h">{t("land.s3")} {t("land.s4")}</h1>
+          <p>{t("ven.sub")}</p>
         </div>
       </div>
 
       <div className={c("vg")}>
         <section className={c("pn", "v-redeem", redeemed && "redeemed")} data-beat-key="redeem-batch" aria-labelledby="v-r">
-          <div className={c("pn-h")}><h2 id="v-r">{payNow ? `${payNow.label} collects` : "Pay-per-call vendor collects"}</h2><span className={c("k")}>Paid per call</span></div>
-          {!snap ? <Empty title={note ?? "Not deployed yet"} /> : (
+          <div className={c("pn-h")}><h2 id="v-r">{payNow ? t("ven.collects", { vendor: payNow.label }) : t("ven.collectsGeneric")}</h2><span className={c("k")}>{t("ven.paidPerCall")}</span></div>
+          {!snap ? <Empty title={note ?? t("common.notDeployed")} /> : (
             <>
               <div className={c("slips")} aria-hidden="true">
                 {mock ? Array.from({ length: 12 }, (_, i) => 11 - i).map((i) => (
@@ -141,25 +149,25 @@ export function VendorScreen() {
                   </span>
                 )) : null}
                 <span className={c("txchip")}>
-                  <b>1 transaction</b>
+                  <b>{t("ven.oneTx")}</b>
                   <span>{mock ? <Tx hash={MV!.redeem.tx} live={false} /> : redeem ? <Tx hash={redeem.tx} live /> : null}{" · "}{(mock ? MV!.redeem.gasUsed : gas?.gas ?? 0n).toLocaleString("en-US")} gas</span>
                 </span>
                 {mock ? <span className={c("count")}>×100</span> : null}
               </div>
-              {!mock && !redeem ? <Empty title="No redeem yet">The vendor proxy redeems the latest receipt on Fuji; it shows up here.</Empty> : (
+              {!mock && !redeem ? <Empty title={t("ven.noRedeem")}>{t("ven.noRedeemBody")}</Empty> : (
                 <div className={c("kv")}>
-                  <div><span className={c("k")}>{mock ? "Receipts" : "Calls paid"}</span><span>{mock ? `#${MV!.redeem.firstNo.toLocaleString("en-US")} to #${MV!.redeem.lastNo.toLocaleString("en-US")}` : payNow?.pricePerCall ? String(callsIn(redeem!.amount, payNow.pricePerCall)) : "–"}</span></div>
-                  <div><span className={c("k")}>Latest cumulative</span><span>{usdc(mock ? MV!.redeem.latestCumulative : redeem!.cumulative)}</span></div>
-                  <div><span className={c("k")}>Already paid</span><span>{usdc(mock ? MV!.redeem.alreadyPaid : redeem!.cumulative - redeem!.amount)}</span></div>
-                  <div className={c("em")}><span>{redeemed ? "Collected" : "To collect"}</span><span>{usdc(mock ? MV!.redeem.latestCumulative - MV!.redeem.alreadyPaid : redeem!.amount)} USDC</span></div>
+                  <div><span className={c("k")}>{mock ? t("ven.receipts") : t("ven.callsPaid")}</span><span>{mock ? `#${MV!.redeem.firstNo.toLocaleString("en-US")} to #${MV!.redeem.lastNo.toLocaleString("en-US")}` : payNow?.pricePerCall ? String(callsIn(redeem!.amount, payNow.pricePerCall)) : "–"}</span></div>
+                  <div><span className={c("k")}>{t("ven.latestCum")}</span><span>{usdc(mock ? MV!.redeem.latestCumulative : redeem!.cumulative)}</span></div>
+                  <div><span className={c("k")}>{t("ven.alreadyPaid")}</span><span>{usdc(mock ? MV!.redeem.alreadyPaid : redeem!.cumulative - redeem!.amount)}</span></div>
+                  <div className={c("em")}><span>{redeemed ? t("ven.collected") : t("ven.toCollect")}</span><span>{usdc(mock ? MV!.redeem.latestCumulative - MV!.redeem.alreadyPaid : redeem!.amount)} USDC</span></div>
                 </div>
               )}
               {mock ? (
-                <button className={c("btn", "btn-ink", redeemed && "done")} type="button" disabled={redeemed} onClick={mockRedeem}>{redeemed ? "Redeemed in 1 transaction" : "Redeem 100 receipts in one transaction"}</button>
+                <button className={c("btn", "btn-ink", redeemed && "done")} type="button" disabled={redeemed} onClick={mockRedeem}>{redeemed ? t("ven.redeemedBtn") : t("ven.redeemBtn")}</button>
               ) : null}
               {snap.vendorTreasury || mock ? (
                 <div className={c("vt")}>
-                  <span className={c("k")}>{payNow?.label ?? "Vendor"}&apos;s own Float402 treasury</span>
+                  <span className={c("k")}>{t("ven.ownTreasury", { vendor: payNow?.label ?? t("common.vendorCap") })}</span>
                   <div className={c("big")}>
                     <Roll text={usdc(mock ? MV!.redeem.treasuryBefore + (redeemed ? MV!.redeem.latestCumulative - MV!.redeem.alreadyPaid : 0n) : snap.vendorTreasury!.totalValue)} />
                     <span className={c("unit")}>USDC</span>
@@ -172,30 +180,31 @@ export function VendorScreen() {
         </section>
 
         <section className={c("pn", "v-sell", sold && "sold")} data-beat-key="receivable" aria-labelledby="v-s">
-          <div className={c("pn-h")}><h2 id="v-s">{termVendor ? `${termVendor.label} sells a receivable` : "A term vendor sells a receivable"}</h2><span className={c("k")}>{termVendor ? `Net ${termVendor.termsDays} · ` : ""}priced by the pool contract</span></div>
+          <div className={c("pn-h")}><h2 id="v-s">{termVendor ? t("ven.sells", { vendor: termVendor.label }) : t("ven.sellsGeneric")}</h2><span className={c("k")}>{termVendor ? `Net ${termVendor.termsDays} · ` : ""}{t("ven.pricedByPool")}</span></div>
           <div className={c("sell-body")}>
             <div className={c("nft-col")}>
-              {!R ? <Empty title={snap ? "No open receivable" : note ?? "Not deployed yet"}>{snap ? "A receivable is minted when a term vendor redeems a receipt." : null}</Empty> : (
+              {DEMO_UNIT && snap ? <p className={c("k")} data-testid="demo-unit">{t("ven.demoUnit", { s: String(TERM_UNIT) })}</p> : null}
+              {!R ? <Empty title={snap ? t("ven.noReceivable") : note ?? t("common.notDeployed")}>{snap ? t("ven.noReceivableBody") : null}</Empty> : (
                 <>
                   <div className={c("nft-slot")}>
                     {!sold ? (
                       <div ref={nftRef} className={c("nft", flying && "flying")} style={flying ? { transform: flying, opacity: 0 } : undefined}>
-                        <div className={c("nt")}><b>Receivable #{String(R.id)}</b><span>ERC-721</span></div>
+                        <div className={c("nt")}><b>{t("ven.receivableNo", { id: String(R.id) })}</b><span>ERC-721</span></div>
                         <div className={c("amt")}>{usdc(R.amount)}<small>USDC</small></div>
-                        <div className={c("rows")}><div>Payer<b>{COMPANY}</b></div><div>Due<b>{utcDate(R.dueAt)}</b></div><div>Holdback<b>{pct(R.holdbackBps)}</b></div></div>
+                        <div className={c("rows")}><div>{t("ven.payer")}<b>{COMPANY}</b></div><div>{t("ven.due")}<b>{DEMO_UNIT ? utcDateTime(R.dueAt, lang) : utcDate(R.dueAt, lang)}</b></div><div>{t("ven.holdback")}<b>{pct(R.holdbackBps)}</b></div></div>
                       </div>
                     ) : null}
                     <div className={c("cash-in")}>
-                      <span className={c("chip", "chip-lime")}>Paid now</span>
+                      <span className={c("chip", "chip-lime")}>{t("ven.paidNow")}</span>
                       <b>{usdc(bought?.advance ?? R.quote?.advance ?? 0n)} <small>USDC</small></b>
-                      <span className={c("k")}>Receivable #{String(R.id)} sold to the pool. {termVendor?.label ?? "The vendor"} has the cash today.</span>
-                      <span className={c("k")}>{usdc(R.quote?.holdbackRoom ?? 0n)} held back until {utcDate(R.dueAt)}</span>
+                      <span className={c("k")}>{t("ven.soldToPool", { id: String(R.id), vendor: termVendor?.label ?? t("ven.theVendor") })}</span>
+                      <span className={c("k")}>{t("ven.heldUntil", { v: usdc(R.quote?.holdbackRoom ?? 0n), at: DEMO_UNIT ? utcDateTime(R.dueAt, lang) : utcDate(R.dueAt, lang) })}</span>
                     </div>
                   </div>
                   {!sold && R.quote ? (
                     <div className={c("offer")}>
-                      <div className={c("em")}><span>Cash now</span><span>{usdc(R.quote.advance)} USDC</span></div>
-                      <p className={c("k")}>{usdc(R.amount)} minus {usdc(R.quote.holdbackRoom)} holdback, minus {usdc(R.quote.discount)} discount ({String(days)} days{mock ? `, ${pct(MV!.receivable.rateBps)} a year` : ""})</p>
+                      <div className={c("em")}><span>{t("ven.cashNow")}</span><span>{usdc(R.quote.advance)} USDC</span></div>
+                      <p className={c("k")}>{t("ven.offerLine", { amount: usdc(R.amount), hold: usdc(R.quote.holdbackRoom), disc: usdc(R.quote.discount), n: Number(days) })}{mock ? ` (${t("ven.aYear", { v: pct(MV!.receivable.rateBps) })})` : ""}</p>
                     </div>
                   ) : null}
                   {!sold && R.quote ? (
@@ -204,40 +213,40 @@ export function VendorScreen() {
                         { address: snap!.treasury.receivables!, abi: receivablesAbi, functionName: "approve", args: [pool!.address, R.id] },
                         { address: pool!.address, abi: poolAbi, functionName: "sell", args: [snap!.treasury.address, R.id, R.quote!.advance] },
                       ]))}>
-                      {busy === "sell" ? "Selling…" : !mock && !account ? "Connect wallet to sell" : `Sell to pool for ${usdc(R.quote.advance)} USDC`}
+                      {busy === "sell" ? t("ven.selling") : !mock && !account ? t("ven.connectSell") : t("ven.sellBtn", { v: usdc(R.quote.advance) })}
                     </button>
                   ) : null}
-                  {!mock && rcv && account && rcv.holder.toLowerCase() !== account.toLowerCase() && !sold ? <p className={c("k")}>Only the token holder can sell it.</p> : null}
+                  {!mock && rcv && account && rcv.holder.toLowerCase() !== account.toLowerCase() && !sold ? <p className={c("k")}>{t("ven.onlyHolder")}</p> : null}
                 </>
               )}
             </div>
             <div className={c("pool")}>
-              <h3>Liquidity pool</h3><span className={c("k")}>ERC-4626 · idle cash earns in ProofVault</span>
-              {!pool ? <Empty title={snap ? "Pool not deployed yet" : note ?? "Not deployed yet"} /> : (
+              <h3>{t("ven.pool")}</h3><span className={c("k")}>{t("ven.poolSub")}</span>
+              {!pool ? <Empty title={snap ? t("ven.noPool") : note ?? t("common.notDeployed")} /> : (
                 <>
                   <div className={c("pstats")}>
-                    <div><b><Roll text={usdc(poolNow ? poolNow.totalAssets : pool.totalAssets)} /></b><span className={c("k")}>Pool assets</span></div>
-                    <div><b><Roll text={usdc(poolNow ? poolNow.liquid : pool.liquidAssets)} /></b><span className={c("k")}>Available liquidity</span></div>
-                    <div><b><Roll text={String(held)} /></b><span className={c("k")}>Receivables held</span></div>
-                    <div><b>{pool.treasuryCoverage === null ? "–" : pct((pool.treasuryCoverage * 10_000n) / 10n ** 18n)}</b><span className={c("k")}>{COMPANY} coverage</span></div>
+                    <div><b><Roll text={usdc(poolNow ? poolNow.totalAssets : pool.totalAssets)} /></b><span className={c("k")}>{t("ven.poolAssets")}</span></div>
+                    <div><b><Roll text={usdc(poolNow ? poolNow.liquid : pool.liquidAssets)} /></b><span className={c("k")}>{t("ven.availLiq")}</span></div>
+                    <div><b><Roll text={String(held)} /></b><span className={c("k")}>{t("ven.held")}</span></div>
+                    <div><b>{pool.treasuryCoverage === null ? "–" : pct((pool.treasuryCoverage * 10_000n) / 10n ** 18n)}</b><span className={c("k")}>{t("ven.coverage", { company: COMPANY })}</span></div>
                   </div>
                   {pool.timelock ? (
                     <div className={c("tl")}>
-                      <span>Owner: timelock, <b>{String(pool.timelock.minDelay)} s</b> delay. Changes are public first.</span>
+                      <span>{r("ven.timelock", { s: String(pool.timelock.minDelay) })}</span>
                       <ul>
                         {(mock ? MV!.scheduled.map((s, i) => ({ id: `s${i}`, what: s.what, eta: s.eta })) : scheduled.map((s) => ({ id: s.id, what: poolCall(s.data), eta: s.time !== null ? s.time + s.delay : null }))).map((s) => (
-                          <li key={s.id}><span>{s.what}</span><b>{s.eta === null ? "ETA pending" : `after ${utcTime(s.eta, false)} UTC`}</b></li>
+                          <li key={s.id}><span>{s.what}</span><b>{s.eta === null ? t("ven.etaPending") : t("ven.after", { at: utcTime(s.eta, false) })}</b></li>
                         ))}
-                        {!mock && scheduled.length === 0 ? <li><span>No change scheduled</span></li> : null}
+                        {!mock && scheduled.length === 0 ? <li><span>{t("ven.noChange")}</span></li> : null}
                       </ul>
                     </div>
                   ) : null}
-                  <div className={c("held")} aria-hidden="true">
+                  {mock ? <div className={c("held")} aria-hidden="true">
                     {Array.from({ length: Math.min(Math.max(held, 1) + (sold || settled ? 0 : 1), 9) }, (_, i) => {
                       const slot = i === Math.min(held, 8) && !sold;
                       return <span key={i} ref={slot ? slotRef : undefined} className={c("mini", slot && "slotm", mock && settled && i === held && "settled")} />;
                     })}
-                  </div>
+                  </div> : null}
                 </>
               )}
             </div>
@@ -246,27 +255,27 @@ export function VendorScreen() {
         </section>
 
         <section className={c("pn", "v-settle")} data-beat-key="reputation" aria-labelledby="v-t">
-          <div className={c("pn-h")}><h2 id="v-t">Settle on the due date</h2><span className={c("k")}>Anyone can trigger it</span></div>
-          {!termVendor && !mock ? <Empty title={snap ? "No term vendor yet" : note ?? "Not deployed yet"} /> : (
+          <div className={c("pn-h")}><h2 id="v-t">{t("ven.settleOn")}</h2><span className={c("k")}>{t("ven.anyone")}</span></div>
+          {!termVendor && !mock ? <Empty title={snap ? t("ven.noTerm") : note ?? t("common.notDeployed")} /> : (
             <>
-              <div className={c("repn")}><Roll className={c("hero-n")} text={String(mock ? MV ? (settled ? 12 : 11) : 0 : termVendor!.settledCount)} /><span>payments settled · {String(mock ? 0n : termVendor!.disputedCount)} disputed</span></div>
-              <span className={c("k")}>{mock ? "Data API" : termVendor!.label}&apos;s payment-backed history, ERC-8004</span>
+              <div className={c("repn")}><Roll className={c("hero-n")} text={String(mock ? MV ? (settled ? 12 : 11) : 0 : termVendor!.settledCount)} /><span>{t("ven.settledDisputed", { d: String(mock ? 0n : termVendor!.disputedCount) })}</span></div>
+              <span className={c("k")}>{t("ven.history", { vendor: mock ? "Data API" : termVendor!.label })}</span>
               <ul className={c("hist")}>
                 {mock ? (
                   <>
                     {settled ? <li className={c("new")}><span>Receivable #7 · {usdc(MV!.receivable.amount)} paid on time</span><span>{utcDate(MV!.receivable.dueAt)}</span></li> : null}
                     {MV!.history.map((h) => <li key={String(h.id)}><span>Receivable #{String(h.id)} · {usdc(h.amount)} paid on time</span><span>{h.date}</span></li>)}
                   </>
-                ) : history.length ? history.map((h) => <li key={h.id}><span>Receivable #{String(h.rid)} · {usdc(h.paid)} paid</span><span><Tx hash={h.tx} live prefix="" /></span></li>)
-                  : <li><span>No settlement yet</span><span /></li>}
-                {!mock && lastRep ? <li><span>ERC-8004 entry {lastRep.value > 0n ? "+" : ""}{String(lastRep.value)} · {lastRep.ok ? "written" : "registry refused"}</span><span><Tx hash={lastRep.tx} live prefix="" /></span></li> : null}
+                ) : history.length ? history.map((h) => <li key={h.id}><span>{t("ven.histLine", { id: String(h.rid), v: usdc(h.paid) })}</span><span><Tx hash={h.tx} live prefix="" /></span></li>)
+                  : <li><span>{t("ven.noSettlement")}</span><span /></li>}
+                {!mock && lastRep ? <li><span>{t("ven.repEntry", { v: `${lastRep.value > 0n ? "+" : ""}${String(lastRep.value)}` })} · {lastRep.ok ? t("ven.written") : t("ven.refused")}</span><span><Tx hash={lastRep.tx} live prefix="" /></span></li> : null}
               </ul>
               {R ? (
                 <button className={c("btn", "btn-ink", "btn-sm", settled && "done")} type="button" disabled={settled || !!busy || (mock ? stage < 2 : !due)}
                   onClick={() => (mock ? mockSettle() : run("settle", [sold
                     ? { address: pool!.address, abi: poolAbi, functionName: "collect", args: [snap!.treasury.address, R.id] }
                     : { address: snap!.treasury.address, abi: treasuryAbi, functionName: "settle", args: [R.id] }]))}>
-                  {settled ? <>Settled · <Tx hash={MV!.settleTx} live={false} /></> : busy === "settle" ? "Settling…" : !mock && !due ? `Settle receivable #${String(R.id)} on ${utcDate(R.dueAt)}` : `Settle receivable #${String(R.id)}`}
+                  {settled ? <>{t("ven.settledBtn")} · <Tx hash={MV!.settleTx} live={false} /></> : busy === "settle" ? t("ven.settling") : !mock && !due ? t("ven.settleOnDate", { id: String(R.id), at: DEMO_UNIT ? utcDateTime(R.dueAt, lang) : utcDate(R.dueAt, lang) }) : t("ven.settleBtn", { id: String(R.id) })}
                 </button>
               ) : null}
             </>

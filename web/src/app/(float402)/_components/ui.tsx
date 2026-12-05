@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 import { shortAddress } from "@/lib/format";
 import { explorerAddress, explorerTx } from "@/lib/float402/config";
 import { usdc } from "@/lib/float402/format";
+import { dateLocale, formatDueTime, type Lang } from "@/lib/i18n";
+import { useT } from "./i18n";
 import s from "../float402.module.css";
 
 /** Module class names: c("pn", cond && "braked") -> hashed classes. Unknown names pass through. */
@@ -42,9 +44,10 @@ export function Addr({ value, live, label }: { value: string; live: boolean; lab
 
 /** Short tx hash; live: explorer link; mock: "not sent". */
 export function Tx({ hash, live, prefix = "tx " }: { hash: string; live: boolean; prefix?: string }) {
+  const t = useT();
   const href = live ? explorerTx(hash) : null;
   const text = <span className={c("mono")}>{prefix}{shortAddress(hash)}</span>;
-  if (!live) return <span title="Mock · not sent">{text}</span>;
+  if (!live) return <span title={t("ui.mockNotSent")}>{text}</span>;
   return href ? <a className={c("xl")} href={href} target="_blank" rel="noopener noreferrer" title={hash}>{text} ↗</a> : text;
 }
 
@@ -53,16 +56,18 @@ export function Ext({ href, children, className }: { href: string; children: Rea
 }
 
 export function Stat({ kind }: { kind: "active" | "idle" | "braked" | "off" }) {
-  const text = kind === "active" ? "Active" : kind === "idle" ? "Idle" : kind === "braked" ? "Braked" : "Inactive";
+  const t = useT();
+  const text = t(`stat.${kind}`);
   return <span className={c("stat", kind === "idle" || kind === "off" ? "idle" : null, kind === "braked" && "braked")}>{text}</span>;
 }
 
 /** Progress meter with the progressbar role (value printed by the caller too). */
 export function Meter({ used, limit, label, tone, className }: { used: bigint; limit: bigint; label: string; tone?: "warn" | "bad"; className?: string }) {
+  const t = useT();
   const width = limit === 0n ? 0 : Math.min(100, Number((used * 10_000n) / limit) / 100);
   return (
     <div className={c("meter", tone, className)} role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={Number(usdc(limit).replace(/,/g, ""))}
-      aria-valuenow={Number(usdc(used).replace(/,/g, ""))} aria-valuetext={`${usdc(used)} of ${usdc(limit)} USDC`}>
+      aria-valuenow={Number(usdc(used).replace(/,/g, ""))} aria-valuetext={t("ui.meterText", { used: usdc(used), limit: usdc(limit) })}>
       <i style={{ width: `${width}%` }} />
     </div>
   );
@@ -75,8 +80,13 @@ export function utcTime(t: bigint | null, seconds = true): string {
   return `${p(d.getUTCHours())}:${p(d.getUTCMinutes())}${seconds ? `:${p(d.getUTCSeconds())}` : ""}`;
 }
 
-export function utcDate(t: bigint): string {
-  return new Date(Number(t) * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+export function utcDate(t: bigint, lang: Lang = "en"): string {
+  return new Date(Number(t) * 1000).toLocaleDateString(dateLocale(lang), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+}
+
+/** "07:09 UTC, 5 Dec" / "5 Ara, 07:09 UTC": a due date with its time (the demo term day is 60 s, so the date alone hides the minute). */
+export function utcDateTime(t: bigint, lang: Lang = "en"): string {
+  return formatDueTime(t, lang);
 }
 
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
