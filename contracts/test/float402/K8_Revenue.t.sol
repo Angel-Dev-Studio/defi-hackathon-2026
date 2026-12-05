@@ -183,12 +183,29 @@ abstract contract K8_Base is Test {
         );
     }
 
-    /// @dev raw redeem, no bookkeeping (use with expectRevert)
-    function _redeemRaw(address v, uint256 cumulative) internal returns (uint256) {
-        IFloat402Treasury.Receipt memory r = _receipt(v, cumulative);
+    function _signed(address v, uint256 cumulative)
+        internal
+        view
+        returns (IFloat402Treasury.Receipt memory r, bytes memory sig)
+    {
+        r = _receipt(v, cumulative);
         (uint8 sv, bytes32 rr, bytes32 s) = vm.sign(AGENT_KEY, t.hashReceipt(r));
+        sig = abi.encodePacked(rr, s, sv);
+    }
+
+    /// @dev raw redeem, no bookkeeping
+    function _redeemRaw(address v, uint256 cumulative) internal returns (uint256) {
+        (IFloat402Treasury.Receipt memory r, bytes memory sig) = _signed(v, cumulative);
         vm.prank(v);
-        return t.redeem(r, abi.encodePacked(rr, s, sv));
+        return t.redeem(r, sig);
+    }
+
+    /// @dev a redeem that must revert with err (the receipt is signed BEFORE expectRevert: hashReceipt is a call too)
+    function _redeemReverts(address v, uint256 cumulative, bytes memory err) internal {
+        (IFloat402Treasury.Receipt memory r, bytes memory sig) = _signed(v, cumulative);
+        vm.prank(v);
+        vm.expectRevert(err);
+        t.redeem(r, sig);
     }
 
     /// @dev a pay-now receipt worth `amount` more than the last one
@@ -418,8 +435,7 @@ contract K8_RevenueTreasuryTest is K8_Base {
         assertEq(t.floatBalance(), 0);
 
         _setFee(30);
-        vm.expectRevert(IFloat402Treasury.InsufficientFloat.selector);
-        _redeemRaw(netVendor, 10e6);
+        _redeemReverts(netVendor, 10e6, abi.encodeWithSelector(IFloat402Treasury.InsufficientFloat.selector));
 
         _setFee(0); // pre-K-07 behaviour: a term redeem needs no cash
         uint256 id = _receivable(10e6);
@@ -434,8 +450,7 @@ contract K8_RevenueTreasuryTest is K8_Base {
         assertEq(t.freeAssets(), 9_999_999);
 
         // net would be 9.9 <= free, but the company check is on the gross increment
-        vm.expectRevert(IFloat402Treasury.ExceedsFree.selector);
-        _redeemRaw(vendor, 10e6);
+        _redeemReverts(vendor, 10e6, abi.encodeWithSelector(IFloat402Treasury.ExceedsFree.selector));
 
         _pay(9_999_999);
         assertEq(usdc.balanceOf(vendor), 9_900_000);
@@ -462,8 +477,9 @@ contract K8_RevenueTreasuryTest is K8_Base {
         _setFee(30);
         vm.prank(cfo);
         t.brake(agent);
-        vm.expectRevert(abi.encodeWithSelector(IFloat402Treasury.AgentIsBraked.selector, IFloat402Treasury.BrakeCause.Owner));
-        _redeemRaw(vendor, 10e6);
+        _redeemReverts(
+            vendor, 10e6, abi.encodeWithSelector(IFloat402Treasury.AgentIsBraked.selector, IFloat402Treasury.BrakeCause.Owner)
+        );
         assertEq(usdc.balanceOf(feeTo), 0);
     }
 

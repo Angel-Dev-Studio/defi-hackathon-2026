@@ -8,6 +8,7 @@ pragma solidity ^0.8.24;
 ///         Roles. `protocol` = the Float402 operator, fixed at construction as the treasury's DEPLOYER (msg.sender of the
 ///         constructor), NOT the company owner: the company that owns the treasury cannot switch the network fee off, and the
 ///         protocol cannot touch the company's money, agents, vendors or brakes (it only has the three setters below).
+///         The constructor emits ProtocolTransferred(0, deployer).
 ///
 ///         Settlement fee (vendors pay). On every successful `redeem` (after ALL existing checks, in the existing order),
 ///         with gross = the receipt increment:
