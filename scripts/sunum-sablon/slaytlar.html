@@ -209,7 +209,7 @@
         <p class="eyebrow">13 · Teminat ve ProofVault</p>
         <h2 id="n110">Para teminat olarak çalışır</h2>
       </header>
-      <div class="cards c3"><section class="card tile "><p class="label">Kural</p><h3>%110 teminat</h3><p>Alacak, rezervasyon, ProofVault’a aktarım ve sahip çekimi teminatı %110’un altına düşüremez.</p></section><section class="card tile "><p class="label">ProofVault</p><h3>Morpho Blue üzerinde</h3><p>ERC-4626 kasa; yatırım politikası zincirde: rezerv tabanı, piyasa tavanları, stres bütçesi ve onaylı piyasalar.</p></section><section class="card tile warm"><p class="label">Dürüst durum</p><h3>Fuji’de getiri %0</h3><p>ProofVault USDC’yi rezervde tutar, pay fiyatı 1,0. Getiri tasarlandı, Fuji’de henüz kazanılmıyor.</p></section></div>
+      <div class="cards c3"><section class="card tile "><p class="label">Kural</p><h3>%110 teminat</h3><p>Alacak, rezervasyon, ProofVault’a aktarım ve sahip çekimi teminatı %110’un altına düşüremez.</p></section><section class="card tile "><p class="label">ProofVault</p><h3>Morpho Blue üzerinde</h3><p>ERC-4626 kasa; yatırım politikası zincirde: rezerv tabanı, piyasa tavanları, stres bütçesi ve onaylı piyasalar.</p></section><section class="card tile warm"><p class="label">Fuji’de canlı</p><h3>Faiz işliyor</h3><p>5 Aralık 15:36’dan beri 39,139 USDC Morpho Blue pazarında. Borçlu bizim demo hesabımız (31,31 USDC).</p></section></div>
       <footer>~20 sn · İş planı %10 · Proje belgesi §6, §13</footer>
     </article>
 
@@ -276,7 +276,7 @@
         <p class="eyebrow">18 · Kendi L1 ve ICM</p>
         <h2 id="n114">Kontrol katmanı kendi L1’imizde</h2>
       </header>
-      <div class="split" style="--tw:760px"><ul class="benefits tight"><li><span>Kontrol katmanı: ProofVault Policy, zincir 161901, yalnız yetkili anahtarlar yazar.</span></li><li><span>Emir yalnız sıkılaştırır: fren, limit düşürme, bir izni iptal, denetim kaydı. Fren kaldıramaz, para taşıyamaz.</span></li><li><span>Yerel Avalanche ağında uçtan uca: L1 emri 0x13bdb0…b56a, C-Chain teslimi 0x9e4ac0…2ab5, ajan frenlendi.</span></li><li><span>Fuji’de teslim bekliyor: yönetilen doğrulayıcıya ulaşan bir imza toplayıcı yok.</span></li></ul>
+      <div class="split" style="--tw:760px"><ul class="benefits tight"><li><span>Kontrol katmanı: ProofVault Policy, zincir 161901, yalnız yetkili anahtarlar yazar.</span></li><li><span>Emir yalnız sıkılaştırır: fren, limit düşürme, bir izni iptal, denetim kaydı. Fren kaldıramaz, para taşıyamaz.</span></li><li><span>Yerel Avalanche ağında uçtan uca: L1 emri 0x13bdb0…b56a, C-Chain teslimi 0x9e4ac0…2ab5, ajan frenlendi.</span></li><li><span>Fuji’de ICM çalıştı: Dispatch’ten iki emir saniyeler içinde teslim edildi (0xa89b83…5f9a).</span></li><li><span>Kendi L1’imizden Fuji’ye teslim bekliyor: yönetilen doğrulayıcıya imza toplayıcı ulaşamıyor.</span></li></ul>
 <figure class="shot" style="width:834px"><img src="ekran-l1.png" alt="Float402 L1 sayfası: zincir bilgileri ve kaydedilen kontrol emri"><figcaption>Canlı L1 görüntüleyici</figcaption></figure></div>
       <footer>~25 sn · Avalanche entegrasyonu %20 · Proje belgesi §3.3</footer>
     </article>
@@ -308,7 +308,7 @@
       <div class="architecture-notes">
         <section class="note">
           <h3>Kendi L1 ⇄ ICM ⇄ C-Chain</h3>
-          <p>Emir teslimi yerel Avalanche ağında uçtan uca, Fuji’de bekliyor.</p>
+          <p>Yerel ağda uçtan uca; Fuji’de Dispatch’ten teslim edildi, kendi L1’imizden bekliyor.</p>
         </section>
         <section class="note">
           <h3>Güvenlik · Ajan limiti ve zincir üstü fren</h3>
@@ -391,7 +391,7 @@
         <p class="eyebrow">25 · Gerçek ve taslak</p>
         <h2 id="n119">Neyin gerçek, neyin taslak olduğu</h2>
       </header>
-      <div class="cards c2"><section class="card tile warm"><p class="label">Gerçek</p><ul class="plain sm"><li>Fuji v3 sözleşmeleri, Routescan’de doğrulandı</li><li>Tahsilat, limit ve fren Fuji’de çalıştı</li><li>CFO telefonuyla fren Fuji’de kaldırıldı</li><li>Bir gerçek Boundless turu Fuji’de tahsil edildi</li><li>Vade ve ERC-8004 geri bildirimi Fuji’de</li><li>Yerel ağda L1’den C-Chain’e ICM teslimi</li><li>L1 161901 canlı, passkey emri kayıtlı</li></ul></section><section class="card tile"><p class="label">Taslak</p><ul class="plain sm"><li>Fuji’de getiri %0; ProofVault nakdi rezervde tutuyor</li><li>L1’den Fuji’ye ICM teslimi bekliyor</li><li>Demo ajanı betik; satıcı hizmeti sabit yanıt veriyor</li><li>Vade günü demoda 60 saniye</li><li>USDC test USDC; Drobe örnek şirket</li><li>Dış denetim yok</li><li>Az sayıda x402 satıcısı Float402 makbuzu kabul ediyor</li></ul></section></div>
+      <div class="cards c2"><section class="card tile warm"><p class="label">Gerçek</p><ul class="plain sm"><li>Fuji v3 sözleşmeleri, Routescan’de doğrulandı</li><li>Tahsilat, limit ve fren Fuji’de çalıştı</li><li>CFO telefonuyla fren Fuji’de kaldırıldı</li><li>Bir gerçek Boundless turu Fuji’de tahsil edildi</li><li>Vade ve ERC-8004 geri bildirimi Fuji’de</li><li>Yerel ağda L1’den C-Chain’e ICM teslimi</li><li>Fuji’de Dispatch’ten ICM teslimi ve Morpho Blue faizi</li><li>L1 161901 canlı, passkey emri kayıtlı</li></ul></section><section class="card tile"><p class="label">Taslak</p><ul class="plain sm"><li>Faizin borçlusu bizim demo hesabımız</li><li>Kendi L1’imizden Fuji’ye ICM teslimi bekliyor</li><li>Demo ajanı betik; satıcı hizmeti sabit yanıt veriyor</li><li>Vade günü demoda 60 saniye</li><li>USDC test USDC; Drobe örnek şirket</li><li>Dış denetim yok</li><li>Az sayıda x402 satıcısı Float402 makbuzu kabul ediyor</li></ul></section></div>
       <footer>~25 sn · Teknik uygulama ve güvenlik %25 · Proje belgesi §13</footer>
     </article>
 
@@ -408,7 +408,7 @@
       </ol>
       <div class="note demo-disclosure">
         <p><b>Gerçek:</b> Fuji sözleşmeleri, Chainlink ve <a href="https://build.avax.network/explorer/fuji/c-chain/tx/0x8e6478688b9d3e9c0222181e303903e3606fba0714f276b5e41f321f7c55466e">bir Boundless turu</a>.</p>
-        <p><b>Taslak:</b> Demo ajanı betikle çalışır, satıcı hizmeti sabit yanıt verir. Fuji’de getiri <em>%0</em>.</p>
+        <p><b>Taslak:</b> Demo ajanı betikle çalışır, satıcı hizmeti sabit yanıt verir. Fuji’de faizin borçlusu <em>demo hesabımız</em>.</p>
       </div>
     </article>
 
