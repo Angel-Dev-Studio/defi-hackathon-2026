@@ -556,5 +556,9 @@
       "want": "0xc3deEafb629d3c175dd0994685711549279d6ddC",
       "ok": true
     }
-  ]
+  ],
+  "priceGateFeed": "0x97FE42a7E96640D932bbc0e1580c73E705A8EB73",
+  "priceGateMaxDeviationBps": 200,
+  "priceGateMaxStaleness": 93600,
+  "priceGateTx": "0x9e013749a3b4813b55bd2c51b49d5b2b907f0b7a9906ec16b53679a73c0c03ca"
 }

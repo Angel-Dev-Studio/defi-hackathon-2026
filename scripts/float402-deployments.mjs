@@ -82,7 +82,7 @@ const SELECTORS = {};
 for (const sig of [
   "addKey(bytes32,bytes32)", "setOperational(address,bytes4,bool)", "setTargetAllowed(address,bool)", "setThresholds(uint256,uint256)",
   "unbrake(address)", "setAgent(address,(uint128,uint128,uint128,uint256))", "transferOwnership(address)", "schedule(address,uint256,bytes,bytes32,bytes32,uint256)",
-  "removeKey(bytes32,bytes32)", "setPeer(bytes32,address)", "setControlPlane(address)",
+  "removeKey(bytes32,bytes32)", "setPeer(bytes32,address)", "setControlPlane(address)", "setPriceGate(address,uint16,uint32)",
 ]) SELECTORS[cast("sig", sig)] = sig.split("(")[0];
 
 function stepLabel(tx) {
@@ -157,6 +157,16 @@ if (rpc) {
   check("treasury.receivables() == receivables", call(T, "receivables()(address)"), dep.Float402Receivables);
   const keys = BigInt(call(A, "keyCount()(uint256)"));
   check("approver.keyCount() >= critThreshold + 1 (one key may be lost)", keys >= 3n ? "true" : "false", "true");
+  // F-25 price gate: on a live chain (not the local rehearsal) the Chainlink USDC/USD gate must be set AND healthy;
+  // locally only when the deployments JSON records a feed (a mock feed would go stale under anvil time travel)
+  const wantFeed = dep.priceGateFeed && !/^0x0{40}$/i.test(dep.priceGateFeed) ? dep.priceGateFeed : null;
+  if (chainId !== 31337 || wantFeed) {
+    const gate = cast("call", T, "priceGate()(address,uint16,uint32)", "--rpc-url", rpc).split("\n").map((l) => l.trim().split(" ")[0]);
+    const zero = "0x0000000000000000000000000000000000000000";
+    check("price gate set (priceGate().feed" + (wantFeed ? " == recorded feed" : " != 0") + ")", wantFeed ? gate[0] : gate[0] === zero ? zero : "set", wantFeed ?? "set");
+    const [gateOk, gateDev] = cast("call", T, "priceGateStatus()(bool,uint256)", "--rpc-url", rpc).split("\n").map((l) => l.trim().split(" ")[0]);
+    check("price gate ok (priceGateStatus().ok; deviation " + gateDev + " bps, maxDeviationBps " + gate[1] + ", maxStaleness " + gate[2] + " s)", gateOk, "true");
+  }
   // K-06 control plane (F-08b deployments)
   const R = dep.Float402ControlReceiver;
   if (R) {

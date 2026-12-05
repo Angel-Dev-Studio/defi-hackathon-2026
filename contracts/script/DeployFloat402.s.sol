@@ -60,6 +60,8 @@ import {MockReputation} from "../test/float402/mocks/ReputationMocks.sol";
 ///                                           buys a receivable that is not due yet): e.g. 30 x 60 s = 30 minutes
 ///         The deployer is the treasuries' protocol role (msg.sender of their constructors). Fuji demo values: 30 / deployer /
 ///         1000 / 60 with TERM_DAYS 30 (a 30-day term that matures in 30 minutes).
+///         F-25 price gate (set at deploy while the deployer owns the treasury): PRICE_FEED_ADDRESS (default on Fuji: Chainlink
+///         USDC/USD 0x97FE…EB73; local: none), PRICE_GATE_DEVIATION_BPS (200), PRICE_GATE_STALENESS (93600 s = 24 h heartbeat + 2 h).
 ///         Usage: forge script script/DeployFloat402.s.sol --rpc-url <rpc> --broadcast
 ///         Then:  node scripts/float402-deployments.mjs <chainId>   (adds deploy tx hashes and writes the web/driver config)
 contract DeployFloat402 is Script {
@@ -68,6 +70,10 @@ contract DeployFloat402 is Script {
     address constant FUJI_USDC = 0x4B0a3494DfE605bEDD545c5c16e6282Ad79e562a; // hackathon USDC (6 decimals), the ProofVault asset
     address constant FUJI_ERC8004_REPUTATION = 0x8004B663056A597Dffe9eCcC1965A193B7388713;
     address constant TELEPORTER = 0x253b2784c75e510dD0fF1da844684a1aC0aa5fcf; // TeleporterMessenger v1 (Fuji C-Chain and our L1)
+    // Chainlink USDC/USD on Fuji (verified 5 Dec 2026: description "USDC / USD", 8 decimals, 24 h heartbeat, plan/raporlar/F-25.md)
+    address constant FUJI_USDC_USD_FEED = 0x97FE42a7E96640D932bbc0e1580c73E705A8EB73;
+    uint16 constant PRICE_GATE_DEVIATION_BPS = 200; // 2%, the same bound as the ProofVault reference-feed policy
+    uint32 constant PRICE_GATE_STALENESS = 93_600; // 26 h = the feed 24 h heartbeat + 2 h margin (fail-closed gate)
     address constant DEAD = 0x000000000000000000000000000000000000dEaD;
     string constant ORIGIN = "https://float402.app";
 
@@ -117,6 +123,9 @@ contract DeployFloat402 is Script {
         address feeRecipient;
         uint16 poolShareBps;
         uint32 termUnit;
+        address priceFeed; // zero = no price gate (local rehearsal default)
+        uint16 gateDeviationBps;
+        uint32 gateStaleness;
         uint32 termDays; // the term vendor's terms, in term days of termUnit seconds
     }
 
@@ -174,6 +183,9 @@ contract DeployFloat402 is Script {
         // K-06: the receiver becomes the treasury's tighten-only control plane (owner-only setter; the deployer is still the
         // owner here, the same setup phase as setRoles / setAgent; after the handoff it would be a critical approver call)
         o.treasury.setControlPlane(address(o.receiver));
+        // F-25: the price gate on the Chainlink USDC/USD feed, set while the deployer still owns the treasury (after the handoff
+        // it is a critical approver call). Local rehearsal: no feed, so no gate (anvil time travel would make a mock feed stale).
+        if (q.priceFeed != address(0)) o.treasury.setPriceGate(q.priceFeed, q.gateDeviationBps, q.gateStaleness);
         o.pool.setOperator(q.keeper);
         o.pool.setTreasury(address(o.treasury), true, q.maxExposure);
 
@@ -280,6 +292,10 @@ contract DeployFloat402 is Script {
         uint256 termDays = vm.envOr("TERM_DAYS", uint256(TERM_DAYS));
         require(termDays >= 1 && termDays <= 365, "TERM_DAYS: 1 .. 365");
         q.termDays = uint32(termDays);
+        // F-25: PRICE_FEED_ADDRESS (default: the Fuji Chainlink USDC/USD feed; local: none; 0x0 = no gate)
+        q.priceFeed = vm.envOr("PRICE_FEED_ADDRESS", q.local ? address(0) : FUJI_USDC_USD_FEED);
+        q.gateDeviationBps = uint16(vm.envOr("PRICE_GATE_DEVIATION_BPS", uint256(PRICE_GATE_DEVIATION_BPS)));
+        q.gateStaleness = uint32(vm.envOr("PRICE_GATE_STALENESS", uint256(PRICE_GATE_STALENESS)));
         q.feeRecipient = vm.envOr("FEE_RECIPIENT", q.deployer);
         if (q.feeRecipient == address(0)) q.feeRecipient = q.deployer;
     }
@@ -353,6 +369,14 @@ contract DeployFloat402 is Script {
         require(address(o.receiver.teleporter()) == q.teleporter, "receiver teleporter");
         require(o.receiver.peer() == address(0), "receiver peer must be unset at deploy");
         require(o.approver.isTargetAllowed(address(o.receiver)), "receiver not an approver target");
+        // F-25 price gate: wired AND healthy now (a stale or off-peg feed would stop every payment: fail-closed)
+        (address gateFeed, uint16 gateDev, uint32 gateStale) = o.treasury.priceGate();
+        require(gateFeed == q.priceFeed, "priceGate.feed");
+        if (q.priceFeed != address(0)) {
+            require(gateDev == q.gateDeviationBps && gateStale == q.gateStaleness, "priceGate params");
+            (bool gateOk,) = o.treasury.priceGateStatus();
+            require(gateOk, "priceGateStatus not ok: the feed is stale, broken or off peg");
+        }
         // K-07
         require(o.treasury.protocol() == q.deployer, "treasury.protocol() != deployer");
         require(o.treasury.feeBps() == q.feeBps, "treasury.feeBps");
@@ -404,6 +428,10 @@ contract DeployFloat402 is Script {
         vm.serializeUint(k, "poolSeed", q.seed);
         vm.serializeUint(k, "treasuryFund", q.fund);
         vm.serializeUint(k, "termDays", q.termDays);
+        // F-25 price gate (zero feed = none)
+        vm.serializeAddress(k, "priceGateFeed", q.priceFeed);
+        vm.serializeUint(k, "priceGateMaxDeviationBps", q.gateDeviationBps);
+        vm.serializeUint(k, "priceGateMaxStaleness", q.gateStaleness);
         // K-07: one term day lasts termUnit seconds (86400 = real days); fee/share in basis points
         vm.serializeUint(k, "termUnit", q.termUnit);
         vm.serializeUint(k, "feeBps", q.feeBps);
