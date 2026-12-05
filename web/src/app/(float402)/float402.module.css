@@ -1132,3 +1132,19 @@
 .intro-link:hover{color:var(--ink-2)}
 .intro-link:focus-visible{outline:3px solid var(--ink);outline-offset:2px;border-radius:.25rem}
 .intro-link span{margin-left:.35em;text-decoration:none}
+
+/* panel-fix */
+/* treasury numbers are never a scroll box: overflow-x:auto turned overflow-y to auto too, and the 1.08em digit strips of
+   .roll are taller than the line, so Windows drew a vertical scrollbar next to the total ("99.89") */
+.t-coll .hero-n .roll,.collateral-legend dd b{overflow:visible}
+/* "Today, on-chain" list: scrolls inside its panel (wheel, touch, keyboard) with no visible scrollbar; while more rows are
+   below, the bottom edge fades (scroll-driven, so the fade is gone at the end and when nothing overflows) */
+.alog{overflow-y:auto;scrollbar-width:none}
+.alog::-webkit-scrollbar{display:none}
+@keyframes alogFade{
+  0%,96%{-webkit-mask-image:linear-gradient(#000 calc(100% - 2.4rem),transparent);mask-image:linear-gradient(#000 calc(100% - 2.4rem),transparent)}
+  100%{-webkit-mask-image:none;mask-image:none}
+}
+@supports (animation-timeline:scroll()){
+  .alog{animation-name:alogFade;animation-duration:auto;animation-timing-function:linear;animation-fill-mode:both;animation-timeline:scroll(self)}
+}
