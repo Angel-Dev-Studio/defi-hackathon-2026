@@ -125,6 +125,27 @@ Earlier run (historical, Fuji v2 treasury `0xcdd6ce42…d1f0`): its matured rece
 | **Delivery to C-Chain** | Not shown: the order is signed and recorded on the L1, but delivery to C-Chain over ICM did not work. The L1's single validator runs on the Builder Console managed-node service, and no signature aggregator can reach it. On 5 Dec at 04:06 a hackathon mentor wrote in the participants' group that the console's managed-node service was failing on the service side, not because of the teams' setups. Measured: the public signature aggregation API answered HTTP 500 for our L1 on every attempt (4 and 5 Dec, last at 08:22). Ava Labs' own signature aggregator (`icm-services`, checksum verified; 0.6.1 at 07:00, 0.5.4 for macOS at 08:24) signs a Fuji C-Chain message in under a second and a message from another L1 (Dispatch to Fuji, BLS signature valid), but reaches 0 of 100 stake on our L1 (the validator is not visible to any Fuji peer, and five other single-validator managed L1s created on 4-5 Dec show the same); the managed node's own Warp signature API is disabled (`-32601`). So no ICM signature can exist yet. The relayer accepts `AGGREGATOR_URL` for this aggregator. On C-Chain the same freeze is done by the passkey owner, and nothing waits on the L1. |
 | **Status** | Chain live (RPC answers chain ID 161901). Control-plane contracts built and tested (62 tests, `K7_ControlPlane.t.sol`, mock Teleporter). A real L1 order transaction is listed above and `l1Bonus` is `true` in `hackathon.json`. Wallet-less passkey relay is live on float402.vercel.app (`/api/relay/fuji`, `/api/relay/l1`): relayers pay gas only, the approver and governor verify the passkey on chain. |
 
+#### Account abstraction (AA) and ERC-4337
+
+What we have today works like account abstraction: the CFO signs an L1 order with a phone passkey (P-256), the governor verifies that signature on chain with the P-256 precompile at `0x100` (active on our L1; measured with `eth_call` on 5 Dec 2026), the user holds no wallet and no gas token (our allow-listed relayer pays the gas), and replay is blocked by a nonce plus a chain ID and governor address bound into the signed challenge.
+
+It is **not ERC-4337**:
+- There is no standard `IAccount` / `UserOperation` interface and no EntryPoint; the governor has its own `submit(target, data, auth)`.
+- It is not a general-purpose account: it can only send policy orders.
+- There is no paymaster: the relayer pays from its own balance, with no on-chain accounting.
+- Gas fields are not part of the signature.
+- There is no counterfactual account address.
+
+What we measured on the L1 on 5 Dec 2026 (read-only calls to the managed RPC):
+- The P-256 precompile `0x100` is active (valid vector returns 1, invalid returns empty).
+- `debug_traceCall` and the other `debug_*` methods are disabled, so a standard ERC-4337 bundler could not apply its validation rules (ERC-7562) here. `eth_call` with state override works.
+- EIP-7702 is not active: an `authorizationList` is ignored and there is no `pragueTime` in the chain config. Avalanche's ACP-209 is still "Proposed".
+- No EntryPoint (v0.6 to v0.9) is deployed on the L1, and the canonical CREATE2 deployer is missing, so the canonical addresses are not reachable.
+- The contract-deployer allow-list checks `tx.origin`, so a bundler creating accounts through `initCode` would need the deployer role, or the account must be created beforehand.
+- The FeeManager precompile is not enabled at genesis; adding it needs a network upgrade that the managed node does not let us do. We do not need it: the deployer is NativeMinter admin and the minimum base fee is 1 gwei.
+
+Next step (not built): an ERC-4337 account on the L1 with a self-bundler and a paymaster.
+
 ## 4. Built at the event
 
 - **First commit of the project:** 4 Dec 2026, 12:3x Istanbul (UTC+3), commit `6d5cda6`; everything before it is the unmodified template. The first hours produced a LienLink prototype (still in the repo, not part of the product); ProofVault was chosen at 16:59 on 4 Dec; Float402 was built on top of it from about 23:55 the same night (decision recorded in the team log).
@@ -365,6 +386,8 @@ Fuji deployment and the live demo follow the runbook `plan/kartlar/F-08.md` (dep
 - Development-only mock dataset in the web panel (`npm run dev` with `?mock=1`), always labeled "Mock data · not on chain"; the production build contains none (`npm run check:no-mock`).
 
 **Known limitations:** no external audit; not tested on mainnet with real USDC; vendors that do not ask for a reservation can still see the same free funds at the same moment (a released reservation does not refund the agent's buckets); an LP cannot withdraw its share of open receivables during a timelock delay; the setup key stays registered after deployment until two passkeys remove it; x402 vendors that accept Float402 receipts are few today, which is why the demo uses our own proxy.
+
+**Account abstraction:** the wallet-less passkey relay does the job of account abstraction but is not ERC-4337 (no EntryPoint, UserOperation, bundler or paymaster); EIP-7702 is not active on our L1 and standard bundlers cannot run there because `debug_traceCall` is disabled on the managed RPC (measured 5 Dec 2026, section 3.3). An ERC-4337 account with a self-bundler and a paymaster is a next step, not built.
 
 **Revenue model (the first two streams are in the code and deployed on Fuji; the third is planned):**
 
