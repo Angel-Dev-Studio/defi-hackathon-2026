@@ -12,6 +12,14 @@
 // Steps: narration -> TTS (edge-tts) -> measure -> record (Playwright, system Chrome) -> ffmpeg assembly -> duration gate (<=150 s).
 // Tools live OUTSIDE the repo: %LOCALAPPDATA%/float402-video-tools (override: F402_VIDEO_TOOLS) holds playwright-core and a uv venv
 // with edge-tts. See plan/raporlar/F-11.md for the one-time setup. Needs ffmpeg/ffprobe on PATH and Chrome or Edge.
+// Mac (card F-35): F402_VIDEO_TOOLS=<dir>; F402_PLAYWRIGHT=<dir with node_modules/playwright-core> overrides where playwright-core
+//   comes from; <tools>/ms-playwright (if present) becomes PLAYWRIGHT_BROWSERS_PATH; with no Chrome/Edge the script falls back to
+//   Playwright's own chromium (F402_BROWSER_CHANNEL=chromium skips the Chrome/Edge tries). The system TTS fallback is `say` on Mac.
+//   When ffmpeg has no drawtext/subtitles filters (Homebrew's slim build), the cards and subtitles are rendered by the browser as
+//   PNGs and overlaid (F402_TEXT_RENDER=browser|ffmpeg forces one way).
+// Texts (F-35): the narrator READS hazirlik/VIDEO-OKUMA.md (Turkish; plain lines under '## Sahne N'; --read-md <path>) -> teleprompter,
+//   TTS rehearsal, pause matching. SUBTITLES are the English '> ' lines of hazirlik/FLOAT402-VIDEO.md, shown in written form (402,
+//   Float402, ERC-8004). Fallback copies of both live in scenes.json.
 /* global process, console, setTimeout */
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
@@ -43,6 +51,7 @@ const outPath = resolve(opt("--out", join(outDir, mock ? "float402-rehearsal-moc
 const work = join(outDir, "video-work");
 const liveDemo = opt("--live-demo", baseUrl.includes("localhost") ? "(set --live-demo <url>)" : baseUrl);
 const videoMd = resolve(opt("--video-md", join(repo, "../hazirlik/FLOAT402-VIDEO.md")));
+const readMd = resolve(opt("--read-md", join(repo, "../hazirlik/VIDEO-OKUMA.md")));
 const manifest = JSON.parse(readFileSync(join(here, "scenes.json"), "utf8"));
 const FPS = 30;
 const W = 1280;
@@ -52,6 +61,8 @@ const H = 720;
 const toolsDir = process.env.F402_VIDEO_TOOLS ?? join(process.env.LOCALAPPDATA ?? join(homedir(), ".cache"), "float402-video-tools");
 const venvBin = join(toolsDir, ".venv", process.platform === "win32" ? "Scripts" : "bin");
 const edgeTts = join(venvBin, process.platform === "win32" ? "edge-tts.exe" : "edge-tts");
+const pwDir = process.env.F402_PLAYWRIGHT ?? toolsDir;
+if (!process.env.PLAYWRIGHT_BROWSERS_PATH && existsSync(join(toolsDir, "ms-playwright"))) process.env.PLAYWRIGHT_BROWSERS_PATH = join(toolsDir, "ms-playwright");
 function run(cmd, args, o = {}) {
   const r = spawnSync(cmd, args, { encoding: "utf8", maxBuffer: 1 << 28, ...o });
   if (r.error) fail(`${cmd}: ${r.error.message}`);
@@ -89,14 +100,42 @@ function extractNarrations(md) {
   }
   return found;
 }
+// Reading script (VIDEO-OKUMA.md): every plain text line under a '## Sahne N' / '## Scene N' heading; skips '*(...)*' stage notes.
+function extractReading(md) {
+  const found = {};
+  let cur = 0;
+  for (const raw of md.split(String.fromCharCode(10)).map((l) => l.replace(/\r$/, ""))) {
+    const head = raw.match(/^\s*#{1,6}\s*(?:scene|sahne)\s*(\d)/i);
+    if (head) { cur = Number(head[1]); continue; }
+    if (/^\s*#/.test(raw)) { cur = 0; continue; }
+    const line = raw.trim();
+    if (!cur || !line || /^\*?\(.*\)\*?$/.test(line) || /^[|>-]/.test(line)) continue;
+    found[cur] = `${found[cur] ?? ""} ${line.replace(/[*_`]/g, "")}`.trim();
+  }
+  return found;
+}
+// subtitles show the written form, the script spells out how to say it
+const written = (s) => s.replace(/Float four-oh-two/gi, "Float402").replace(/four-oh-two/gi, "402").replace(/E-R-C eighty-oh-four/gi, "ERC-8004").replace(/E-R-C/g, "ERC");
 let fromMd = {};
 if (existsSync(videoMd)) fromMd = extractNarrations(readFileSync(videoMd, "utf8"));
 else log(`note: ${videoMd} not found, using manifest narration`);
+let fromRead = {};
+if (existsSync(readMd)) fromRead = extractReading(readFileSync(readMd, "utf8"));
+else log(`note: ${readMd} not found, using manifest reading text`);
 const scenes = manifest.scenes.map((s, i) => {
   const md = fromMd[i + 1];
-  return { ...s, narration: (md ?? s.narration).replace(/\s+/g, " ").trim(), narrationSource: md ? "FLOAT402-VIDEO.md" : "scenes.json (fallback)" };
+  const rd = fromRead[i + 1] ?? s.reading ?? null;
+  const narration = (md ?? s.narration).replace(/\s+/g, " ").trim();
+  return {
+    ...s,
+    narration,
+    subtitle: written(narration),
+    reading: (rd ?? narration).replace(/\s+/g, " ").trim(),
+    narrationSource: md ? "FLOAT402-VIDEO.md" : "scenes.json (fallback)",
+    readingSource: fromRead[i + 1] ? "VIDEO-OKUMA.md" : s.reading ? "scenes.json (fallback)" : "subtitle text",
+  };
 });
-for (const s of scenes) log(`${s.id}: narration from ${s.narrationSource} (${s.narration.split(" ").length} words)`);
+for (const s of scenes) log(`${s.id}: read text from ${s.readingSource} (${s.reading.split(" ").length} words), subtitles from ${s.narrationSource} (${s.narration.split(" ").length} words)`);
 
 // ---------- explorer resolution ----------
 function loadJson(p) {
@@ -127,7 +166,7 @@ function contractAddress(name) {
 }
 function resolveExplorer(e) {
   if (e.kind === "tx") {
-    const hit = txs.find((t) => t.step === e.step && (!e.whatIncludes || String(t.what).includes(e.whatIncludes)));
+    const hit = txs.find((t) => t.step === e.step && (!e.whatIncludes || String(t.what).includes(e.whatIncludes)) && (!e.hashPrefix || String(t.txHash).startsWith(e.hashPrefix)));
     return hit?.txHash ? `${manifest.explorerBase}/tx/${hit.txHash}` : null;
   }
   const a = contractAddress(e.contract);
@@ -155,7 +194,10 @@ for (const s of scenes) {
         continue;
       }
       kept.push({ ...shot, url: u });
-    } else kept.push({ ...shot, url: baseUrl + shot.route + (mock ? "?mock=1" : "") });
+    } else {
+      const [path, hash] = shot.route.split("#");
+      kept.push({ ...shot, url: baseUrl + path + (mock ? "?mock=1" : "") + (hash ? `#${hash}` : "") });
+    }
   }
   s.shots = kept;
 }
@@ -164,7 +206,8 @@ if (planOnly) {
   process.exit(0);
 }
 
-const words = (s) => s.narration.split(" ").length;
+const words = (s) => s.reading.split(" ").length; // what is SAID drives timing
+const WPS = manifest.readWordsPerSec ?? 2.6; // calm read speed of the reading text (Turkish TTS measured 1.6 words/s, 5 Dec)
 function chunks(text) {
   const out = [];
   for (const sent of text.match(/[^.!?]+[.!?]?/g)?.map((x) => x.trim()).filter(Boolean) ?? []) {
@@ -181,23 +224,25 @@ function chunks(text) {
 }
 // ---------- teleprompter (always regenerated: it follows FLOAT402-VIDEO.md) ----------
 {
+  const totalWords = scenes.reduce((a, x) => a + words(x), 0);
   const md = [
-    "# Float402 demo video: teleprompter",
+    "# Float402 demo video: teleprompter (okuma metni)",
     "",
-    "Generated by `scripts/video/make-video.mjs` from the narration in `hazirlik/FLOAT402-VIDEO.md` (fallback: `scenes.json`). Do not edit by hand.",
+    "Generated by `scripts/video/make-video.mjs` from `hazirlik/VIDEO-OKUMA.md` (what you read, Turkish) and `hazirlik/FLOAT402-VIDEO.md` (English subtitles). Fallback: `scenes.json`. Do not edit by hand.",
     "",
-    "How to record: play the silent video (`out/float402-demo-silent.mp4`) beside this page, read the lines below at a calm pace, one take for the whole video (phone voice memo is fine), pause about one second between scenes. Then: `node scripts/video/make-video.mjs --base-url <url> --voice <your-file>`.",
+    `Nasıl kaydedilir: iPhone **Ses Kayıtları** (Voice Memos), sessiz oda, telefon ağızdan ~20 cm. Aşağıdaki satırları sakin ve net, **tek seferde** oku; sahneler arasında **2 saniye sus** (sahne geçişi bu sessizlikten bulunur). Toplam ${totalWords} kelime, sakin hızda yaklaşık ${Math.round(totalWords / WPS)} sn + 3 × 2 sn ara. Hata yaparsan durma, cümleyi baştan tekrar oku ve devam et (ya da baştan al). Dosyayı (m4a) AirDrop ile Mac'e gönder; sonra: \`node scripts/video/make-video.mjs --base-url <url> --voice <dosya.m4a>\`.`,
+    "Okunuşlar: \"Float dört yüz iki\", \"E-R-C sekiz bin dört\", \"passkey\" = \"paskiy\".",
     "",
   ];
   let at = manifest.cards.title.seconds;
   for (const [i, sc] of scenes.entries()) {
-    const est = words(sc) / 2.6;
-    md.push(`## Scene ${i + 1}: ${sc.title}`, "", `- Starts at about ${Math.floor(at / 60)}:${String(Math.round(at % 60)).padStart(2, "0")} in the video (after the 2 s title card); target ${sc.targetSec} s; your script is ${words(sc)} words, about ${est.toFixed(0)} s at a calm pace.`, `- On screen: ${sc.onScreen ?? sc.shots.map((x) => x.route ?? x.explorer?.label).join(" -> ")}`, "", "Read aloud:", "");
-    for (const line of chunks(sc.narration)) md.push(`> ${line}`);
-    md.push("");
-    at += Math.max(sc.targetSec, est + 1.2);
+    const est = words(sc) / WPS;
+    md.push(`## Sahne ${i + 1}: ${sc.title}`, "", `- Videoda yaklaşık ${Math.floor(at / 60)}:${String(Math.round(at % 60)).padStart(2, "0")}'da başlar; ${words(sc)} kelime, sakin hızda ~${est.toFixed(0)} sn.`, `- Ekranda: ${sc.onScreen ?? sc.shots.map((x) => x.route ?? x.explorer?.label).join(" -> ")}`, "", "Sesli oku:", "");
+    for (const line of sc.reading.match(/[^.!?;]+[.!?;]?["”]?/g)?.map((x) => x.trim()).filter(Boolean) ?? [sc.reading]) md.push(`> ${line}`);
+    md.push("", i < scenes.length - 1 ? "*(2 saniye sus)*" : "*(son: 1 saniye bekle, kaydı durdur)*", "");
+    at += Math.max(sc.targetSec, est + 2);
   }
-  md.push("Total limit: 2:30 including the title and end cards (5 s). If you run long, the script stops with an error instead of producing a too-long video.", "");
+  md.push("Toplam sınır 2:30 (başlık ve kapanış kartları 5 sn dahil). Aşılırsa betik video üretmek yerine hata verip durur.", "");
   writeFileSync(join(here, "teleprompter.md"), md.join("\n"), "utf8");
 }
 // ---------- voice timeline ----------
@@ -220,7 +265,14 @@ function tts(text, file) {
   if (!flag("--sapi") && existsSync(edgeTts)) {
     const r = run(edgeTts, ["--file", txt, "--voice", opt("--tts-voice", manifest.voice), `--rate=${manifest.voiceRate}`, "--write-media", file]);
     if (r.status === 0 && existsSync(file)) return;
-    log(`edge-tts failed (${(r.stderr || "").trim().split(String.fromCharCode(10)).pop()}), falling back to Windows SAPI`);
+    log(`edge-tts failed (${(r.stderr || "").trim().split(String.fromCharCode(10)).pop()}), falling back to the system voice`);
+  }
+  if (process.platform === "darwin") {
+    const aiff = file.replace(/\.mp3$/, ".aiff");
+    const r = run("say", [...(manifest.sayVoice ? ["-v", manifest.sayVoice] : []), "-o", aiff, "-f", txt]);
+    if (r.status !== 0) fail(`no TTS available: ${r.stderr}`);
+    ff(["-i", aiff, file]);
+    return;
   }
   const wav = file.replace(/\.mp3$/, ".wav");
   const ps = `Add-Type -AssemblyName System.Speech; $s=New-Object System.Speech.Synthesis.SpeechSynthesizer; $s.SetOutputToWaveFile('${wav}'); $s.Speak([IO.File]::ReadAllText('${txt}')); $s.Dispose()`;
@@ -233,7 +285,8 @@ if (mode === "voice") {
   voicePath = join(work, "voice.wav");
   // trim leading/trailing silence (areverse trick), then loudness-normalize; any input rate/format is resampled to 48 kHz mono
   const trim = "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.05";
-  ff(["-i", resolve(voiceIn), "-af", `${trim},areverse,${trim},areverse,loudnorm=I=-16:TP=-1.5:LRA=11`, "-ar", "48000", "-ac", "1", voicePath], work);
+  // m4a (iPhone Voice Memos: AAC or ALAC), mp3, wav, ... all go through ffmpeg; -vn drops a cover image some apps embed
+  ff(["-i", resolve(voiceIn), "-vn", "-af", `highpass=f=70,${trim},areverse,${trim},areverse,loudnorm=I=-16:TP=-1.5:LRA=11`, "-ar", "48000", "-ac", "1", voicePath], work);
   voiceDur = duration(voicePath);
   const m = opt("--marks", null);
   if (m) {
@@ -257,7 +310,9 @@ if (mode === "voice") {
     for (let i = 0; i < scenes.length - 1; i++) {
       cum += words(scenes[i]);
       const want = (cum / totalW) * voiceDur;
-      const best = sil.filter((x) => x.s > marks[marks.length - 1] + 4).sort((x, y) => Math.abs((x.s + x.e) / 2 - want) - Math.abs((y.s + y.e) / 2 - want))[0];
+      // the reader is asked for a 2 s pause between scenes: a pause of 1.2 s or more wins over a nearer short breath
+      const score = (x) => Math.abs((x.s + x.e) / 2 - want) - (x.e - x.s >= 1.2 ? voiceDur * 0.08 : 0);
+      const best = sil.filter((x) => x.s > marks[marks.length - 1] + 4).sort((x, y) => score(x) - score(y))[0];
       if (!best || Math.abs((best.s + best.e) / 2 - want) > voiceDur * 0.2) {
         log(`WARNING: no clear pause near ${want.toFixed(1)} s for scene ${i + 2}; using the word-count estimate. Pass --marks to fix.`);
         marks.push(Number(want.toFixed(2)));
@@ -271,7 +326,7 @@ if (mode === "voice") {
   let cum = 0;
   for (const [i, s] of scenes.entries()) {
     const mp3 = join(work, `a${i + 1}.mp3`);
-    tts(s.narration, mp3);
+    tts(s.reading, mp3);
     const wav = join(work, `a${i + 1}.wav`);
     ff(["-i", mp3, "-af", `apad=pad_dur=${i < scenes.length - 1 ? GAP : 0}`, "-ar", "48000", "-ac", "1", wav], work);
     marks.push(i ? Number((cum - GAP / 2).toFixed(2)) : 0);
@@ -286,7 +341,7 @@ if (mode === "voice") {
 }
 for (const [i, s] of scenes.entries()) {
   if (mode === "silent") {
-    const est = words(s) / 2.6; // rough read time, only used to avoid a scene shorter than its own script
+    const est = words(s) / WPS; // rough read time, only used to avoid a scene shorter than its own script
     s.dur = Math.max(s.targetSec, Math.ceil((est + LEAD + TAIL) * 10) / 10);
     s.speech = est;
     s.voiceStart = 0;
@@ -310,26 +365,42 @@ if (projected > manifest.maxTotalSec) fail(`projected ${projected.toFixed(1)} s 
 // ---------- record ----------
 let chromium;
 try {
-  chromium = createRequire(join(toolsDir, "x.js"))("playwright-core").chromium;
+  chromium = createRequire(join(pwDir, "x.js"))("playwright-core").chromium;
 } catch {
-  fail(`playwright-core not found in ${toolsDir} (npm i playwright-core there; see plan/raporlar/F-11.md)`);
+  fail(`playwright-core not found in ${pwDir} (npm i playwright-core there, or set F402_PLAYWRIGHT; see plan/raporlar/F-11.md / F-35.md)`);
 }
 const HIDE_DEV_UI = "nextjs-portal,[data-nextjs-toast],[data-next-badge-root]{display:none!important}";
 const HL = "outline:3px solid #ff7a1a!important;outline-offset:6px!important;border-radius:14px;transition:outline-color .3s";
 async function act(page, a) {
   if (a.do === "highlight") {
-    await page.evaluate(({ key, css }) => {
+    const ok = await page.evaluate(({ sel, css }) => {
       document.querySelectorAll("[data-f402-hl]").forEach((e) => { e.style.cssText = e.getAttribute("data-f402-hl"); e.removeAttribute("data-f402-hl"); });
-      const el = document.querySelector(`[data-beat-key="${key}"]`);
-      if (!el) return;
+      const el = document.querySelector(sel);
+      if (!el) return false;
       el.scrollIntoView({ block: "nearest", behavior: "smooth" });
       el.setAttribute("data-f402-hl", el.style.cssText);
       el.style.cssText += `;${css}`;
-    }, { key: a.key, css: HL });
+      return true;
+    }, { sel: a.selector ?? `[data-beat-key="${a.key}"]`, css: HL });
+    if (!ok) throw new Error(`highlight target ${a.selector ?? a.key} not on the page`);
+  } else if (a.do === "scroll" && a.to) {
+    const ok = await page.evaluate(({ to, offset }) => {
+      const el = document.querySelector(to);
+      if (!el) return false;
+      window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY + offset, behavior: "smooth" });
+      return true;
+    }, { to: a.to, offset: a.offset ?? 0 });
+    if (!ok) throw new Error(`scroll target ${a.to} not on the page`);
   } else if (a.do === "scroll") await page.evaluate((y) => window.scrollTo({ top: y, behavior: "smooth" }), a.y);
   else if (a.do === "click") await page.click(a.selector, { timeout: 3000 });
 }
-const browser = await chromium.launch({ channel: process.env.F402_BROWSER_CHANNEL ?? "chrome", headless: true }).catch(async () => chromium.launch({ channel: "msedge", headless: true }));
+// system Chrome, then Edge, then Playwright's own chromium (Mac without Chrome/Edge); F402_BROWSER_CHANNEL=chromium (or empty) skips to it
+const channel = process.env.F402_BROWSER_CHANNEL ?? "chrome";
+const ownChromium = () => chromium.launch({ headless: true }).catch((e) => fail(`no browser: Chrome, Edge and Playwright's chromium all failed (${e.message.split("\n")[0]}); run \`npx playwright-core install chromium-headless-shell\` in ${pwDir}`));
+const browser = !channel || channel === "chromium"
+  ? await ownChromium()
+  : await chromium.launch({ channel, headless: true }).catch(() => chromium.launch({ channel: "msedge", headless: true })).catch(ownChromium);
+log(`browser: ${browser.browserType().name()} ${browser.version()}`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function settle(page) {
   await page.addStyleTag({ content: HIDE_DEV_UI }).catch(() => {});
@@ -376,7 +447,7 @@ for (const [i, s] of scenes.entries()) {
   s.raw = join(dir, webm);
   log(`${s.id}: recorded (${duration(s.raw).toFixed(1)} s raw, offset ${s.offset.toFixed(1)} s)`);
 }
-await browser.close();
+// (the browser stays open: it may render the cards and subtitles below; closed at the end)
 
 // ---------- subtitles ----------
 const t = (x) => {
@@ -384,31 +455,54 @@ const t = (x) => {
   const p = (n, w = 2) => String(n).padStart(w, "0");
   return `${p(Math.floor(ms / 3600000))}:${p(Math.floor(ms / 60000) % 60)}:${p(Math.floor(ms / 1000) % 60)},${p(ms % 1000, 3)}`;
 };
-const srtLines = (s, off) => {
-  const cs = chunks(s.narration);
+// English subtitle chunks spread over the scene's voice window by length (the voice may be Turkish: no word-level alignment)
+const subCues = (s) => {
+  const cs = chunks(s.subtitle);
   const chars = cs.reduce((a, c) => a + c.length, 0);
   let at = s.voiceStart;
   const span = s.voiceEnd - s.voiceStart - 0.2;
-  return cs.map((c, n) => {
+  return cs.map((c) => {
     const d = (span * c.length) / chars;
-    const row = `${n + 1}\n${t(at + off)} --> ${t(at + d + off)}\n${c}\n`;
+    const cue = { a: at, b: at + d, text: c };
     at += d;
-    return row;
+    return cue;
   });
 };
+const srtLines = (s, off) => subCues(s).map((c, n) => `${n + 1}\n${t(c.a + off)} --> ${t(c.b + off)}\n${c.text}\n`);
 
 // ---------- assemble ----------
-const font = process.platform === "win32" ? "C\\:/Windows/Fonts/arialbd.ttf" : "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf";
+const font = process.platform === "win32" ? "C\\:/Windows/Fonts/arialbd.ttf" : process.platform === "darwin" ? "/System/Library/Fonts/Supplemental/Arial Bold.ttf" : "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf";
+const ffFilters = run("ffmpeg", ["-hide_banner", "-filters"]).stdout ?? "";
+const ffText = ["drawtext", "subtitles"].every((n) => new RegExp(`\\s${n}\\s`).test(ffFilters));
+const textMode = process.env.F402_TEXT_RENDER ?? (ffText ? "ffmpeg" : "browser");
+log(`text rendering: ${textMode}${ffText ? "" : " (this ffmpeg has no drawtext/subtitles filters)"}`);
 const STAMP = "REHEARSAL - MOCK DATA";
 writeFileSync(join(work, "stamp.txt"), STAMP, "utf8");
-const stampFilter = mock ? `,drawbox=x=0:y=0:w=iw:h=44:color=0xd00000@0.92:t=fill,drawtext=fontfile='${font}':textfile=stamp.txt:fontcolor=white:fontsize=30:x=(w-text_w)/2:y=7,drawbox=x=0:y=ih-44:w=iw:h=44:color=0xd00000@0.92:t=fill,drawtext=fontfile='${font}':textfile=stamp.txt:fontcolor=white:fontsize=30:x=(w-text_w)/2:y=h-37` : "";
+const stampFilter = mock && textMode === "ffmpeg" ? `,drawbox=x=0:y=0:w=iw:h=44:color=0xd00000@0.92:t=fill,drawtext=fontfile='${font}':textfile=stamp.txt:fontcolor=white:fontsize=30:x=(w-text_w)/2:y=7,drawbox=x=0:y=ih-44:w=iw:h=44:color=0xd00000@0.92:t=fill,drawtext=fontfile='${font}':textfile=stamp.txt:fontcolor=white:fontsize=30:x=(w-text_w)/2:y=h-37` : "";
 const ENC = ["-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-r", String(FPS), "-an"];
 const style = "FontName=Arial,FontSize=9,Bold=1,PrimaryColour=&HFFFFFF&,OutlineColour=&H1A1A1A&,BackColour=&H80000000&,BorderStyle=4,Outline=1,Shadow=0,MarginV=" + (mock ? 22 : 10) + ",Alignment=2";
 const parts = [];
 const globalSrt = [];
 let clock = 0;
 
-function card(name, sec, lines) {
+// browser text renderer: 1280x720 PNG frames (opaque cards, transparent subtitle/stamp layers) for ffmpeg's overlay filter
+let pngPage = null;
+const esc = (x) => String(x).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const band = (pos) => `<div style="position:absolute;left:0;right:0;${pos}:0;height:44px;background:rgba(208,0,0,.92);color:#fff;font-size:30px;line-height:44px;text-align:center">${STAMP}</div>`;
+async function png(file, html, transparent) {
+  if (!pngPage) pngPage = await (await browser.newContext({ viewport: { width: W, height: H } })).newPage();
+  await pngPage.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;width:${W}px;height:${H}px;overflow:hidden;background:${transparent ? "transparent" : "#0b2d3f"};font-family:Arial,Helvetica,sans-serif;font-weight:700}</style></head><body>${html}</body></html>`);
+  await pngPage.screenshot({ path: join(work, file), omitBackground: transparent });
+  return file;
+}
+
+async function card(name, sec, lines) {
+  if (textMode === "browser") {
+    const html = lines.map((l) => `<div style="position:absolute;left:0;right:0;top:${l.y}px;text-align:center;font-size:${l.size}px;line-height:1;color:${/^0x/.test(l.color) ? `#${l.color.slice(2)}` : l.color}">${esc(l.text)}</div>`).join("") + (mock ? band("top") + band("bottom") : "");
+    await png(`${name}.png`, html, false);
+    ff(["-loop", "1", "-framerate", String(FPS), "-i", `${name}.png`, "-t", String(sec), ...ENC, join(work, `${name}.mp4`)], work);
+    return join(work, `${name}.mp4`);
+  }
   lines.forEach((l, n) => writeFileSync(join(work, `${name}-${n}.txt`), l.text, "utf8"));
   const dt = lines.map((l, n) => `drawtext=fontfile='${font}':textfile=${name}-${n}.txt:fontcolor=${l.color}:fontsize=${l.size}:x=(w-text_w)/2:y=${l.y}`).join(",");
   ff(["-f", "lavfi", "-i", `color=c=0x0b2d3f:s=${W}x${H}:r=${FPS}:d=${sec}`, "-vf", `${dt}${stampFilter}`, "-t", String(sec), ...ENC, join(work, `${name}.mp4`)], work);
@@ -416,7 +510,7 @@ function card(name, sec, lines) {
 }
 const lime = "0xc5f04d";
 const tc = manifest.cards.title;
-parts.push(card("card-title", tc.seconds, [
+parts.push(await card("card-title", tc.seconds, [
   { text: tc.headline, color: lime, size: 96, y: 230 },
   { text: tc.sub, color: "white", size: 34, y: 360 },
   { text: tc.line, color: "0xb9c7d0", size: 24, y: 440 },
@@ -430,18 +524,34 @@ for (const [i, s] of scenes.entries()) {
     writeFileSync(join(work, `subs${n}.srt`), srtLines(s, 0).join("\n"), "utf8");
     globalSrt.push(...srtLines(s, clock));
   }
-  const vf = `fps=${FPS},scale=${W}:${H}:flags=lanczos,tpad=stop_mode=clone:stop_duration=6,trim=duration=${s.dur},setpts=PTS-STARTPTS${subs ? `,subtitles=subs${n}.srt:force_style='${style}'` : ""}${stampFilter}`;
+  const base = `fps=${FPS},scale=${W}:${H}:flags=lanczos,tpad=stop_mode=clone:stop_duration=6,trim=duration=${s.dur},setpts=PTS-STARTPTS`;
   const rel = (p) => p.replace(work + "\\", "").replace(work + "/", "");
-  ff(["-ss", s.offset.toFixed(2), "-i", rel(s.raw), "-vf", vf, "-t", String(s.dur), ...ENC, `scene${n}.mp4`], work);
+  if (textMode === "browser") {
+    const layers = [];
+    if (subs) {
+      for (const [k, c] of subCues(s).entries()) {
+        const f = await png(`sub${n}-${k}.png`, `<div style="position:absolute;left:0;right:0;bottom:${mock ? 56 : 24}px;text-align:center"><span style="display:inline-block;max-width:1140px;background:rgba(0,0,0,.66);color:#fff;font-size:25px;line-height:1.32;padding:5px 14px;border-radius:6px">${esc(c.text)}</span></div>`, true);
+        layers.push({ f, en: `between(t,${c.a.toFixed(2)},${c.b.toFixed(2)})` });
+      }
+    }
+    if (mock) layers.push({ f: await png(`stamp${n}.png`, band("top") + band("bottom"), true), en: null });
+    let fc = `[0:v]${base}[v0]`;
+    layers.forEach((l, k) => { fc += `;[v${k}][${k + 1}:v]overlay=0:0${l.en ? `:enable='${l.en}'` : ""}[v${k + 1}]`; });
+    ff(["-ss", s.offset.toFixed(2), "-i", rel(s.raw), ...layers.flatMap((l) => ["-i", l.f]), "-filter_complex", fc, "-map", `[v${layers.length}]`, "-t", String(s.dur), ...ENC, `scene${n}.mp4`], work);
+  } else {
+    const vf = `${base}${subs ? `,subtitles=subs${n}.srt:force_style='${style}'` : ""}${stampFilter}`;
+    ff(["-ss", s.offset.toFixed(2), "-i", rel(s.raw), "-vf", vf, "-t", String(s.dur), ...ENC, `scene${n}.mp4`], work);
+  }
   parts.push(join(work, `scene${n}.mp4`));
   clock += s.dur;
 }
 const ec = manifest.cards.end;
-parts.push(card("card-end", ec.seconds, [
+parts.push(await card("card-end", ec.seconds, [
   { text: ec.headline, color: lime, size: 80, y: 220 },
   { text: ec.repo, color: "white", size: 38, y: 345 },
   { text: ec.line.replace("{liveDemo}", liveDemo), color: "0xb9c7d0", size: 30, y: 420 },
 ]));
+await browser.close();
 
 mkdirSync(dirname(outPath), { recursive: true });
 writeFileSync(join(work, "list.txt"), parts.map((p) => `file '${p.replace(/\\/g, "/")}'`).join("\n"), "utf8");

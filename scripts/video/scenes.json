@@ -1,14 +1,16 @@
 {
-  "_readme": "Scene manifest for scripts/video/make-video.mjs. 'narration' is a FALLBACK copy: when hazirlik/FLOAT402-VIDEO.md carries narration for the scene (a '> ' blockquote under that scene's heading/list item, or a 'Narration:' / 'VO:' line) that text wins. 'targetSec' is the minimum scene length; the scene grows (last frame held / page keeps idling) when the speech is longer. Shots: 'route' is appended to --base-url (and '?mock=1' with --mock); 'weight' splits the scene time; actions run at 'at' (0..1 of the shot): highlight {key} outlines [data-beat-key=key] and scrolls it into view, scroll {y}, click {selector} (tab links only, never anything that sends a transaction). 'explorer' shots point at the Fuji explorer; they are resolved from contracts/deployments/43113-float402*.json (addresses) and a driver log (--txs, chainId 43113); shots that cannot be resolved are skipped.",
-  "voice": "en-US-AndrewNeural",
+  "_readme": "Scene manifest for scripts/video/make-video.mjs. Two texts per scene: 'reading' is what the narrator SAYS (Turkish, a FALLBACK copy of hazirlik/VIDEO-OKUMA.md, whose plain lines under '## Sahne N' win) and drives the teleprompter, the TTS rehearsal voice and the pause matching; 'narration' is the English SUBTITLE (a FALLBACK copy of the '> ' lines in hazirlik/FLOAT402-VIDEO.md, which win). 'targetSec' is the minimum scene length in the silent path only; with a voice the scene follows the voice. Shots: 'route' is appended to --base-url ('?mock=1' with --mock, placed before any '#hash'); 'weight' splits the scene time; actions run at 'at' (0..1 of the shot): highlight {key} outlines [data-beat-key=key] (or {selector}) and scrolls it into view, scroll {y} or {to: selector, offset}, click {selector} (tab links / disclosure only, never anything that sends a transaction). 'explorer' shots (none at the moment: snowscan renders blank and snowtrace/routescan block headless Chrome, checked 5 Dec) point at a Fuji explorer; they are resolved from contracts/deployments/43113-float402*.json (addresses) and a driver log (--txs, chainId 43113; pick a tx by step + whatIncludes or hashPrefix); shots that cannot be resolved are skipped.",
+  "voice": "tr-TR-AhmetNeural",
   "voiceRate": "+0%",
+  "sayVoice": "",
+  "readWordsPerSec": 1.6,
   "maxTotalSec": 150,
-  "explorerBase": "https://testnet.snowscan.xyz",
+  "explorerBase": "https://subnets-test.avax.network/c-chain",
   "cards": {
     "title": {
       "seconds": 2,
       "headline": "Float402",
-      "sub": "Collateral-backed credit and payments for AI agents",
+      "sub": "Your agents spend. Your capital keeps earning.",
       "line": "Angel Dev Studio  |  Avalanche DeFi Hackathon 2026  |  Fuji testnet"
     },
     "end": {
@@ -22,75 +24,104 @@
   "scenes": [
     {
       "id": "s1-card",
-      "onScreen": "Landing page (Give your agent a corporate card), then the Treasury panel: balances, ProofVault yield, the agent cards with budget and hourly limit.",
-      "title": "Issue the card: problem and setup",
-      "targetSec": 22,
-      "narration": "AI agents now spend money on their own, calling paid APIs with nobody watching. Writing the rule in the prompt is not enough. Float402 is a card network for agents. Our example company sets up its treasury: a budget for each agent, an hourly speed limit, and an approved vendor list. Idle funds keep earning yield in ProofVault.",
+      "onScreen": "Ana sayfa: başlık (hero), sonra rekabet kadranı 'Beyond payments. Built for capital.'; ardından /panel: ajan kartları (bütçe, saatlik/günlük limit, izinli satıcı) ve teminat (ProofVault'ta kazanan para).",
+      "title": "Kartı ver / Issue the card",
+      "targetSec": 24,
+      "reading": "Yapay zekâ ajanları artık API'lere kendi başına para ödüyor. Prompta yazılan kural, kontrol değildir. Float dört yüz iki: ajanların harcar, sermayen kazanmaya devam eder. Birinci adım: kartı ver. Şirket her ajana bütçe veriyor: saatlik ve günlük limit, izinli satıcılar. Arkadaki para ProofVault'ta getiri kazanıyor ve teminat oluyor.",
+      "narration": "AI agents now pay for APIs on their own. A rule in the prompt is not a control. Float four-oh-two: your agents spend, your capital keeps earning. Step one: issue the card. An example company gives each agent a budget, hourly and daily limits, and approved vendors. The money behind it keeps earning in ProofVault, as collateral.",
       "shots": [
-        { "route": "/", "weight": 1.2, "actions": [{ "at": 0.55, "do": "highlight", "key": "hero" }] },
+        {
+          "route": "/",
+          "weight": 1,
+          "actions": [
+            { "at": 0.05, "do": "highlight", "key": "hero" },
+            { "at": 0.5, "do": "scroll", "to": "#pos-title", "offset": -36 }
+          ]
+        },
         {
           "route": "/panel",
-          "weight": 1.8,
+          "weight": 1,
           "actions": [
-            { "at": 0.15, "do": "highlight", "key": "treasury-money" },
-            { "at": 0.6, "do": "highlight", "key": "agents" }
+            { "at": 0.12, "do": "highlight", "key": "agents" },
+            { "at": 0.62, "do": "highlight", "key": "treasury-money" }
           ]
         }
       ]
     },
     {
-      "id": "s2-pay-brake",
-      "onScreen": "Payments panel: the 402 -> signed receipt -> 200 OK stream and the speed meter / brake, then the Approvals screen (passkey), then the unbrake transaction on the Fuji explorer when available.",
-      "title": "Live payment and the brake",
-      "targetSec": 42,
-      "narration": "An agent calls an LLM API. Our vendor proxy answers four oh two: pay first. The agent signs a cumulative receipt, and the answer comes back. Each call settles off chain, so a payment is fast and nearly free. If the agent speeds past its limit, the brake on chain stops it. Only the CFO can release it, with a passkey, a fingerprint on their own device.",
+      "id": "s2-authorize-brake",
+      "onScreen": "/panel/payments: ödeme akışı (402 -> imzalı makbuz -> ödendi), birikimli makbuz, şu anki çağrı, 'Over the hourly limit, braked' satırı; sonra /panel/passkey: onaylar (operasyonel 1, kritik 2/4, 'Unbrake an agent: Executed').",
+      "title": "Onay ve fren / Authorize and brake",
+      "targetSec": 34,
+      "reading": "İkinci adım: onay ve fren. Ajan ücretli bir API'yi çağırıyor. Satıcı \"dört yüz iki, önce öde\" diyor. Ajan birikimli makbuz imzalıyor ve cevabı alıyor. Her çağrıya ayrı işlem yok. Satıcı isterse parayı önce zincirde ayırtıyor, sonra hizmet veriyor. Şimdi bir ajan kontrolden çıkıyor. Saatlik limit aşılınca sözleşme ödemiyor ve ajanı aynı işlemde frenliyor. Freni passkey açar; limit artırmak ve para çekmek iki onay ister.",
+      "narration": "Step two: authorize, and brake. The agent calls a paid API. Our vendor proxy answers four-oh-two: payment required. The agent signs a running-total receipt and gets the answer. No transaction per call. Before serving, a vendor can reserve the agent's money on chain. Now an agent runs away. The proxy refuses to serve it. Past the hourly limit, the contract pays nothing and brakes the agent in the same transaction. One passkey releases the brake. Raising a limit or moving money takes two.",
       "shots": [
         {
           "route": "/panel/payments",
-          "weight": 2.4,
+          "weight": 4.2,
           "actions": [
-            { "at": 0.1, "do": "highlight", "key": "receipt-stream" },
-            { "at": 0.55, "do": "highlight", "key": "speed-meter" }
+            { "at": 0.03, "do": "highlight", "selector": "section[aria-labelledby=l-cc]" },
+            { "at": 0.33, "do": "highlight", "selector": "[class*=_rcpt]" },
+            { "at": 0.55, "do": "highlight", "key": "receipt-stream" },
+            { "at": 0.72, "do": "highlight", "key": "speed-meter" },
+            { "at": 0.84, "do": "highlight", "selector": "li[class*=refused]" }
           ]
         },
-        { "route": "/panel/passkey", "weight": 1.4, "actions": [{ "at": 0.2, "do": "highlight", "key": "passkey" }] },
         {
-          "explorer": { "kind": "tx", "step": "unbrake", "label": "unbrake transaction" },
-          "weight": 0.8
+          "route": "/panel/passkey",
+          "weight": 0.9,
+          "actions": [
+            { "at": 0.12, "do": "highlight", "key": "passkey" }
+          ]
         }
       ]
     },
     {
-      "id": "s3-vendor",
-      "onScreen": "Vendor panel: one batch redemption, the receivable sold to the pool, the reputation entry; then the redemption transaction on the Fuji explorer when available.",
-      "title": "The vendor side",
-      "targetSec": 46,
-      "narration": "Now the vendor's side. The vendor redeems a hundred receipts in a single transaction, and the revenue lands in its own Float402 treasury. A term receivable becomes an ERC-721 token. The vendor sells it to the liquidity pool and is paid immediately. When it closes, a payment-backed score is written to ERC-8004.",
+      "id": "s3-settle",
+      "onScreen": "/panel/vendor: tek işlemde toplu tahsil (1 transaction), alacak satışı ve likidite havuzu ('Owner: timelock, 120 s delay'), vade kapanışı ve ERC-8004 kaydı.",
+      "title": "Takas ve erken ödeme / Settle and pay the vendor early",
+      "targetSec": 30,
+      "reading": "Üçüncü adım: takas ve erken ödeme. Satıcı bütün makbuzları tek işlemle tahsil ediyor. Vadeli satıcı bir alacak jetonu alıyor, havuza satıyor ve parasını bugün alıyor. Havuza para koyanlar iskontoyu kazanıyor. Havuz kuralları zaman kilidiyle değişir; para koyanlar önce çıkabilir. Zarar olursa orantılı paylaşılır, kimse önden kaçamaz. Ödeme geçmişi E-R-C sekiz bin dörde yazılır.",
+      "narration": "Step three: settle, and pay the vendor early. The vendor collects the whole batch in one transaction. A vendor on payment terms gets a receivable token, backed by locked company money. It sells that token to a liquidity pool and is paid today. Providers earn the discount. Pool rules change only through a public timelock, so providers can exit first. If collateral loses value, the loss is shared in proportion. Nobody exits first. At the due date, payment history goes to E-R-C eighty-oh-four.",
       "shots": [
         {
           "route": "/panel/vendor",
-          "weight": 3.4,
+          "weight": 1,
           "actions": [
-            { "at": 0.05, "do": "highlight", "key": "redeem-batch" },
-            { "at": 0.4, "do": "highlight", "key": "receivable" },
-            { "at": 0.75, "do": "highlight", "key": "reputation" }
+            { "at": 0.03, "do": "highlight", "key": "redeem-batch" },
+            { "at": 0.22, "do": "highlight", "key": "receivable" },
+            { "at": 0.5, "do": "highlight", "selector": "[class*=_pool]" },
+            { "at": 0.84, "do": "highlight", "key": "reputation" }
           ]
-        },
-        {
-          "explorer": { "kind": "tx", "step": "calls", "whatIncludes": "redeems ONE batch", "label": "batch redemption transaction" },
-          "weight": 1
         }
       ]
     },
     {
-      "id": "s4-avalanche",
-      "onScreen": "Why Avalanche panel: measured cost per settlement and per call, then back to the landing page.",
-      "title": "Why Avalanche",
-      "targetSec": 22,
-      "narration": "Why Avalanche? We measured it. One settlement costs about four tenths of a cent on C-Chain mainnet. Spread over a batch of one hundred receipts, that is about 0.000044 dollars per call. Vendors get paid, agents stay in control, and liquidity providers earn yield.",
+      "id": "s4-cost",
+      "onScreen": "/panel/cost: ölçülen maliyet ve L1 plakası; /l1/tx/0x3b38…ae82: kendi L1'imize (zincir 161901) yazılmış, passkey onaylı kontrol emri; sonra ana sayfa: '30 saniyede Float402' (Spend / Earn / Get paid early) ve başlığa dönüş.",
+      "title": "Maliyet / The cost",
+      "targetSec": 18,
+      "reading": "Dördüncü adım: maliyet. Toplu tahsil, ölçülen ana ağ fiyatıyla bir sentten az. Kendi Avalanche L1'imiz kuralları yalnız sıkılaştırabilir. Ajanlar harcar, satıcı parasını bugün alır. Sermayen kazanmaya devam eder.",
+      "narration": "Step four: the cost. At measured mainnet prices, one batch settles for under one cent. With a hundred calls, that is under a hundredth of a cent each. Our own Avalanche L1 can only tighten these rules, never loosen them. More vendors, more agents, more yield, and cheaper early payment. Your agents spend. Your capital keeps earning.",
       "shots": [
-        { "route": "/panel/cost", "weight": 1.6, "actions": [{ "at": 0.2, "do": "highlight", "key": "cost" }] },
-        { "route": "/", "weight": 0.8, "actions": [{ "at": 0.1, "do": "scroll", "y": 400 }] }
+        {
+          "route": "/panel/cost",
+          "weight": 1.7,
+          "actions": [
+            { "at": 0.08, "do": "highlight", "key": "cost" }
+          ]
+        },
+        {
+          "route": "/l1/tx/0x3b38eb33555ffd835de7e02bf77b4fba6841e1bca5cc0a2923187ea9703eae82",
+          "weight": 0.8
+        },
+        {
+          "route": "/#intro",
+          "weight": 1.4,
+          "actions": [
+            { "at": 0.62, "do": "scroll", "y": 0 }
+          ]
+        }
       ]
     }
   ]
