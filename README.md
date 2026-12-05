@@ -1,5 +1,7 @@
 # Float402
 
+<p align="center"><img src="web/public/brand/float402-logo.svg" alt="Float402" width="360"></p>
+
 **Company cards for AI agents, where the money behind them keeps earning.** Float402 gives each AI agent its own budget on Avalanche. A contract checks every payment against the agent's hourly and daily limit and brakes the agent in the same transaction when it goes over. Vendors are paid per API call and collect a whole batch in one transaction. The company's money sits in our vault (ProofVault, on Morpho Blue) as collateral, built to earn yield (on Fuji it is held in reserve and earns nothing yet, section 13), and a vendor on payment terms can sell its invoice to a liquidity pool for cash today.
 
 **Who pays:** vendors, 0.3% of each payment they collect (live on Fuji); the pool, 10% of its financing profit (set on Fuji); a subscription is planned (section 13).

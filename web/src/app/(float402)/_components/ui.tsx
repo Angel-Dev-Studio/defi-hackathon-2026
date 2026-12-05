@@ -97,7 +97,7 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
 export function Mark({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="9" fill="#0A2E40" /><circle cx="16" cy="13.2" r="7.2" fill="#C9F158" /><rect x="5.5" y="19.6" width="21" height="3.2" rx="1.6" fill="#fff" />
+      <use href="/brand/float402-mark-dark.svg#float402-mark" />
     </svg>
   );
 }
