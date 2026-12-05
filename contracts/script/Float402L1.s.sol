@@ -38,10 +38,15 @@ contract Float402L1 is Script {
 
     function _expectL1() internal view {
         require(block.chainid == vm.envOr("L1_EXPECTED_CHAIN_ID", uint256(161901)), "not the expected L1 chain");
+        if (vm.envExists("F402_LOCAL_DEPLOYMENT_DIR")) require(block.chainid == 161902, "local ICM requires L1 161902");
+    }
+
+    function _deploymentDir() internal view returns (string memory) {
+        return vm.envOr("F402_LOCAL_DEPLOYMENT_DIR", string("./deployments"));
     }
 
     function _l1Path() internal view returns (string memory) {
-        return string.concat("./deployments/", vm.toString(block.chainid), "-float402.json");
+        return string.concat(_deploymentDir(), "/", vm.toString(block.chainid), "-float402.json");
     }
 
     function _governor() internal view returns (PasskeyPolicyGovernor) {
@@ -136,7 +141,7 @@ contract Float402L1 is Script {
         vm.serializeBytes32(k, "actionHash", challenge);
         vm.writeJson(
             vm.serializeBytes(k, "calldata", callData),
-            string.concat("./deployments/", vm.toString(block.chainid), "-float402-freeze.json")
+            string.concat(_deploymentDir(), "/", vm.toString(block.chainid), "-float402-freeze.json")
         );
     }
 

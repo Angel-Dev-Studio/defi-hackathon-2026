@@ -48,8 +48,8 @@ const L1_CHAIN_ID = 161901;
 const L1_NAME = process.env.L1_NAME || "ProofVault Policy"; // the name registered in Builder Console (Glacier, 5 Dec)
 const l1 = l1Path && existsSync(l1Path) ? JSON.parse(readFileSync(l1Path, "utf8")) : null;
 
-const depPath = join(root, "contracts", "deployments", `${chainId}-float402.json`);
-const runPath = join(root, "contracts", "broadcast", "DeployFloat402.s.sol", String(chainId), "run-latest.json");
+const depPath = opt("--deployment", join(root, "contracts", "deployments", `${chainId}-float402.json`));
+const runPath = opt("--broadcast", join(root, "contracts", "broadcast", "DeployFloat402.s.sol", String(chainId), "run-latest.json"));
 if (!existsSync(depPath)) throw new Error(`missing ${depPath} (run the deploy script with WRITE_DEPLOYMENT unset)`);
 if (!existsSync(runPath)) throw new Error(`missing ${runPath} (run the deploy script with --broadcast)`);
 const dep = JSON.parse(readFileSync(depPath, "utf8"));
@@ -159,10 +159,10 @@ if (rpc) {
   check("treasury.receivables() == receivables", call(T, "receivables()(address)"), dep.Float402Receivables);
   const keys = BigInt(call(A, "keyCount()(uint256)"));
   check("approver.keyCount() >= critThreshold + 1 (one key may be lost)", keys >= 3n ? "true" : "false", "true");
-  // F-25 price gate: on a live chain (not the local rehearsal) the Chainlink USDC/USD gate must be set AND healthy;
-  // locally only when the deployments JSON records a feed (a mock feed would go stale under anvil time travel)
+  // Public deployments require a healthy price gate. Local mock stacks only check a configured feed.
   const wantFeed = dep.priceGateFeed && !/^0x0{40}$/i.test(dep.priceGateFeed) ? dep.priceGateFeed : null;
-  if (chainId !== 31337 || wantFeed) {
+  const localMockStack = chainId === 31337 || (chainId === 1337 && dep.usdcIsMock);
+  if (!localMockStack || wantFeed) {
     const gate = cast("call", T, "priceGate()(address,uint16,uint32)", "--rpc-url", rpc).split("\n").map((l) => l.trim().split(" ")[0]);
     const zero = "0x0000000000000000000000000000000000000000";
     check("price gate set (priceGate().feed" + (wantFeed ? " == recorded feed" : " != 0") + ")", wantFeed ? gate[0] : gate[0] === zero ? zero : "set", wantFeed ?? "set");
