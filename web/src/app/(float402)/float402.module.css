@@ -166,6 +166,64 @@
 .foot p{color:var(--muted);max-width:44em}
 .foot nav{display:flex;gap:.5rem;flex-wrap:wrap}
 
+/* F-20 "Where Float402 sits": a 3x3 grid on an ink card. Float402 = lime dot + dashed halo (the one live accent, on ink);
+   competitors = grey dots, hollow when the product's own page does not settle the position. Same dot size for all. */
+.pos{--pos-grey:#8FA6B2;--pos-rule:rgba(195,214,223,.32);display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:1.6rem clamp(2rem,5vw,5rem);align-items:start;padding:clamp(3rem,7vw,5.5rem) var(--gut);border-top:1.5px solid var(--line)}
+.pos-title{font-family:var(--display);font-weight:800;font-size:clamp(2rem,4.2vw,3.3rem);line-height:1.02;letter-spacing:-.035em;color:var(--ink)}
+.pos-lede{margin-top:1rem;max-width:30em;font-size:1.08rem;color:var(--text-2)}
+.pos-body{min-width:0;display:flex;flex-direction:column;gap:1rem}
+.pos-card{min-width:0;background:var(--ink);color:var(--on-ink);border-radius:var(--r-xl);padding:clamp(1rem,2.4vw,1.8rem)}
+.pos-axis{font-size:.86rem;font-weight:600;line-height:1.3;margin-bottom:.7rem}
+.pos-axis span{color:#fff}
+.pos-axis-x{text-align:right;margin:.7rem 0 0}
+.pos-plot{display:grid;grid-template-columns:auto minmax(0,1fr)}
+.pos-yt{display:grid;grid-template-rows:repeat(3,minmax(0,1fr));padding-right:.6rem}
+.pos-yt span,.pos-xt span{font-family:var(--mono);font-size:.75rem;line-height:1.2;color:var(--pos-grey)}
+.pos-yt span{display:flex;align-items:center;justify-content:flex-end;text-align:right;max-width:5.4rem}
+.pos-area{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(6.2rem,1fr);border-left:2px solid var(--on-ink);border-bottom:2px solid var(--on-ink)}
+.pos-cell{min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:.45rem;padding:.6rem .6rem}
+.pos-cell:not([data-x="0"]){border-left:1.5px dashed var(--pos-rule)}
+.pos-cell:not([data-y="2"]){border-top:1.5px dashed var(--pos-rule)}
+.pos-cell[data-x="2"][data-y="2"]{background:rgba(201,241,88,.07);align-items:center}
+.pos-xt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding-top:.45rem}
+.pos-xt span{text-align:center;padding:0 .2rem}
+.pos-pt{display:inline-flex;align-items:center;gap:.45rem;max-width:100%;font-size:.92rem;font-weight:600;line-height:1.15}
+.pos-name{min-width:0;overflow-wrap:anywhere}
+.pos-dot{position:relative;flex:none;width:.72rem;height:.72rem;border-radius:50%;background:var(--pos-grey)}
+.pos-pt.hollow .pos-dot{background:transparent;box-shadow:inset 0 0 0 2px var(--pos-grey)}
+.pos-pt.self{gap:.85rem;padding-left:.45rem;color:var(--lime);font-weight:800;font-size:1.02rem}
+.pos-pt.self .pos-dot{background:var(--lime)}
+.pos-pt.self .pos-dot::after{content:"";position:absolute;inset:-.46rem;border-radius:50%;border:1.5px dashed var(--lime)}
+.pos-foot{margin-top:1rem;padding-top:.8rem;border-top:1px solid var(--pos-rule);font-size:.8rem;line-height:1.4;color:#A9BDC7}
+.pos-src{border-radius:var(--r-lg);background:var(--surface);box-shadow:inset 0 0 0 1.5px var(--line);padding:0 1.1rem}
+.pos-src summary{display:flex;align-items:center;gap:.6rem;min-height:44px;padding:.4rem 0;font-weight:700;color:var(--ink);cursor:pointer;list-style:none}
+.pos-src summary::-webkit-details-marker{display:none}
+.pos-src summary::before{content:"+";flex:none;display:inline-flex;align-items:center;justify-content:center;width:1.5rem;height:1.5rem;border-radius:50%;background:var(--ink);color:#fff;font-family:var(--mono);font-weight:700;line-height:1}
+.pos-src[open] summary::before{content:"−"}
+.pos-src ul{list-style:none;margin:0;padding:0 0 .6rem}
+.pos-src li{border-top:1.5px solid var(--line);padding:.8rem 0;font-size:.92rem;color:var(--text-2);display:flex;flex-direction:column;gap:.3rem}
+.pos-src-h{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .7rem;color:var(--text)}
+.pos-src-h b{font-size:1rem;color:var(--ink)}
+.pos-src-h > span:not(.chip){font-family:var(--mono);font-size:.8rem;color:var(--muted)}
+.pos-src-h .chip{height:1.6rem;font-size:.78rem}
+.pos-k{font-weight:700;color:var(--text)}
+.pos-links{display:flex;flex-wrap:wrap;gap:.2rem 1rem}
+.pos-links a{color:var(--ink);text-decoration:underline;text-underline-offset:.18em;overflow-wrap:anywhere}
+@media (max-width:980px){
+  .pos{grid-template-columns:1fr}
+  .pos-src summary,.pos-links a{min-height:44px;display:inline-flex;align-items:center}
+  .pos-src summary{display:flex}
+}
+@media (max-width:600px){
+  .pos-yt{padding-right:.3rem}
+  .pos-yt span{writing-mode:vertical-rl;transform:rotate(180deg);justify-content:center;max-width:none}
+  .pos-area{grid-auto-rows:minmax(5.6rem,1fr)}
+  .pos-cell{padding:.5rem .4rem;gap:.4rem}
+  .pos-pt{font-size:.86rem;gap:.35rem}
+  .pos-pt.self{font-size:.95rem;gap:.75rem}
+  .pos-axis-x{text-align:left}
+}
+
 /* =========================================================
    PANEL SHELL (/panel/*)
    ========================================================= */
