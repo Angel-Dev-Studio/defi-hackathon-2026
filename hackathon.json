@@ -34,7 +34,7 @@
   "links": {
     "repository": "https://github.com/Angel-Dev-Studio/defi-hackathon-2026",
     "demoVideo": "TODO: public link, 2.5 minutes at most",
-    "liveDemo": "TODO: deployed frontend URL (Vercel or similar)",
+    "liveDemo": "https://float402.vercel.app",
     "pitchDeck": ""
   },
   "network": "fuji",

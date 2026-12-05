@@ -2,7 +2,7 @@
 
 **A card network for AI agents, backed by collateral that keeps earning.** A company's treasury earns yield in ProofVault and backs on-chain credit for its AI agents: every agent spends under hourly and daily limits and a brake that a contract enforces, vendors are paid per call with x402 receipts settled in one transaction, and a vendor's term receivable can be sold for cash today into a liquidity pool.
 
-> **Live demo:** __LIVE_DEMO__ · **Video:** __VIDEO__ · Avalanche Fuji C-Chain · 692 Foundry tests, 56 keeper tests, 26 x402 tests, 40 web tests (all passing, measured 5 Dec 2026)
+> **Live demo:** [float402.vercel.app](https://float402.vercel.app) · **Video:** __VIDEO__ · Avalanche Fuji C-Chain · 692 Foundry tests, 56 keeper tests, 26 x402 tests, 40 web tests (all passing, measured 5 Dec 2026)
 
 AI agents spend. Businesses stay in control. Merchants get paid. Liquidity earns.
 
@@ -24,7 +24,7 @@ AI agents spend. Businesses stay in control. Merchants get paid. Liquidity earns
 | **Challenge / track** | Payments & Stablecoins · Lending & Yield · Infrastructure |
 | **Short description** | Float402 is collateral-backed credit and payments for AI agents. The company's treasury is the collateral and keeps earning in ProofVault; agents get on-chain budgets (token-bucket hourly and daily limits, per-receipt cap, vendor allow-list, brake); administration needs M-of-N passkeys (one approval for day-to-day work, two of three for critical actions, a lost key is replaced by the others); vendors are paid with x402 cumulative receipts settled in one batch transaction; a term receivable becomes an ERC-721 that the vendor can sell early into an ERC-4626 LP pool governed through a timelock; settlement writes payment-backed history to ERC-8004. Our own permissioned L1 is a control plane that can only tighten C-Chain policy; money stays on C-Chain. |
 | **Repository** | https://github.com/Angel-Dev-Studio/defi-hackathon-2026 |
-| **Live demo** | __LIVE_DEMO__ |
+| **Live demo** | [float402.vercel.app](https://float402.vercel.app) |
 | **Demo video** | __VIDEO__ |
 | **Pitch deck** | N/A (the README and the video carry the pitch) |
 | **Network** | Avalanche Fuji C-Chain (43113); own permissioned L1 "ProofVault Policy" (chain ID 161901) as the control plane |
