@@ -5,7 +5,7 @@
 **Who pays:** vendors, 0.3% of each payment they collect (live on Fuji); the pool, 10% of its financing profit (set on Fuji); a subscription is planned (section 13).
 **Why Avalanche:** the rules run in C-Chain contracts next to the money; the C-Chain P-256 precompile checks passkey signatures, such as the CFO's phone passkey, on chain; 100 calls settle in one transaction for under $0.0001 per call (section 6, step 4).
 
-> **Live demo:** [float402.vercel.app](https://float402.vercel.app) · **Video:** __VIDEO__ · Avalanche Fuji C-Chain · 781 Foundry tests, 74 keeper tests, 38 x402 tests, 109 web tests, 4 relayer tests (all passing, measured 5 Dec 2026)
+> **Live demo:** [float402.vercel.app](https://float402.vercel.app) · **Video:** __VIDEO__ · Avalanche Fuji C-Chain · 781 Foundry tests, 74 keeper tests, 38 x402 tests, 116 web tests, 4 relayer tests (all passing, measured 5 Dec 2026)
 
 AI agents spend. Businesses stay in control. Merchants get paid. Liquidity earns.
 
@@ -321,7 +321,7 @@ cp .env.example .env                                  # your own Fuji-only keys
 (cd contracts && forge build && forge test)           # 781 tests
 (cd x402 && npm ci && npm test)                       # 38 tests
 python -I -B -m unittest discover -s keeper/tests     # 74 tests
-(cd web && npm ci && npm test)                        # 109 tests
+(cd web && npm ci && npm test)                        # 116 tests
 (cd relayer && npm ci && npm test)                    # 4 tests
 bash scripts/f402-rehearse-local.sh                   # fresh anvil: deploy, 31 on-chain checks, the whole demo incl. reservation and maturity
 (cd web && npm run dev)                               # http://localhost:3000 (add ?mock=1 for the labeled mock dataset)
@@ -341,7 +341,7 @@ Fuji deployment and the live demo follow the runbook `plan/kartlar/F-08.md` (dep
 | `BOUNDLESS_BASE_URL`, `BOUNDLESS_API_KEY`, `BOUNDLESS_MODEL` | Optional | Jev advisor model for the keeper |
 | `L1_RPC_URL` | For L1 orders | RPC of the control-plane L1 |
 
-**Tests (measured 5 Dec 2026, on the build that is deployed as the Fuji v3 stack):**
+**Tests (measured 5 Dec 2026; the contracts on the build that is deployed as the Fuji v3 stack):**
 
 | Suite | Command | Result |
 |---|---|---|
@@ -351,7 +351,7 @@ Fuji deployment and the live demo follow the runbook `plan/kartlar/F-08.md` (dep
 | of which the early LienLink prototype | (rest) | 31 |
 | Keeper | `python -I -B -m unittest discover -s keeper/tests` | 74 |
 | x402 | `cd x402 && npm test` | 38 |
-| Web | `cd web && npm test` | 109 |
+| Web | `cd web && npm test` | 116 |
 | Relayer | `cd relayer && npm test` | 4 |
 
 ## 12. Project structure
@@ -382,21 +382,21 @@ Fuji deployment and the live demo follow the runbook `plan/kartlar/F-08.md` (dep
 | Treasury, receivables, pool, passkey approver, timelock, control-plane receiver | Works in tests (781/781 with the L1 ERC-4337 demo) and in the local end-to-end rehearsal; live on Fuji as v3 (section 3.1), demo run in section 3.2 |
 | x402 agent client and vendor proxy | Works (38 tests; live in the demo driver, including the session reservation: reserve before serving, redeem from the hold, release); the upstream API behind the proxy is a stub in the demo |
 | Keeper (sweep, refill, rebalance, settle, spike brake, release expired reservations) | Works (74 tests; ran with `--send` on Fuji and in the rehearsal); the sweep keeps reserved pay-now cash and counts holds in the 110% rule |
-| Web panel | Works on live Fuji reads (109 tests; the audit log shows the reservation events); EN/TR toggle; wallet-less passkey relay live (gas only, passkey verified on chain); mock dataset only in development, labeled |
+| Web panel | Works on live Fuji reads (116 tests; the audit log shows the reservation events); EN/TR toggle; wallet-less passkey relay live (gas only, passkey verified on chain); mock dataset only in development, labeled |
 | ProofVault stack on Fuji | Works: deployed, read back and checked on chain (4 Dec); no yield on Fuji (below) |
 | L1 control plane | Contracts built and tested with a mock Teleporter; real passkey-signed orders on the L1 (governor #2, and the CFO phone passkey through governor #3, both historical), governor #3 now paired with the v3 receiver (section 3.3); orders are signed and recorded on the L1, delivery to C-Chain over ICM is built and tested but not shown live (section 3.3) |
 
 **What is mocked or simulated (also in `hackathon.json` → `mocked`):**
 - The upstream model API behind the two vendor proxies is a local stub returning a canned virtual try-on result; the x402 payment, limits, brake and settlement around it are real.
 - Maturity uses a demo term unit: on Fuji one "term day" is 60 seconds (30 term days = 30 minutes), set inside the deploy (before the `protocol` role moved to the passkey approver) and frozen after the first receivable; settlement and the automatic ERC-8004 "settled" feedback happen on Fuji (v3: txs [`0x4c464752…3084`](https://testnet.snowtrace.io/tx/0x4c464752ae638aa17fb2e376f6c9c7f1a1415c11d18e51611e4c454ba01e3084) and [`0x911d1e46…a527`](https://testnet.snowtrace.io/tx/0x911d1e46c3261f869309d526b64d06d3b33870207cc489a786e0ee7168e7a527); the v2 run: tx `0x32c561776786382322be0413d9d8fd302de7c0a9a7d01106caa8d175006b8be3`, historical).
-- The demo company's setup, CEO and backup keys are software P-256 test keys; only the CFO key is a real passkey. In the scripted Fuji run the one-approval unbrake was signed by the software setup key (registered at deploy, not yet removed), and the two-approval actions (ERC-8004 rating, receiver re-pairing) by the setup and CEO software keys.
+- The demo company's setup, CEO and backup keys are software P-256 test keys; only the CFO key is a real passkey. In the scripted Fuji run the one-approval unbrake was signed by the software setup key (registered at deploy, not yet removed), and the two-approval actions (ERC-8004 rating, receiver re-pairing) by the setup and CEO software keys. The CFO's phone passkey has signed on the L1 (governor #3 orders, section 3.3); on the Fuji approver all 12 approvals so far came from the setup (10) and CEO (2) keys, so today a critical action can be approved without the phone (the setup key is still registered; `harden`, which removes it, was not run: the owner's decision).
 - ProofVault's yield is not shown on Fuji: its three Morpho Blue demo markets use a zero interest-rate model (IRM `address(0)`), their collateral tokens and price feeds are our test contracts (so the demo can move a price and trip the breaker), and they had no supply and no borrowers when checked on 5 Dec 2026; the vault holds its USDC in reserve (share price 1.0).
 - The L1 has no public explorer for its EVM transactions; `/l1` on our site is a read-only viewer of the L1 RPC (with a curl command to check without our site). L1 orders are signed and recorded on the L1; ICM delivery to C-Chain is not shown (section 3.3).
 - USDC is the hackathon test USDC (`0x4B0a…562a`), not Circle USDC.
 - The example company in the panel ("Drobe") is a label for the demo, not a customer.
 - Development-only mock dataset in the web panel (`npm run dev` with `?mock=1`), always labeled "Mock data · not on chain"; the production build contains none (`npm run check:no-mock`).
 
-**Known limitations:** no external audit; not tested on mainnet with real USDC; vendors that do not ask for a reservation can still see the same free funds at the same moment (a released reservation does not refund the agent's buckets); an LP cannot withdraw its share of open receivables during a timelock delay; the setup key stays registered after deployment until two passkeys remove it; x402 vendors that accept Float402 receipts are few today, which is why the demo uses our own proxy.
+**Known limitations:** no external audit; not tested on mainnet with real USDC; vendors that do not ask for a reservation can still see the same free funds at the same moment (a released reservation does not refund the agent's buckets); an LP cannot withdraw its share of open receivables during a timelock delay; the setup key stays registered after deployment until two passkeys remove it, so today two software keys can approve a critical action without the CFO's phone; x402 vendors that accept Float402 receipts are few today, which is why the demo uses our own proxy.
 
 **Account abstraction:** the wallet-less passkey relay does the job of account abstraction but is not ERC-4337 (no EntryPoint, UserOperation, bundler or paymaster); EIP-7702 is not active on our L1 and standard bundlers cannot run there because `debug_traceCall` is disabled on the managed RPC (measured 5 Dec 2026, section 3.3). A separate ERC-4337 demo (unmodified EntryPoint v0.7, software P-256 key, our own bundler script, single-account paymaster) runs on the L1 (section 3.3); it is unaudited and not connected to the panel or the CFO flow.
 
@@ -408,7 +408,7 @@ Fuji deployment and the live demo follow the runbook `plan/kartlar/F-08.md` (dep
 | Financing share | LP pool | The pool pays `protocolShareBps` of the realized discount profit on each collected receivable (at most 20%). Only the pool owner, which is the timelock, sets it, so LPs see a change coming; the value is snapshotted per position at purchase and nothing is taken on a loss. | In code and tests; on Fuji 1000 bps (10%). At the demo's tiny amounts the share rounds to 0, so the proof is the on-chain setting and the tests, not a collected amount |
 | Control panel subscription | Companies running agents | Treasury, agents, approvals and audit trail as a SaaS for finance teams | Planned, not in the code |
 
-**Next steps (roadmap):** (1) external audit and longer fuzzing; (2) mainnet with Circle USDC and a capped pilot; (3) a permissioned LP pool (allow-list, KYC) and a licensed financing partner, since buying receivables is regulated in many jurisdictions; (4) live ICM delivery from the control-plane L1 (our own signature aggregator or a second validator); (5) a guardian role for instant restrictive pool actions; (6) gateways so standard HTTP APIs accept Float402 receipts without code changes; (7) advance before delivery (not built, by decision).
+**Next steps (roadmap):** (1) external audit and longer fuzzing; (2) mainnet with Circle USDC and a capped pilot; (3) a permissioned LP pool (allow-list, KYC) and a licensed financing partner, since buying receivables is regulated in many jurisdictions; (4) live ICM delivery from the control-plane L1 (our own signature aggregator or a second validator); (5) a guardian role for instant restrictive pool actions; (6) gateways so standard HTTP APIs accept Float402 receipts without code changes; (7) advance before delivery (not built, by decision); (8) a persistent x402 receipt store with recovery after a restart (today the vendor proxy keeps receipts in memory, `x402/src/proxy.ts`); (9) CFO metrics: spend velocity, runway, blocked spend, receivable concentration; (10) a treasury factory, one treasury per company (multi-tenant); (11) the company's passkeys spread across separate devices.
 
 ## 14. Team
 
