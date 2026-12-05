@@ -305,13 +305,20 @@ if (mode === "voice") {
       if (e && st !== null) { sil.push({ s: st, e: Number(e[1]) }); st = null; }
     }
     const totalW = scenes.reduce((a, x) => a + words(x), 0);
+    const wants = [];
+    for (let i = 0, cw = 0; i < scenes.length - 1; i++) wants.push(((cw += words(scenes[i])) / totalW) * voiceDur);
+    // the reader is asked for a 2 s pause between scenes: if the N-1 LONGEST pauses each sit near where the word count puts a scene
+    // start, they are the scene starts (sentence pauses are shorter)
+    const longest = [...sil].sort((x, y) => y.e - y.s - (x.e - x.s)).slice(0, scenes.length - 1).sort((x, y) => x.s - y.s);
+    const fits = longest.length === scenes.length - 1 && longest.every((x, k) => Math.abs((x.s + x.e) / 2 - wants[k]) < voiceDur * 0.15);
     marks = [0];
-    let cum = 0;
-    for (let i = 0; i < scenes.length - 1; i++) {
-      cum += words(scenes[i]);
-      const want = (cum / totalW) * voiceDur;
-      // the reader is asked for a 2 s pause between scenes: a pause of 1.2 s or more wins over a nearer short breath
-      const score = (x) => Math.abs((x.s + x.e) / 2 - want) - (x.e - x.s >= 1.2 ? voiceDur * 0.08 : 0);
+    if (fits) {
+      for (const x of longest) marks.push(Number(Math.max(x.s + 0.3, x.e - 0.25).toFixed(2)));
+      log(`scene starts: the ${longest.length} longest pauses (${longest.map((x) => (x.e - x.s).toFixed(1) + " s").join(", ")})`);
+    }
+    for (let i = 0; !fits && i < scenes.length - 1; i++) {
+      const want = wants[i];
+      const score = (x) => Math.abs((x.s + x.e) / 2 - want) - 3 * Math.min(x.e - x.s, 3); // nearer and longer wins
       const best = sil.filter((x) => x.s > marks[marks.length - 1] + 4).sort((x, y) => score(x) - score(y))[0];
       if (!best || Math.abs((best.s + best.e) / 2 - want) > voiceDur * 0.2) {
         log(`WARNING: no clear pause near ${want.toFixed(1)} s for scene ${i + 2}; using the word-count estimate. Pass --marks to fix.`);
