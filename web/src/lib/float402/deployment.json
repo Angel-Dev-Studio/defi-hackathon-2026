@@ -1,9 +1,9 @@
 {
   "chainId": 43113,
-  "deployBlock": 62123613,
-  "Float402Treasury": "0xcdd6Ce42dCFb5598080Bc8FA90054B78f985D1f0",
-  "Float402ReceivablePool": "0x5d18396d5233154D2f20E9D8EAE14E501ceD4601",
-  "VendorTreasury": "0x108c9c993e21d7Bc7F8aBb78F0537E8A730bDCf3",
+  "deployBlock": 62129260,
+  "Float402Treasury": "0xDE7E0d7d04655B466FFbfC1F64CBE4B8b133F51D",
+  "Float402ReceivablePool": "0x8D33b34e4D02595aD1E5B66bD92D0D27753b6712",
+  "VendorTreasury": "0x28edd25C1A72785EED27B58e0220ea80B18441Ea",
   "agents": [
     {
       "address": "0xEa0Ce5397744B26f3c773496eBb087D8674437e6",
@@ -12,7 +12,7 @@
   ],
   "vendors": [
     {
-      "address": "0x108c9c993e21d7Bc7F8aBb78F0537E8A730bDCf3",
+      "address": "0x28edd25C1A72785EED27B58e0220ea80B18441Ea",
       "label": "Pay-now vendor",
       "pricePerCall": "5000"
     },
@@ -28,7 +28,7 @@
   "termUnit": 60,
   "termDays": 30,
   "feeRecipient": "0xc3deEafb629d3c175dd0994685711549279d6ddC",
-  "Float402ControlReceiver": "0xB3edB595aB6Ce1DBE587F91a57D5D2572D7E8e07",
+  "Float402ControlReceiver": "0x7efAb9c735C28EF63515b50eDcee2F54d4292E24",
   "l1": {
     "chainId": 161901,
     "name": "ProofVault Policy",

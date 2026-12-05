@@ -1,18 +1,18 @@
 {
-  "Float402ControlReceiver": "0xB3edB595aB6Ce1DBE587F91a57D5D2572D7E8e07",
-  "Float402ReceivablePool": "0x5d18396d5233154D2f20E9D8EAE14E501ceD4601",
-  "Float402Receivables": "0xD18c59187f41cB2464400cEf1a4B0DEf880771F4",
-  "Float402Treasury": "0xcdd6Ce42dCFb5598080Bc8FA90054B78f985D1f0",
-  "PasskeyApprover": "0xe6BF59A329CBE6A472Ab9434070D041D3C0098eF",
+  "Float402ControlReceiver": "0x7efAb9c735C28EF63515b50eDcee2F54d4292E24",
+  "Float402ReceivablePool": "0x8D33b34e4D02595aD1E5B66bD92D0D27753b6712",
+  "Float402Receivables": "0xa01E19DFCEcD74B9eCd7DD45D56bc5Bcb79A13b8",
+  "Float402Treasury": "0xDE7E0d7d04655B466FFbfC1F64CBE4B8b133F51D",
+  "PasskeyApprover": "0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155",
   "ProofVault": "0xF198486587f3847a32aF7E50d127634d55Ed518a",
   "ReputationRegistry": "0x8004B663056A597Dffe9eCcC1965A193B7388713",
-  "TimelockController": "0x8AD2368fBEE67E9ABDA7e42AFb8aE5dfFF32B100",
+  "TimelockController": "0x4770F50795497b119E77e495C7Bdf0878859f241",
   "USDC": "0x4B0a3494DfE605bEDD545c5c16e6282Ad79e562a",
-  "VendorTreasury": "0x108c9c993e21d7Bc7F8aBb78F0537E8A730bDCf3",
+  "VendorTreasury": "0x28edd25C1A72785EED27B58e0220ea80B18441Ea",
   "agent": "0xEa0Ce5397744B26f3c773496eBb087D8674437e6",
   "agentDailyLimit": 2000000,
   "agentHourlyLimit": 100000,
-  "cfoKeyAtDeploy": false,
+  "cfoKeyAtDeploy": true,
   "chainId": 43113,
   "deployer": "0xc3deEafb629d3c175dd0994685711549279d6ddC",
   "feeBps": 30,
@@ -21,10 +21,14 @@
   "l1Agent": "0xA3776c6627d141e5E65E346130B2681e85dD820c",
   "placeholderKeys": false,
   "poolSeed": 10000000,
+  "priceGateFeed": "0x97FE42a7E96640D932bbc0e1580c73E705A8EB73",
+  "priceGateMaxDeviationBps": 200,
+  "priceGateMaxStaleness": 93600,
   "proofVaultIsMock": false,
-  "protocol": "0xc3deEafb629d3c175dd0994685711549279d6ddC",
+  "protocol": "0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155",
   "protocolShareBps": 1000,
   "sentinel": "0x1784B1d6a888965eCC211C0Ec09cD3218E6ae65e",
+  "setAgentOperational": false,
   "setupKeyX": "0x8abccf8775c9aa4f67d9a716e08e0f83e865150f87aa99230c35a6bdf449bb5f",
   "setupKeyY": "0xedc430daf1cc908993f97e03703dda507d60ba0e30fb053019c782084bccb259",
   "teleporter": "0x253b2784c75e510dD0fF1da844684a1aC0aa5fcf",
@@ -41,327 +45,341 @@
       "name": "Float402Treasury",
       "role": "Company treasury (demo company Drobe): per-agent limits, hourly spend gate and brake, receipts redeemed in batches, receivables, collateral rule; owned by the PasskeyApprover",
       "chainId": 43113,
-      "address": "0xcdd6Ce42dCFb5598080Bc8FA90054B78f985D1f0",
-      "deployTx": "0xb121940dc0c1655e4cbc6cb795906322a26698f50f7f1f64ff47f03e781cb258",
-      "blockNumber": 62123613
+      "address": "0xDE7E0d7d04655B466FFbfC1F64CBE4B8b133F51D",
+      "deployTx": "0x513e2a3463d21e706719948449cfea6af583d72a9d357048c5785cfa1571f69b",
+      "blockNumber": 62129260
     },
     {
       "name": "Float402Receivables",
       "role": "ERC-721 receivables minted by the company treasury (created inside the treasury constructor)",
       "chainId": 43113,
-      "address": "0xD18c59187f41cB2464400cEf1a4B0DEf880771F4",
-      "deployTx": "0xb121940dc0c1655e4cbc6cb795906322a26698f50f7f1f64ff47f03e781cb258",
-      "blockNumber": 62123613
+      "address": "0xa01E19DFCEcD74B9eCd7DD45D56bc5Bcb79A13b8",
+      "deployTx": "0x513e2a3463d21e706719948449cfea6af583d72a9d357048c5785cfa1571f69b",
+      "blockNumber": 62129260
     },
     {
       "name": "VendorTreasury",
       "role": "The pay-now vendor's own Float402 treasury: its API revenue lands here",
       "chainId": 43113,
-      "address": "0x108c9c993e21d7Bc7F8aBb78F0537E8A730bDCf3",
-      "deployTx": "0x48c5ea0192952fb29ba2adb7ecd432a6f56af80e2b1e08d395fd83795d0c94de",
-      "blockNumber": 62123615
+      "address": "0x28edd25C1A72785EED27B58e0220ea80B18441Ea",
+      "deployTx": "0x01e9eaccbf03e81aacf5c989ded6a92210f5ff415dc4e3d9e1449cdd5a0662e6",
+      "blockNumber": 62129261
     },
     {
       "name": "Float402ReceivablePool",
       "role": "ERC-4626 receivable pool: LPs fund advances on term-vendor receivables; owner is the TimelockController",
       "chainId": 43113,
-      "address": "0x5d18396d5233154D2f20E9D8EAE14E501ceD4601",
-      "deployTx": "0xf1f2b69286c347106da5362542a322da42357dc2e25bf5c7cab39c7ff4507a6a",
-      "blockNumber": 62123619
+      "address": "0x8D33b34e4D02595aD1E5B66bD92D0D27753b6712",
+      "deployTx": "0x762b614947d3145a6c5d2f1c08c2b51a846f65e3e774705a5f148d66f55915ab",
+      "blockNumber": 62129263
     },
     {
       "name": "PasskeyApprover",
       "role": "M-of-N WebAuthn (passkey) approver: owner of the company treasury, only proposer of the timelock",
       "chainId": 43113,
-      "address": "0xe6BF59A329CBE6A472Ab9434070D041D3C0098eF",
-      "deployTx": "0x1e0ec65f24b56d99750b5645bb168768dd19cfbed8f4a88b11960c1611e637de",
-      "blockNumber": 62123621
+      "address": "0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155",
+      "deployTx": "0x208d3d0dd161662445a15d8fe64626b092dcf815cf56d9dabd78f861486e1a22",
+      "blockNumber": 62129265
     },
     {
       "name": "Float402ControlReceiver",
       "role": "K-06 L1 control plane, C-Chain end: receives passkey-signed orders from our L1 over ICM (Teleporter) and can only TIGHTEN the treasury (brake an agent, lower limits, revoke one vendor permission, audit marker); owned by the PasskeyApprover",
       "chainId": 43113,
-      "address": "0xB3edB595aB6Ce1DBE587F91a57D5D2572D7E8e07",
-      "deployTx": "0x445dac73267ddf9be893193192216c022fb6abfa5810671cc146a0eb5841c669",
-      "blockNumber": 62123623
+      "address": "0x7efAb9c735C28EF63515b50eDcee2F54d4292E24",
+      "deployTx": "0xca3938a2842752da5d8f990472976b0115f13deec469c0e8b4b099f40f2fc501",
+      "blockNumber": 62129267
     },
     {
       "name": "TimelockController",
       "role": "OpenZeppelin timelock that owns the pool (demo delay, no admin)",
       "chainId": 43113,
-      "address": "0x8AD2368fBEE67E9ABDA7e42AFb8aE5dfFF32B100",
-      "deployTx": "0xbcf43cf88f0c338d1c171627597addae4b3d1c016cc012da951d4ddfe9603c11",
-      "blockNumber": 62123688
+      "address": "0x4770F50795497b119E77e495C7Bdf0878859f241",
+      "deployTx": "0xc133d209525312d78b3977f64b36593e18fa88059bdb35a8ff3889d8a4a26e88",
+      "blockNumber": 62129325
     }
   ],
   "steps": [
     {
       "step": "deploy Float402Treasury",
-      "txHash": "0xb121940dc0c1655e4cbc6cb795906322a26698f50f7f1f64ff47f03e781cb258",
-      "gasUsed": 6283282,
-      "blockNumber": 62123613,
+      "txHash": "0x513e2a3463d21e706719948449cfea6af583d72a9d357048c5785cfa1571f69b",
+      "gasUsed": 6743277,
+      "blockNumber": 62129260,
       "gasPriceWei": 160
     },
     {
       "step": "deploy VendorTreasury",
-      "txHash": "0x48c5ea0192952fb29ba2adb7ecd432a6f56af80e2b1e08d395fd83795d0c94de",
-      "gasUsed": 6283282,
-      "blockNumber": 62123615,
+      "txHash": "0x01e9eaccbf03e81aacf5c989ded6a92210f5ff415dc4e3d9e1449cdd5a0662e6",
+      "gasUsed": 6743277,
+      "blockNumber": 62129261,
       "gasPriceWei": 160
     },
     {
       "step": "deploy Float402ReceivablePool",
-      "txHash": "0xf1f2b69286c347106da5362542a322da42357dc2e25bf5c7cab39c7ff4507a6a",
-      "gasUsed": 3756743,
-      "blockNumber": 62123619,
+      "txHash": "0x762b614947d3145a6c5d2f1c08c2b51a846f65e3e774705a5f148d66f55915ab",
+      "gasUsed": 3761985,
+      "blockNumber": 62129263,
       "gasPriceWei": 160
     },
     {
       "step": "deploy PasskeyApprover",
-      "txHash": "0x1e0ec65f24b56d99750b5645bb168768dd19cfbed8f4a88b11960c1611e637de",
+      "txHash": "0x208d3d0dd161662445a15d8fe64626b092dcf815cf56d9dabd78f861486e1a22",
       "gasUsed": 2203394,
-      "blockNumber": 62123621,
+      "blockNumber": 62129265,
       "gasPriceWei": 160
     },
     {
       "step": "deploy Float402ControlReceiver",
-      "txHash": "0x445dac73267ddf9be893193192216c022fb6abfa5810671cc146a0eb5841c669",
+      "txHash": "0xca3938a2842752da5d8f990472976b0115f13deec469c0e8b4b099f40f2fc501",
       "gasUsed": 793506,
-      "blockNumber": 62123623,
+      "blockNumber": 62129267,
       "gasPriceWei": 160
     },
     {
       "step": "Float402Treasury.setRoles",
-      "txHash": "0x4eeb43de443a3840433e8adf900d8ea7ebaea2fa46195c420f3e008b27f8275a",
-      "gasUsed": 70127,
-      "blockNumber": 62123627,
+      "txHash": "0x2ddd77b47d4459f0eaf96938b3affd7b6077bb950e2243c6221085ae3b758f61",
+      "gasUsed": 70151,
+      "blockNumber": 62129269,
       "gasPriceWei": 160
     },
     {
       "step": "Float402Treasury.setAgent",
-      "txHash": "0x63c26c9393695756e43bffb49a7077d1fa5125f1cd9eb1da76688218e3703bc9",
-      "gasUsed": 166349,
-      "blockNumber": 62123630,
+      "txHash": "0xa5800b1a9419ee07b0f2d7198848de318f7c434b4fd8017b4553b2fa6ce6ceef",
+      "gasUsed": 164859,
+      "blockNumber": 62129271,
       "gasPriceWei": 160
     },
     {
       "step": "Float402Treasury.setVendor",
-      "txHash": "0xa946446e39236aa1533f791c21fc962dc7ba83a39d75f74784f1381a97abe95f",
-      "gasUsed": 47845,
-      "blockNumber": 62123631,
+      "txHash": "0x62e1b1ac0303730eec91329dc44ab518b93bdd0a9df61a5e59aae117d069444e",
+      "gasUsed": 47913,
+      "blockNumber": 62129273,
       "gasPriceWei": 160
     },
     {
       "step": "Float402Treasury.setAgentVendor",
-      "txHash": "0x29294bae9b02dedc8ed04e40a4d35896deea1b0159eaf50ba47b8ac25fad59d9",
-      "gasUsed": 48747,
-      "blockNumber": 62123635,
+      "txHash": "0xb264d483372a36e00ed3ad5dd044ead10f897eb783efa945381487e6af529924",
+      "gasUsed": 48771,
+      "blockNumber": 62129274,
       "gasPriceWei": 160
     },
     {
       "step": "Float402Treasury.setVendorTerms",
-      "txHash": "0x7d432285796dd41c10094bea0b64e01e4ee6b57a14565a5a41fbeeb3efbb3f30",
-      "gasUsed": 51770,
-      "blockNumber": 62123639,
+      "txHash": "0x7413347d29384ec2eb49f83d8de8f24331c58c935e0232895da8f45fd0216a26",
+      "gasUsed": 51804,
+      "blockNumber": 62129277,
       "gasPriceWei": 160
     },
     {
       "step": "Float402Treasury.setVendor",
-      "txHash": "0xb4be3947dce586ae4b9806c2782cec0f5a964df2948bd4061785c50d4bb82925",
-      "gasUsed": 47845,
-      "blockNumber": 62123642,
+      "txHash": "0x9104fcf3a4fa22e2883be82b910a2319aa85915aa24df049832ccdcdadc0b0f8",
+      "gasUsed": 47913,
+      "blockNumber": 62129280,
       "gasPriceWei": 160
     },
     {
       "step": "Float402Treasury.setAgentVendor",
-      "txHash": "0x5d0ad295e9b618e4d6a5f7b2670cdf9ef4d95472e4c56d4c907263983af0a95e",
-      "gasUsed": 48747,
-      "blockNumber": 62123645,
+      "txHash": "0xf5ddbb04e7b442db95ecd365c81bd068af845acd55ec74f8b1e500858728d63b",
+      "gasUsed": 48771,
+      "blockNumber": 62129282,
       "gasPriceWei": 160
     },
     {
       "step": "Float402Treasury.setVendorTerms",
-      "txHash": "0xe1bafcea9d50f81f4d377a27c7d3c7d55e1c3cbf95e2f0e824196dafb6d0dd0d",
-      "gasUsed": 71706,
-      "blockNumber": 62123647,
+      "txHash": "0xcaf665616bc99140cdbb9e82a0f2a4edbb426f62d658b5800a00572a2369242b",
+      "gasUsed": 71740,
+      "blockNumber": 62129285,
       "gasPriceWei": 160
     },
     {
       "step": "Float402Treasury.setReputationRegistry",
-      "txHash": "0x4547ce0dbb876672316baf4e095921b96c0882c5d002341849a5dd3d6466d7b5",
-      "gasUsed": 47234,
-      "blockNumber": 62123650,
+      "txHash": "0x273f183ea333aa33eb84bf953ce33c6dd7bfc247d2b46661bba886e42039cdb7",
+      "gasUsed": 47258,
+      "blockNumber": 62129287,
       "gasPriceWei": 160
     },
     {
       "step": "Float402Treasury.setAgent",
-      "txHash": "0xbb65308ebe06cb3bab062beddd823761900a92ed8e5e2450bb108798e4843249",
-      "gasUsed": 149213,
-      "blockNumber": 62123652,
+      "txHash": "0xc5965c2f1258c1e8b98b838ca1fb8e7365d99fdd90f976c7d8c92780a2bc40bb",
+      "gasUsed": 147723,
+      "blockNumber": 62129289,
       "gasPriceWei": 160
     },
     {
       "step": "Float402Treasury.setAgentVendor",
-      "txHash": "0x835bb7dcf4909c8a1bb1ac7a1771efcaf63d808a84a8e38bfd9fafb4065673b5",
-      "gasUsed": 48747,
-      "blockNumber": 62123654,
+      "txHash": "0xf6741fb5409f66c94136eff328f33e2a5e2878aa135be33f7cc12439c87d7395",
+      "gasUsed": 48771,
+      "blockNumber": 62129291,
       "gasPriceWei": 160
     },
     {
       "step": "Float402Treasury.setProtocolFee",
-      "txHash": "0x618888a3c3f8fcabda51d137bb2783e3cd8156afe9142fee195dab60cec2a8cc",
-      "gasUsed": 50888,
-      "blockNumber": 62123657,
+      "txHash": "0x27aff6e934129bbd0ebb79c519ef3329cf255a8b439ae0dbe4a3ffaa54811026",
+      "gasUsed": 50934,
+      "blockNumber": 62129292,
       "gasPriceWei": 160
     },
     {
       "step": "Float402Treasury.setTermUnit",
-      "txHash": "0xba00b1cc833d39fe28b7900319ee78a68b8dc9bb5265d3f7662211c150506a5f",
-      "gasUsed": 33127,
-      "blockNumber": 62123659,
+      "txHash": "0x617b94a33c62541daacea23c08894db54173ab802f5708cc0a67a210bd0bf052",
+      "gasUsed": 33173,
+      "blockNumber": 62129293,
       "gasPriceWei": 160
     },
     {
       "step": "Float402ReceivablePool.setProtocolShare",
-      "txHash": "0xd54b23a0618693d172e4fb3a578acb64adc68ca854c89abbc0d99ddde7c14e1a",
+      "txHash": "0xcbf5f9c925ef87895ab57c4a57c418e3d5814517731b486e8c06a399b3790dcc",
       "gasUsed": 52897,
-      "blockNumber": 62123661,
+      "blockNumber": 62129295,
       "gasPriceWei": 160
     },
     {
       "step": "Float402Treasury.setControlPlane",
-      "txHash": "0x5cb252278be0b770f0128fc32762b562380d833b47379c7cde26e05cdcafeeb0",
-      "gasUsed": 47239,
-      "blockNumber": 62123662,
+      "txHash": "0xfedba6633a62f8477a00c171eb4fd63bc3f9e2408b1f6a4bf52a0e0a28f0842d",
+      "gasUsed": 47263,
+      "blockNumber": 62129296,
+      "gasPriceWei": 160
+    },
+    {
+      "step": "Float402Treasury.setPriceGate",
+      "txHash": "0xcd5889449655cddc9dae53f9daba6a48bd9948d3709e6a75d416323e0f84163a",
+      "gasUsed": 48521,
+      "blockNumber": 62129298,
       "gasPriceWei": 160
     },
     {
       "step": "Float402ReceivablePool.setOperator",
-      "txHash": "0x662063a2353a26b25380e21a68864eb190dcda37aa2a33bc28f25b954112353c",
+      "txHash": "0x816bb9945f951fe310099024e228099a0ce2001f73b421470ec8a1e9331b4c68",
       "gasUsed": 30055,
-      "blockNumber": 62123663,
+      "blockNumber": 62129299,
       "gasPriceWei": 160
     },
     {
       "step": "Float402ReceivablePool.setTreasury",
-      "txHash": "0x74bb682cf1631706b7ad62571cd6e959d921d453162342a1fa5db7ff86995573",
+      "txHash": "0xd57b470abd6bb34ffa83c36a98c11bd4e1d6719459ad88328db9dd4151723523",
       "gasUsed": 70456,
-      "blockNumber": 62123665,
+      "blockNumber": 62129300,
       "gasPriceWei": 160
     },
     {
       "step": "0x4b0a3494dfe605bedd545c5c16e6282ad79e562a.approve",
-      "txHash": "0xebdf14fe71dfba4a6aa5aca073829fdeae8d02d3e3f364bbd4c78e3a427f7359",
+      "txHash": "0xf42edf1d318c3b8488d1b3545b5170bfa0e5f6d133f4eb489040c14d5dc23f03",
       "gasUsed": 46137,
-      "blockNumber": 62123668,
+      "blockNumber": 62129303,
       "gasPriceWei": 160
     },
     {
       "step": "Float402Treasury.fund",
-      "txHash": "0x400fa72f59a1150668945f14edeb31d57e757adc60d77d780f88249bdefa9163",
+      "txHash": "0x267d9826ab3a55ede84ccaa518fcdceb8671b545404bdd91f6a068b8c869aaf8",
       "gasUsed": 66356,
-      "blockNumber": 62123669,
+      "blockNumber": 62129307,
       "gasPriceWei": 160
     },
     {
       "step": "0x4b0a3494dfe605bedd545c5c16e6282ad79e562a.approve",
-      "txHash": "0x3cc5b19b71f56c0cd707f2d9b204b76a2f39ec211d0ba4b23c544825a38dbf3a",
+      "txHash": "0x16e7ee104569c6edeb20509b249859a85a0394a5ab542cf4981a4aabf8b954db",
       "gasUsed": 46137,
-      "blockNumber": 62123670,
+      "blockNumber": 62129309,
       "gasPriceWei": 160
     },
     {
       "step": "Float402ReceivablePool.deposit",
-      "txHash": "0xbb53446e84817dba602bef3a8a589ef8fdf4743186831530364208cb0b11af05",
-      "gasUsed": 118402,
-      "blockNumber": 62123673,
+      "txHash": "0x716aadc0b5fda9015884282eb61fabde23c76e9d82059bee835db9512e699669",
+      "gasUsed": 123617,
+      "blockNumber": 62129312,
       "gasPriceWei": 160
     },
     {
       "step": "Float402Treasury.transferOwnership",
-      "txHash": "0xfe4263da756c254f8de7de9f931a5ddf4f703d62c8354958aa8bb326c7bd203c",
-      "gasUsed": 28766,
-      "blockNumber": 62123674,
+      "txHash": "0xd5a72de7a1c07e1e3be567e33b068d9b51cee5ef7d71afd869d8ac6122610d02",
+      "gasUsed": 28790,
+      "blockNumber": 62129315,
       "gasPriceWei": 160
     },
     {
       "step": "approver.execute(addKey)",
-      "txHash": "0x0896200b8f742a666fd873c1c9fc09fccf63106bfd42ca84124bccb30efe9869",
-      "gasUsed": 319849,
-      "blockNumber": 62123677,
+      "txHash": "0xd338f5ee3a97a1df597fe756178dec60cc0dc38441d34941b56a920ae7cab33b",
+      "gasUsed": 303530,
+      "blockNumber": 62129318,
       "gasPriceWei": 160
     },
     {
       "step": "approver.execute(addKey)",
-      "txHash": "0xf4cc663b78a55e30916533f8213aff8a424c9e63afa4638fa061de1523841914",
-      "gasUsed": 291237,
-      "blockNumber": 62123679,
+      "txHash": "0xf1270c17f4e7aa2cc20b4126c01b3018e9daf634d5ea6a9b9d0edaf310d5d6ea",
+      "gasUsed": 309384,
+      "blockNumber": 62129319,
+      "gasPriceWei": 160
+    },
+    {
+      "step": "approver.execute(addKey)",
+      "txHash": "0xc1114668092b2daf1355580f0bd71dbef2f1d6f46331c3a220bcb9684c5659d7",
+      "gasUsed": 293171,
+      "blockNumber": 62129320,
       "gasPriceWei": 160
     },
     {
       "step": "approver.execute(setOperational)",
-      "txHash": "0xf41ccec6ef6c07fede5dcf5bc76922850c95473ea9d7c538c7e2676bade9fe6b",
+      "txHash": "0xde18947b889cdecaf130db34d9aaa10a0d90c8fadaf24f3145ff59713528e620",
       "gasUsed": 257761,
-      "blockNumber": 62123681,
-      "gasPriceWei": 160
-    },
-    {
-      "step": "approver.execute(setOperational)",
-      "txHash": "0x90e84c02e971b7d0332e94a282c2d665c1036d577d233180e19debc6f12a9013",
-      "gasUsed": 272933,
-      "blockNumber": 62123686,
+      "blockNumber": 62129323,
       "gasPriceWei": 160
     },
     {
       "step": "deploy TimelockController",
-      "txHash": "0xbcf43cf88f0c338d1c171627597addae4b3d1c016cc012da951d4ddfe9603c11",
+      "txHash": "0xc133d209525312d78b3977f64b36593e18fa88059bdb35a8ff3889d8a4a26e88",
       "gasUsed": 1609576,
-      "blockNumber": 62123688,
+      "blockNumber": 62129325,
       "gasPriceWei": 160
     },
     {
       "step": "approver.execute(setTargetAllowed)",
-      "txHash": "0xa746027eecc468a2f2d8aac85d00a36034b79bf9a2b33340d4783b7465d20490",
-      "gasUsed": 272343,
-      "blockNumber": 62123692,
+      "txHash": "0x3b31a6bb5185915e759e448c4420b891d15859e12eda154cd17290d46e590df5",
+      "gasUsed": 273887,
+      "blockNumber": 62129327,
       "gasPriceWei": 160
     },
     {
       "step": "approver.execute(setTargetAllowed)",
-      "txHash": "0x1eabb552119a1418faa7c98c20a7c24db78dd96a619f971c02ab853596f81d81",
-      "gasUsed": 275935,
-      "blockNumber": 62123693,
+      "txHash": "0xf038e633727de18411ca82234bb5de6cff4d83e2000b12a48ae3b9e92cc6e2e8",
+      "gasUsed": 271840,
+      "blockNumber": 62129331,
       "gasPriceWei": 160
     },
     {
       "step": "Float402ReceivablePool.transferOwnership",
-      "txHash": "0xb647ceee4fbb67bae6a58040e232b4aa6e0ce8777482580a9bb5c68dd037f2a1",
-      "gasUsed": 28721,
-      "blockNumber": 62123695,
+      "txHash": "0x24576e172b99e2bba80d1c01a1a3ca8e73444992eb98684dc17689c9afb7ae06",
+      "gasUsed": 28733,
+      "blockNumber": 62129334,
       "gasPriceWei": 160
     },
     {
       "step": "approver.execute(setThresholds)",
-      "txHash": "0xb1754f38286780385773734de2208583f7f8b9b36423f11791f00d6d6c044e2f",
+      "txHash": "0xa2812c63dbd80b6ce5f159cdd57f4dc025f93f02b32b63095bed41560f35ae9c",
       "gasUsed": 262163,
-      "blockNumber": 62123696,
+      "blockNumber": 62129336,
+      "gasPriceWei": 160
+    },
+    {
+      "step": "Float402Treasury.transferProtocol",
+      "txHash": "0x0792266a497c951f46e517ef652daccb0c485546fd1245b65ef116a1327b7f84",
+      "gasUsed": 28736,
+      "blockNumber": 62129338,
       "gasPriceWei": 160
     }
   ],
-  "totalGas": 24299515,
-  "deployBlock": 62123613,
-  "broadcastTimestamp": 1796441882069,
+  "totalGas": 25324230,
+  "deployBlock": 62129260,
+  "broadcastTimestamp": 1796451047163,
   "onchainChecks": [
     {
       "what": "pool.owner() == timelock",
-      "got": "0x8AD2368fBEE67E9ABDA7e42AFb8aE5dfFF32B100",
-      "want": "0x8AD2368fBEE67E9ABDA7e42AFb8aE5dfFF32B100",
+      "got": "0x4770F50795497b119E77e495C7Bdf0878859f241",
+      "want": "0x4770F50795497b119E77e495C7Bdf0878859f241",
       "ok": true
     },
     {
       "what": "treasury.owner() == approver",
-      "got": "0xe6BF59A329CBE6A472Ab9434070D041D3C0098eF",
-      "want": "0xe6BF59A329CBE6A472Ab9434070D041D3C0098eF",
+      "got": "0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155",
+      "want": "0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155",
       "ok": true
     },
     {
@@ -462,8 +480,8 @@
     },
     {
       "what": "treasury.receivables() == receivables",
-      "got": "0xD18c59187f41cB2464400cEf1a4B0DEf880771F4",
-      "want": "0xD18c59187f41cB2464400cEf1a4B0DEf880771F4",
+      "got": "0xa01E19DFCEcD74B9eCd7DD45D56bc5Bcb79A13b8",
+      "want": "0xa01E19DFCEcD74B9eCd7DD45D56bc5Bcb79A13b8",
       "ok": true
     },
     {
@@ -473,21 +491,33 @@
       "ok": true
     },
     {
+      "what": "price gate set (priceGate().feed == recorded feed)",
+      "got": "0x97FE42a7E96640D932bbc0e1580c73E705A8EB73",
+      "want": "0x97FE42a7E96640D932bbc0e1580c73E705A8EB73",
+      "ok": true
+    },
+    {
+      "what": "price gate ok (priceGateStatus().ok; deviation 0 bps, maxDeviationBps 200, maxStaleness 93600 s)",
+      "got": "true",
+      "want": "true",
+      "ok": true
+    },
+    {
       "what": "treasury.controlPlane() == receiver",
-      "got": "0xB3edB595aB6Ce1DBE587F91a57D5D2572D7E8e07",
-      "want": "0xB3edB595aB6Ce1DBE587F91a57D5D2572D7E8e07",
+      "got": "0x7efAb9c735C28EF63515b50eDcee2F54d4292E24",
+      "want": "0x7efAb9c735C28EF63515b50eDcee2F54d4292E24",
       "ok": true
     },
     {
       "what": "receiver.treasury() == treasury",
-      "got": "0xcdd6Ce42dCFb5598080Bc8FA90054B78f985D1f0",
-      "want": "0xcdd6Ce42dCFb5598080Bc8FA90054B78f985D1f0",
+      "got": "0xDE7E0d7d04655B466FFbfC1F64CBE4B8b133F51D",
+      "want": "0xDE7E0d7d04655B466FFbfC1F64CBE4B8b133F51D",
       "ok": true
     },
     {
       "what": "receiver.owner() == approver",
-      "got": "0xe6BF59A329CBE6A472Ab9434070D041D3C0098eF",
-      "want": "0xe6BF59A329CBE6A472Ab9434070D041D3C0098eF",
+      "got": "0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155",
+      "want": "0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155",
       "ok": true
     },
     {
@@ -521,9 +551,15 @@
       "ok": true
     },
     {
-      "what": "treasury.protocol() == deployer",
-      "got": "0xc3deEafb629d3c175dd0994685711549279d6ddC",
-      "want": "0xc3deEafb629d3c175dd0994685711549279d6ddC",
+      "what": "treasury.protocol() == approver (fee / term unit = 2 passkeys)",
+      "got": "0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155",
+      "want": "0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155",
+      "ok": true
+    },
+    {
+      "what": "approver.isOperational(treasury, setAgent) == false (limit change = 2 passkey(s))",
+      "got": "false",
+      "want": "false",
       "ok": true
     },
     {
@@ -556,9 +592,5 @@
       "want": "0xc3deEafb629d3c175dd0994685711549279d6ddC",
       "ok": true
     }
-  ],
-  "priceGateFeed": "0x97FE42a7E96640D932bbc0e1580c73E705A8EB73",
-  "priceGateMaxDeviationBps": 200,
-  "priceGateMaxStaleness": 93600,
-  "priceGateTx": "0x9e013749a3b4813b55bd2c51b49d5b2b907f0b7a9906ec16b53679a73c0c03ca"
+  ]
 }

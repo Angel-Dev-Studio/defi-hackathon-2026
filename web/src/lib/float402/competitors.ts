@@ -54,7 +54,7 @@ export const COMPETITORS: readonly Position[] = [
       { url: `${REPO}/float402/Float402Treasury.sol`, quote: "Token buckets in scaled units: hourScaled = tokens * 3600, dayScaled = tokens * 86400" },
       { url: `${REPO}/proofvault/ProofVault.sol`, quote: "ERC4626 vault with policy-gated market allocations and reserve-first withdrawals." },
       { url: `${REPO}/float402/Float402ReceivablePool.sol`, quote: "contract Float402ReceivablePool is ERC4626" },
-      { url: "https://testnet.snowtrace.io/address/0xcdd6Ce42dCFb5598080Bc8FA90054B78f985D1f0", quote: "deployment.json: Float402Treasury 0xcdd6Ce42dCFb5598080Bc8FA90054B78f985D1f0, chainId 43113 (Fuji)" },
+      { url: "https://testnet.snowtrace.io/address/0xDE7E0d7d04655B466FFbfC1F64CBE4B8b133F51D", quote: "deployment.json: Float402Treasury 0xDE7E0d7d04655B466FFbfC1F64CBE4B8b133F51D, chainId 43113 (Fuji)" },
     ],
     checked: CHECKED,
     verified: true,

@@ -2,7 +2,7 @@
   "PasskeyPolicyGovernor": "0xD7EfC0763F70bC2472b591111238c7ed3E75234E",
   "chainId": 161901,
   "owner": "0xc3deEafb629d3c175dd0994685711549279d6ddC",
-  "peer": "0xB3edB595aB6Ce1DBE587F91a57D5D2572D7E8e07",
+  "peer": "0x7efAb9c735C28EF63515b50eDcee2F54d4292E24",
   "peerChain": "0x7fc93d85c6d62c5b2ac0b519c87010ea5294012d1e407030d6acd0021cac10d5",
   "qx": "0x82440dc83d6650104ff24c70b76186fb7aa3f90931d56a31a5ee771e040eed59",
   "qy": "0x7ca8a402e3043c6c0654e20610d239e9daa59e1776f97444c403312df714576d",
@@ -12,7 +12,15 @@
   "deployBlock": 6,
   "l1BlockchainId": "0xc15adb659a1a7b92fc9a159d4620865838807d588e11b22ad9aef8701d9b8723",
   "cBlockchainId": "0x7fc93d85c6d62c5b2ac0b519c87010ea5294012d1e407030d6acd0021cac10d5",
-  "peerSetTx": "0x36694435f563939f9dd38ad18dc969e51c311b7ab49056af09597bf8f20239db",
+  "peerSetTx": "0xf84a43530526bf74d2adddab5e6d546de7372232b16e6709b2b576a1c3bcfe06",
+  "peerSetBlock": 11,
+  "previousPeers": [
+    {
+      "peer": "0xB3edB595aB6Ce1DBE587F91a57D5D2572D7E8e07",
+      "peerSetTx": "0x36694435f563939f9dd38ad18dc969e51c311b7ab49056af09597bf8f20239db",
+      "note": "Float402 v2 ControlReceiver (set in the governor #3 deploy, F-12); re-pointed to the v3 receiver by the owner on 5 Dec (V3-KURULUM)"
+    }
+  ],
   "relayerAllowTx": "0x475a9ec940cb2b85528c0c742bde958c91b5f6947b994d7e9f1692b57ed4a75e",
   "relayerFundTx": "0xe5d53f865b8ab83faf64892a52b6dd7329f81a79f223e7190221ab5071473615",
   "relayer": "0x3161A5d6877a1d5C98Af4A8D3480b3e40f2b6c58",
@@ -23,5 +31,15 @@
   "orderBlock": 10,
   "orderRelayer": "0x3161a5d6877a1d5c98af4a8d3480b3e40f2b6c58",
   "orderSignedBy": "CFO passkey in the browser (WebAuthn), relayed by the L1 relayer",
-  "deliveryTx": null
+  "deliveryTx": null,
+  "previousOrders": [
+    {
+      "orderTx": "0x77ec8374103e60d7b173a5a7ea8e29f01e4c6d574bb6c28e6e80ed51b84f79cd",
+      "orderBlock": 10,
+      "orderNonce": 0,
+      "orderAgent": "0xA3776c6627d141e5E65E346130B2681e85dD820c",
+      "receiver": "0xB3edB595aB6Ce1DBE587F91a57D5D2572D7E8e07",
+      "note": "CFO phone-passkey order sent while governor #3 peered the Float402 v2 receiver (historical evidence); the current orderTx field is replaced by l1-cfo --record when the CFO orders against the v3 receiver"
+    }
+  ]
 }

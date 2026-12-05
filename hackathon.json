@@ -10,7 +10,7 @@
       "infra"
     ],
     "tagline": "A card network for AI agents, backed by collateral that keeps earning.",
-    "description": "A company's treasury earns yield in ProofVault (ERC-4626 on Morpho Blue) and that money is the collateral. Each AI agent gets an on-chain budget in Float402Treasury: hourly and daily token buckets, a per-receipt cap, a vendor allow-list and a brake that fires in the same transaction when the hourly bucket is short. Administration needs M-of-N passkeys verified with the C-Chain P-256 precompile (one approval for day-to-day actions, two of three for critical ones; a lost key is replaced by the others). Vendors are paid with x402 cumulative receipts and settle a whole batch in one transaction. A vendor on terms receives an ERC-721 receivable that it can sell early into an ERC-4626 LP pool; the pool is owned by a timelock so LPs can exit before any change; collateral in ProofVault is kept at 110% of what it backs and a shortfall is written down pro rata for all LPs. Settlement writes payment-backed history to ERC-8004. Our own permissioned L1 is a control plane whose orders can only tighten C-Chain policy over ICM; money stays on C-Chain.",
+    "description": "A company's treasury earns yield in ProofVault (ERC-4626 on Morpho Blue) and that money is the collateral. Each AI agent gets an on-chain budget in Float402Treasury: hourly and daily token buckets, a per-receipt cap, a vendor allow-list and a brake that fires in the same transaction when the hourly bucket is short. A vendor can ask for an on-chain reservation (signed by the agent, at most one hour, debited from its buckets) and serves only once the hold is on chain. Administration needs M-of-N passkeys verified with the C-Chain P-256 precompile (one approval for day-to-day actions, two of three for critical ones; a lost key is replaced by the others). Vendors are paid with x402 cumulative receipts and settle a whole batch in one transaction. A vendor on terms receives an ERC-721 receivable that it can sell early into an ERC-4626 LP pool; the pool is owned by a timelock so LPs can exit before any change; collateral in ProofVault is kept at 110% of what it backs and a shortfall is written down pro rata for all LPs. Settlement writes payment-backed history to ERC-8004. Our own permissioned L1 is a control plane whose orders can only tighten C-Chain policy over ICM; money stays on C-Chain.",
     "techStack": [
       "Solidity 0.8, Foundry, OpenZeppelin 5 (ERC-4626, ERC-721, P256, TimelockController)",
       "Avalanche Fuji C-Chain, P-256 precompile (ACP-204)",
@@ -181,63 +181,63 @@
       "name": "Float402Treasury",
       "role": "Company treasury (demo company Drobe): per-agent limits, hourly spend gate and brake, receipts redeemed in batches, receivables, collateral rule; owned by the PasskeyApprover",
       "chainId": 43113,
-      "address": "0xcdd6ce42dcfb5598080bc8fa90054b78f985d1f0",
-      "deployTx": "0xb121940dc0c1655e4cbc6cb795906322a26698f50f7f1f64ff47f03e781cb258",
-      "verified": false
+      "address": "0xde7e0d7d04655b466ffbfc1f64cbe4b8b133f51d",
+      "deployTx": "0x513e2a3463d21e706719948449cfea6af583d72a9d357048c5785cfa1571f69b",
+      "verified": true
     },
     {
       "name": "Float402Receivables",
       "role": "ERC-721 receivables minted by the company treasury (created inside the treasury constructor)",
       "chainId": 43113,
-      "address": "0xd18c59187f41cb2464400cef1a4b0def880771f4",
-      "deployTx": "0xb121940dc0c1655e4cbc6cb795906322a26698f50f7f1f64ff47f03e781cb258",
-      "verified": false
+      "address": "0xa01e19dfcecd74b9ecd7dd45d56bc5bcb79a13b8",
+      "deployTx": "0x513e2a3463d21e706719948449cfea6af583d72a9d357048c5785cfa1571f69b",
+      "verified": true
     },
     {
       "name": "VendorTreasury",
       "role": "The pay-now vendor's own Float402 treasury: its API revenue lands here",
       "chainId": 43113,
-      "address": "0x108c9c993e21d7bc7f8abb78f0537e8a730bdcf3",
-      "deployTx": "0x48c5ea0192952fb29ba2adb7ecd432a6f56af80e2b1e08d395fd83795d0c94de",
-      "verified": false
+      "address": "0x28edd25c1a72785eed27b58e0220ea80b18441ea",
+      "deployTx": "0x01e9eaccbf03e81aacf5c989ded6a92210f5ff415dc4e3d9e1449cdd5a0662e6",
+      "verified": true
     },
     {
       "name": "Float402ReceivablePool",
       "role": "ERC-4626 receivable pool: LPs fund advances on term-vendor receivables; owner is the TimelockController",
       "chainId": 43113,
-      "address": "0x5d18396d5233154d2f20e9d8eae14e501ced4601",
-      "deployTx": "0xf1f2b69286c347106da5362542a322da42357dc2e25bf5c7cab39c7ff4507a6a",
-      "verified": false
+      "address": "0x8d33b34e4d02595ad1e5b66bd92d0d27753b6712",
+      "deployTx": "0x762b614947d3145a6c5d2f1c08c2b51a846f65e3e774705a5f148d66f55915ab",
+      "verified": true
     },
     {
       "name": "PasskeyApprover",
       "role": "M-of-N WebAuthn (passkey) approver: owner of the company treasury, only proposer of the timelock",
       "chainId": 43113,
-      "address": "0xe6bf59a329cbe6a472ab9434070d041d3c0098ef",
-      "deployTx": "0x1e0ec65f24b56d99750b5645bb168768dd19cfbed8f4a88b11960c1611e637de",
-      "verified": false
+      "address": "0xe5a7866ad54ca3fea647d2370093e71a149ce155",
+      "deployTx": "0x208d3d0dd161662445a15d8fe64626b092dcf815cf56d9dabd78f861486e1a22",
+      "verified": true
     },
     {
       "name": "Float402ControlReceiver",
       "role": "K-06 L1 control plane, C-Chain end: receives passkey-signed orders from our L1 over ICM (Teleporter) and can only TIGHTEN the treasury (brake an agent, lower limits, revoke one vendor permission, audit marker); owned by the PasskeyApprover",
       "chainId": 43113,
-      "address": "0xb3edb595ab6ce1dbe587f91a57d5d2572d7e8e07",
-      "deployTx": "0x445dac73267ddf9be893193192216c022fb6abfa5810671cc146a0eb5841c669",
-      "verified": false
+      "address": "0x7efab9c735c28ef63515b50edcee2f54d4292e24",
+      "deployTx": "0xca3938a2842752da5d8f990472976b0115f13deec469c0e8b4b099f40f2fc501",
+      "verified": true
     },
     {
       "name": "TimelockController",
       "role": "OpenZeppelin timelock that owns the pool (demo delay, no admin)",
       "chainId": 43113,
-      "address": "0x8ad2368fbee67e9abda7e42afb8ae5dfff32b100",
-      "deployTx": "0xbcf43cf88f0c338d1c171627597addae4b3d1c016cc012da951d4ddfe9603c11",
-      "verified": false
+      "address": "0x4770f50795497b119e77e495c7bdf0878859f241",
+      "deployTx": "0xc133d209525312d78b3977f64b36593e18fa88059bdb35a8ff3889d8a4a26e88",
+      "verified": true
     },
     {
       "name": "PasskeyPolicyGovernor (Float402 control plane)",
       "role": "Our L1: passkey-signed tighten-only orders (freeze an agent, lower limits, revoke a vendor, audit marker) sent over ICM to the Float402ControlReceiver on C-Chain",
       "chainId": 161901,
-      "address": "0x1d7112843b0e48290b3f088005f620cb081048dc",
+      "address": "0x1D7112843B0E48290b3F088005F620CB081048Dc",
       "deployTx": "0xc6c10f953de7928034bd4bd01e35a9e26307624714e5c48c5d06acabb5f72119",
       "verified": false
     },
@@ -245,163 +245,133 @@
       "name": "PasskeyPolicyGovernor #3 (Float402 control plane, CFO passkey)",
       "role": "Our L1: the same governor keyed to the CFO's real browser passkey; the panel signs the freeze order with the passkey and a gasless relayer sends it (the governor verifies the WebAuthn signature on chain)",
       "chainId": 161901,
-      "address": "0xd7efc0763f70bc2472b591111238c7ed3e75234e",
+      "address": "0xD7EfC0763F70bC2472b591111238c7ed3E75234E",
       "deployTx": "0xfcb5426a19c7514201f5cb9068e48fafa3e83befd4af13e7c5c41f35eb5b5b2c",
       "verified": false
     }
   ],
   "demoTransactions": [
     {
-      "what": "L1: passkey-signed order 'freeze the L1-demo agent' (PasskeyPolicyGovernor.submit, PolicyOrderSent; delivery over ICM not shown, see README section 3.3)",
+      "what": "Historical (governor #2, Float402 v1 receiver): L1 passkey-signed order 'freeze the L1-demo agent' (PasskeyPolicyGovernor.submit, PolicyOrderSent; delivery over ICM not shown, see README section 3.3)",
       "chainId": 161901,
       "txHash": "0x2887b7dc6bca51abe2fcb783907609daea3edf035840dc7909d41f47739789cb"
     },
     {
-      "what": "approver.execute(receiver.setPeer(L1, governor)) (passkey approval 1/2)",
-      "chainId": 43113,
-      "txHash": "0xa620e38857989050f2bd498e9143e6d59de436de0297a7b73798ff5c56ceb587"
-    },
-    {
-      "what": "approver.execute(receiver.setPeer(L1, governor)) (passkey approval 2/2)",
-      "chainId": 43113,
-      "txHash": "0xad87fb9867b5f2602c8b4e70407657ecfd7eb7c7887abddac140ffe7e7a37057"
-    },
-    {
-      "what": "LP deposits 300 USDC",
-      "chainId": 43113,
-      "txHash": "0xb45bc7aa57abe4dbb9af96db1d5118ec0d601a516e1a4a8a0a7250538ca4ca8d"
-    },
-    {
-      "what": "Pay-now vendor redeems ONE batch (cumulative 30000)",
-      "chainId": 43113,
-      "txHash": "0x0b8d95b7111be8b85ac277799b0d191f3e69982cc1af52d30c5aaea1ddc76f0c"
-    },
-    {
-      "what": "Term vendor redeems ONE batch (cumulative 30000)",
-      "chainId": 43113,
-      "txHash": "0xdc7e7082817c7ee8a09bf5bd8f2fd40f0733d801f0adf5f20669eeecfd103b4f"
-    },
-    {
-      "what": "Pay-now vendor redeems ONE batch (cumulative 70000)",
-      "chainId": 43113,
-      "txHash": "0xe9486c8b140d7801e104d5bbfdce8032e122a8383a7e199efb827cd8fba493a8"
-    },
-    {
-      "what": "Term vendor redeems ONE batch (cumulative 70000)",
-      "chainId": 43113,
-      "txHash": "0xd4f3da3075fca5842fe09a566396706fb9c2767a06d1023e7516ed9c5e626428"
-    },
-    {
-      "what": "approver.execute(treasury.unbrake(agent)) (passkey approval 1/1)",
-      "chainId": 43113,
-      "txHash": "0x03eb36bd6880995e93f79336606a07f97d273436b9c8eab407aa88c13af258bd"
-    },
-    {
-      "what": "Pay-now vendor redeems the resumed call (cumulative 75000)",
-      "chainId": 43113,
-      "txHash": "0x8d1c528ae12044b8755705c01c2278b313a7102765054cff92dbcb1047474b20"
-    },
-    {
-      "what": "term vendor sells receivable #1 to the pool",
-      "chainId": 43113,
-      "txHash": "0xb3f3e8ed3724ddfbcbb1d7ee540b0f5caa9690ce5c3ea1ede570ab52691f36d4"
-    },
-    {
-      "what": "LP deposits 300 USDC",
-      "chainId": 43113,
-      "txHash": "0x3a93b5a072b33997d47380ce115167a0ec97d58f007c89fde7210da827ed9b85"
-    },
-    {
-      "what": "Pay-now vendor redeems ONE batch (cumulative 30000)",
-      "chainId": 43113,
-      "txHash": "0x98d9dc3e9ee8437d5b9a52c8812fda0f076dd4bbf9a3fa1cb0d1c13473c6dda9"
-    },
-    {
-      "what": "Term vendor redeems ONE batch (cumulative 30000)",
-      "chainId": 43113,
-      "txHash": "0xf36ffbbc000983eb8bdcae5af0761264a8327dfc43492c09dd832a20341b55d4"
-    },
-    {
-      "what": "Pay-now vendor redeems ONE batch (cumulative 70000)",
-      "chainId": 43113,
-      "txHash": "0x5e4241540aae17d93fabbbe371103ef5cecdaf8655fd3414607070f017df7bd5"
-    },
-    {
-      "what": "Term vendor redeems ONE batch (cumulative 70000)",
-      "chainId": 43113,
-      "txHash": "0xa12595edd6f4d033c7907993cc08a94972b22e9999c44ff2b0d717fbca67a169"
-    },
-    {
-      "what": "approver.execute(treasury.unbrake(agent)) (passkey approval 1/1)",
-      "chainId": 43113,
-      "txHash": "0xb1cc5f5f67a9ac4b07aeedb24915eea0ac724172c78f9846826b02c68f22a634"
-    },
-    {
-      "what": "Pay-now vendor redeems the resumed call (cumulative 75000)",
-      "chainId": 43113,
-      "txHash": "0x49202d2d2befe8bbb10b4f3ed543cc7f3ed969e3023bd2c599a28769e2b1921a"
-    },
-    {
-      "what": "term vendor sells receivable #1 to the pool",
-      "chainId": 43113,
-      "txHash": "0x3042e0a4601b078cf95ef6f4a5563529396b541016b8e0de7a91b7b68f6e006a"
-    },
-    {
-      "what": "keeper tx to treasury",
-      "chainId": 43113,
-      "txHash": "0x9e67675a0d71f0e1b5bc3012c6352f858f0a16e25cae8287a3ef8d9f55d2b35b"
-    },
-    {
-      "what": "approver.execute(treasury.rateVendor(payNowVendor, 90, quality)) -> ERC-8004 agent 376 (passkey approval 1/2)",
-      "chainId": 43113,
-      "txHash": "0x99047d724ccb444d3f7505323dd60499b1c3202c4b1b21fdd658003c1ef98fb0"
-    },
-    {
-      "what": "approver.execute(treasury.rateVendor(payNowVendor, 90, quality)) -> ERC-8004 agent 376 (passkey approval 2/2)",
-      "chainId": 43113,
-      "txHash": "0x06dc8f27f9587b62b6cac8be9f0b58bd4baa091544fdf99e3a0b2b940453b37a"
-    },
-    {
-      "what": "approver.execute(approver.addKey(CFO passkey)) (passkey approval 1/2)",
-      "chainId": 43113,
-      "txHash": "0x0016557dbb28f871afe8ed415eee4cf564012380679744a9f455331e11682f51"
-    },
-    {
-      "what": "approver.execute(approver.addKey(CFO passkey)) (passkey approval 2/2)",
-      "chainId": 43113,
-      "txHash": "0x550aa388fe34e599cc54b60da8fa6a51697828976c8338844560b4481ea7fef0"
-    },
-    {
-      "what": "keeper tx to treasury",
+      "what": "Historical (Float402 v2 treasury 0xcdd6...d1f0): the keeper settles the matured term receivable #1; the treasury pays the holder and writes the ERC-8004 settled feedback (ReceivableSettled, NewFeedback)",
       "chainId": 43113,
       "txHash": "0x32c561776786382322be0413d9d8fd302de7c0a9a7d01106caa8d175006b8be3"
     },
     {
-      "what": "keeper tx to treasury",
-      "chainId": 43113,
-      "txHash": "0xc81562a2fb9cdab49003a6cc72f35c3be7f6498727d08d8450a3150be89cdcb6"
+      "what": "Historical (governor #3 while paired with the Float402 v2 receiver): L1 'freeze the L1-demo agent' signed by the CFO's passkey in the browser, relayed gaslessly (PasskeyPolicyGovernor.submit, PolicyOrderSent)",
+      "chainId": 161901,
+      "txHash": "0x77ec8374103e60d7b173a5a7ea8e29f01e4c6d574bb6c28e6e80ed51b84f79cd"
+    },
+    {
+      "what": "L1: the owner pairs CFO governor #3 with the Float402 v3 ControlReceiver 0x7efab9c735c28ef63515b50edcee2f54d4292e24 (IcmPeer.setPeer)",
+      "chainId": 161901,
+      "txHash": "0xf84a43530526bf74d2adddab5e6d546de7372232b16e6709b2b576a1c3bcfe06"
     },
     {
       "what": "approver.execute(receiver.setPeer(L1, governor)) (passkey approval 1/2)",
       "chainId": 43113,
-      "txHash": "0xad0d4c741ff7622371e4038e38d986e64d23af83d90363caaa3cb1295b0e3d04"
+      "txHash": "0x57de9e0cf6e7c43e95951f493919bf6ee1ed6644ddd7eee2f997045983be4e97"
     },
     {
       "what": "approver.execute(receiver.setPeer(L1, governor)) (passkey approval 2/2)",
       "chainId": 43113,
-      "txHash": "0xbef7e5bc84f5b6e5aeff8a4b31cfeb1ae676743e901f5f63ddb279c7450a801f"
+      "txHash": "0xa23caba0ddced50069893670fc06232e6a341cc00ea98a5a6eaa61d0c9a3a255"
     },
     {
-      "what": "L1: 'freeze the L1-demo agent' signed by the CFO's passkey in the browser, relayed gaslessly (PasskeyPolicyGovernor.submit, PolicyOrderSent)",
-      "chainId": 161901,
-      "txHash": "0x77ec8374103e60d7b173a5a7ea8e29f01e4c6d574bb6c28e6e80ed51b84f79cd"
+      "what": "LP deposits 60 USDC",
+      "chainId": 43113,
+      "txHash": "0xf6ef87cdc387308c85b22a74d0be172ea3d10651ffaaa0b1ef90b8b7f4cfd954"
+    },
+    {
+      "what": "Pay-now vendor redeems ONE batch (cumulative 30000)",
+      "chainId": 43113,
+      "txHash": "0x848aaf41c94fe2e370aae45b92e1782821dcd944d355bce42a6e09d667f13867"
+    },
+    {
+      "what": "Term vendor redeems ONE batch (cumulative 30000)",
+      "chainId": 43113,
+      "txHash": "0xe2bfd4207046fd27581ba1279903452c9377773366a5ffff1dc7bf84b623b079"
+    },
+    {
+      "what": "Term vendor (session) submits the agent's signed reservation: reserve 0.02 USDC for 600 s (before serving)",
+      "chainId": 43113,
+      "txHash": "0x70c6f3f5379bac3cc59eadee835ddd5249352a16b4b614584f557e6106f865a9"
+    },
+    {
+      "what": "Term vendor (session) redeems ONE batch, drawn from the reservation first (cumulative 45000)",
+      "chainId": 43113,
+      "txHash": "0x22a16a96d3ca388660e7495e32cc1b8d754f93022ab7b70efad1971f8d6d958b"
+    },
+    {
+      "what": "Term vendor (session) releases the unused rest of the reservation",
+      "chainId": 43113,
+      "txHash": "0x55c9080ffe0bbe32ea3ba1726d2191fce6fe977565ce60ee14c41f115936156a"
+    },
+    {
+      "what": "Pay-now vendor redeems ONE batch (cumulative 50000)",
+      "chainId": 43113,
+      "txHash": "0x9440587f0565229d3cfa8c21fd3ffe09d646ad9964b2f93b3dd6c32f1b9ec5ca"
+    },
+    {
+      "what": "Term vendor redeems ONE batch (cumulative 65000)",
+      "chainId": 43113,
+      "txHash": "0xd9ef6eb365c74f1c3a63af10d011e28214e879e5bedd24627018c2bc8c733dba"
+    },
+    {
+      "what": "approver.execute(treasury.unbrake(agent)) (passkey approval 1/1)",
+      "chainId": 43113,
+      "txHash": "0x8a4b923d81fe9a59a613b27616595ee14e8020c415edd3ffaa942d4cdd54db5e"
+    },
+    {
+      "what": "Pay-now vendor redeems the resumed call (cumulative 55000)",
+      "chainId": 43113,
+      "txHash": "0x2c78beafc6d520a1eedcaf33871f6793a737e4e66d784ff905528ab0ea2f8d31"
+    },
+    {
+      "what": "term vendor sells receivable #1 to the pool",
+      "chainId": 43113,
+      "txHash": "0x2d419e9a850667ea3c61f00a9063c44fb18388556434e5f3111a55f71b29c78c"
+    },
+    {
+      "what": "Keeper sweeps 97.894865 USDC of idle treasury cash into ProofVault under the 110% rule (Float402Treasury.sweep)",
+      "chainId": 43113,
+      "txHash": "0x4ef3aad653dbf3815f9f268f859769af22cd076facbd4cf8fcdf180092f3b987"
+    },
+    {
+      "what": "approver.execute(treasury.rateVendor(payNowVendor, 90, quality)) -> ERC-8004 agent 376 (passkey approval 1/2)",
+      "chainId": 43113,
+      "txHash": "0xff95f3cba3cea73c05926fe2a57f1c2b1cae23dcc21fa27040dd7acc7eb3dcd4"
+    },
+    {
+      "what": "approver.execute(treasury.rateVendor(payNowVendor, 90, quality)) -> ERC-8004 agent 376 (passkey approval 2/2)",
+      "chainId": 43113,
+      "txHash": "0xdc842c4564a408fa67e1ae2f01189f5f012699df286c1a56a74fdf9794cacae0"
+    },
+    {
+      "what": "Keeper settles the matured term receivable #1 (held by the pool, 0.02991 USDC paid to the pool): ReceivableSettled + automatic ERC-8004 settled feedback (NewFeedback, agent 376)",
+      "chainId": 43113,
+      "txHash": "0x4c464752ae638aa17fb2e376f6c9c7f1a1415c11d18e51611e4c454ba01e3084"
+    },
+    {
+      "what": "Keeper settles the matured term receivable #2 (from the reservation batch, held by the term vendor, 0.014955 USDC paid): ReceivableSettled + automatic ERC-8004 settled feedback (NewFeedback, agent 376)",
+      "chainId": 43113,
+      "txHash": "0x911d1e46c3261f869309d526b64d06d3b33870207cc489a786e0ee7168e7a527"
+    },
+    {
+      "what": "Keeper refills the cash drawer from ProofVault after the settlements (refill 0.044865 USDC, Refilled)",
+      "chainId": 43113,
+      "txHash": "0x4ff0def046fc02f62351ccf32bb5d23e8c8ded1bf0793fe3a0f60af989bd91c7"
     }
   ],
   "mocked": [
     "Upstream model API behind the two vendor proxies: a local stub returning a canned virtual try-on result (the x402 payment, limits, brake and settlement around it are real on Fuji)",
-    "Maturity uses a demo term unit: on Fuji one term day is 60 seconds (30 term days = 30 minutes), set by the deployer and frozen after the first receivable; settlement and the automatic ERC-8004 settled feedback happen on Fuji (tx 0x32c561776786382322be0413d9d8fd302de7c0a9a7d01106caa8d175006b8be3)",
-    "CEO and backup keys of the demo company are software P-256 test keys; only the CFO key is a real passkey",
-    "L1 order transaction 0x2887b7dc…89cb was passkey-signed against governor #2 (historical evidence); governor #3 0xD7EfC0763F70bC2472b591111238c7ed3E75234E is keyed to the CFO phone passkey and deployed, the CFO's own L1 order, passkey-signed on a phone and sent through the wallet-less relay, is L1 tx 0x77ec8374103e60d7b173a5a7ea8e29f01e4c6d574bb6c28e6e80ed51b84f79cd; ICM delivery to C-Chain is not shown",
+    "Maturity uses a demo term unit: on Fuji one term day is 60 seconds (30 term days = 30 minutes), set inside the deploy (before the protocol role moved to the passkey approver) and frozen after the first receivable; settlement and the automatic ERC-8004 settled feedback happen on Fuji (v3: txs 0x4c464752ae638aa17fb2e376f6c9c7f1a1415c11d18e51611e4c454ba01e3084 and 0x911d1e46c3261f869309d526b64d06d3b33870207cc489a786e0ee7168e7a527; the v2 run: 0x32c561776786382322be0413d9d8fd302de7c0a9a7d01106caa8d175006b8be3, historical)",
+    "CEO and backup keys of the demo company are software P-256 test keys; only the CFO key is a real passkey; in the scripted Fuji demo the one-approval unbrake is signed by the software setup key (registered at deploy, not yet removed)",
+    "L1 order transaction 0x2887b7dc…89cb was passkey-signed against governor #2 (historical evidence); governor #3 0xD7EfC0763F70bC2472b591111238c7ed3E75234E is keyed to the CFO phone passkey and deployed, the CFO's own L1 order, passkey-signed on a phone and sent through the wallet-less relay, is L1 tx 0x77ec8374103e60d7b173a5a7ea8e29f01e4c6d574bb6c28e6e80ed51b84f79cd (sent while governor #3 was paired with the Float402 v2 receiver; on 5 Dec governor #3 was re-paired with the v3 receiver, L1 tx 0xf84a43530526bf74d2adddab5e6d546de7372232b16e6709b2b576a1c3bcfe06); ICM delivery to C-Chain is not shown",
     "The L1 has no public block explorer; the L1 explorer link is a read-only viewer on our own site that reads the L1 RPC directly (it also shows a curl command to verify without our site)",
     "USDC is the hackathon test USDC (0x4B0a3494DfE605bEDD545c5c16e6282Ad79e562a), not Circle USDC",
     "The example company shown in the panel ('Drobe') is a demo label, not a customer",
