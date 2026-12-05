@@ -1,0 +1,733 @@
+#!/usr/bin/env node
+// Float402 morning runner (card F-08b): the Fuji + L1 run in a few commands, one sub-command per approval gate.
+//
+//   node scripts/f402-fuji-run.mjs <command> [--go] [options]
+//
+//   preflight   read-only: chain ids, gas price, balances, Teleporter blockchainIDs, faucet, ERC-8004, L1 reachability, AVAX need
+//   keys        generates the role keys into <env-dir>/.env.float402 (gitignored; never printed); prints public addresses + needs
+//   fund        APPROVAL 1: faucet claim for the deployer (USDC) + AVAX gas for the keeper and term-vendor wallets
+//   agent-id    APPROVAL 2: registers OUR vendor agent on the ERC-8004 identity registry -> VENDOR_AGENT_ID in .env.float402
+//   dryrun      forge simulation of DeployFloat402 against live Fuji state (sends nothing)
+//   deploy      APPROVAL 3: DeployFloat402 --broadcast (with or without the CFO passkey), then `checks`
+//   checks      read-only: deploy tx hashes, on-chain end-state checks, web config (web/src/lib/float402/deployment.json)
+//   add-cfo     APPROVAL 4: approver.addKey(CFO passkey) with two software approvals:  add-cfo --qx 0x… --qy 0x… --go
+//   l1          APPROVAL 5: L1 governor #2 (L1) -> receiver.setPeer (Fuji, 2 approvals) -> passkey-signed freeze order (L1),
+//               verified by RPC; --deliver also tries the ICM delivery (relayer/relay.mjs; optional, never blocks)
+//   demo        APPROVAL 6: the live demo driver (default phases liquidity,calls,runaway,unbrake,sell,keeper; --phases …)
+//   rate        APPROVAL 7: ERC-8004 rating of the pay-now vendor (lands on OUR VENDOR_AGENT_ID)
+//   harden      APPROVAL 8: approver.removeKey(software setup key) with setup + CEO approvals, then `checks`
+//   manifest    build-manifest.mjs (hackathon.json deployments + demoTransactions; --out <path> writes elsewhere)
+//
+// Without --go a public-transaction command only prints what it would do. Secrets: read from <env-dir>/.env (PRIVATE_KEY =
+// deployer, DEPLOYER_ADDRESS, FUJI_RPC_URL, PASSKEY_TEST_KEY, optional L1_RPC_URL) and <env-dir>/.env.float402; handed to
+// child processes ONLY through their environment under the runbook names; every child output line is scrubbed of them.
+// <env-dir> = --env-dir | F402_ENV_DIR | the repository root. Rehearsal only (local anvil): F402_REHEARSAL=1 with
+// F402_FUJI_CHAIN_ID / F402_L1_CHAIN_ID (127.0.0.1 RPCs only).
+import { createRequire } from "node:module";
+import { readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync, chmodSync } from "node:fs";
+import { join, dirname, resolve, delimiter } from "node:path";
+import { fileURLToPath } from "node:url";
+import { spawn, spawnSync } from "node:child_process";
+import { createECDH } from "node:crypto";
+import { tmpdir, homedir } from "node:os";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const req = createRequire(join(root, "x402", "package.json"));
+let viem, accounts;
+try {
+  viem = req("viem");
+  accounts = req("viem/accounts");
+} catch {
+  console.error("viem not found: run `npm install` in x402/ first");
+  process.exit(2);
+}
+const { createPublicClient, createWalletClient, http, parseAbi, formatUnits, formatEther, parseEther, decodeEventLog, defineChain, keccak256, toHex, encodeFunctionData } = viem;
+const { privateKeyToAccount, generatePrivateKey } = accounts;
+
+// ------------------------------------------------------------------ constants (measured / recorded in the repo)
+
+const TELEPORTER = "0x253b2784c75e510dD0fF1da844684a1aC0aa5fcf";
+const WARP = "0x0200000000000000000000000000000000000005";
+const TX_ALLOWLIST = "0x0200000000000000000000000000000000000002";
+const DEFAULT_L1_RPC = "https://managed-nodes.avax.network/ext/bc/2U9zWz8SsyQG4RNnk3j7nCBhr87ovVvR3pcP7mbXpKbKDmtgT5/rpc";
+const FUJI_USDC = "0x4B0a3494DfE605bEDD545c5c16e6282Ad79e562a";
+const FUJI_IDENTITY = "0x8004A818BFB912233c491871b3d84c89A494BD9e"; // ERC-8004 identity registry (DURUM, measured 4 Dec)
+const FUJI_REPUTATION = "0x8004B663056A597Dffe9eCcC1965A193B7388713";
+const FUJI_FAUCET = "0x68Eb26CF201262cAd4cdE1749783027CD0b8b539"; // hackathon faucet: 1,000 USDC + 0.1 AVAX per wallet per 24 h
+const GOVERNOR1 = "0x04B4B6A230D83fD914859b00BC3d0DB53D31064b"; // ProofVault governor on the L1: must stay untouched
+const GOVERNOR1_PEER = "0x1B9e73edF77CCaE2D7514d6252d8Bf9aE28C20b0";
+const ZERO = "0x0000000000000000000000000000000000000000";
+const AGENT_URI_JSON = {
+  type: "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
+  name: "Float402 demo vendor (Drobe try-on API)",
+  description: "Pay-now API vendor of the Float402 hackathon demo; rated by the Float402 treasury only after an on-chain payment proof.",
+};
+
+// Gas per wallet, MEASURED in the local Fuji-path rehearsal (plan/raporlar/F-08b.md); AVAX = gas x live gas price.
+// fund / agent-id: eth_estimateGas on Fuji (5 Dec); deploy +0.2 M if the CFO key is added at deploy; rate +0.3 M margin for the
+// real ERC-8004 registry (the rehearsal registry is a mock); keeper redeems include the resumed call after the unbrake.
+const GAS = {
+  deployer: { fund: 340_000, "agent-id": 230_000, deploy: 22_530_000, "add-cfo": 536_000, "wire-l1": 522_000, liquidity: 127_000, unbrake: 141_000, govern: 509_000, rate: 960_000, harden: 478_000 },
+  keeper: { redeems: 400_000, keeper: 131_000, govern: 49_000 },
+  termVendor: { redeems: 392_000, sell: 381_000 },
+  l1Deployer: { governor: 1_713_000, freeze: 380_000 },
+};
+const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
+
+// ------------------------------------------------------------------ arguments, environment, secrets
+
+const argv = process.argv.slice(2);
+const cmd = argv[0];
+const flag = (n) => argv.includes(n);
+const opt = (n, d) => {
+  const i = argv.indexOf(n);
+  return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : d;
+};
+const GO = flag("--go");
+// never process.exit() once a network handle exists (Node on Windows asserts in libuv): throw, the top level sets exitCode
+class Stop extends Error {}
+const die = (m) => {
+  throw new Stop(m);
+};
+const early = (m) => {
+  console.error(`\nSTOP: ${m}`);
+  process.exit(1); // only before any network call
+};
+
+function readEnvFile(p) {
+  const out = {};
+  if (!existsSync(p)) return out;
+  for (const line of readFileSync(p, "utf8").split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Za-z0-9_]+)\s*=\s*(.*?)\s*$/);
+    if (m) out[m[1]] = m[2].replace(/^["']|["']$/g, "");
+  }
+  return out;
+}
+const envDir = resolve(opt("--env-dir", process.env.F402_ENV_DIR || root));
+const base = readEnvFile(join(envDir, ".env"));
+const f402Path = join(envDir, ".env.float402");
+let f402 = readEnvFile(f402Path);
+
+const secrets = new Set();
+const addSecrets = () => {
+  for (const [k, v] of [...Object.entries(base), ...Object.entries(f402)]) {
+    if (!v || v.length < 8) continue;
+    if (/KEY|SECRET|TOKEN|MNEMONIC|PASSWORD|RPC_URL/i.test(k) && !/_X$|_Y$|ADDRESS$|AGENT_ID$/.test(k)) {
+      secrets.add(v);
+      if (/^0x/i.test(v)) secrets.add(v.slice(2));
+    }
+  }
+};
+addSecrets();
+const redact = (s) => {
+  let out = s;
+  for (const v of secrets) if (out.includes(v)) out = out.split(v).join("[redacted]");
+  return out;
+};
+const say = (s = "") => console.log(redact(s));
+
+const REHEARSAL = process.env.F402_REHEARSAL === "1";
+const FUJI_CHAIN = Number(process.env.F402_FUJI_CHAIN_ID || 43113);
+const L1_CHAIN = Number(process.env.F402_L1_CHAIN_ID || 161901);
+const FUJI_RPC = base.FUJI_RPC_URL;
+const L1_RPC = base.L1_RPC_URL || DEFAULT_L1_RPC;
+const isLocal = (u) => /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(u || "");
+if ((FUJI_CHAIN !== 43113 || L1_CHAIN !== 161901) && !REHEARSAL) early("F402_FUJI_CHAIN_ID / F402_L1_CHAIN_ID are for the local rehearsal only (F402_REHEARSAL=1)");
+if (REHEARSAL && !(isLocal(FUJI_RPC) && isLocal(L1_RPC))) early("rehearsal mode runs only against 127.0.0.1 RPCs");
+
+const USDC = base.USDC_ADDRESS || FUJI_USDC;
+const IDENTITY = base.IDENTITY_REGISTRY || FUJI_IDENTITY;
+const REPUTATION = base.REPUTATION_REGISTRY || FUJI_REPUTATION;
+const FAUCET = base.FAUCET_ADDRESS || FUJI_FAUCET;
+const host = (u) => {
+  try {
+    return new URL(u).host;
+  } catch {
+    return "?";
+  }
+};
+
+const paths = {
+  cDep: join(root, "contracts", "deployments", `${FUJI_CHAIN}-float402.json`),
+  l1Dep: join(root, "contracts", "deployments", `${L1_CHAIN}-float402.json`),
+  demoLog: join(root, "contracts", "deployments", `${FUJI_CHAIN}-float402-demo.json`),
+  web: resolve(opt("--web", process.env.F402_WEB_CONFIG || join(root, "web", "src", "lib", "float402", "deployment.json"))),
+};
+const readJson = (p) => (existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : null);
+const writeJson = (p, o) => writeFileSync(p, JSON.stringify(o, null, 2) + "\n");
+/** Secret files (.env.float402, the keeper scratch .env): owner-only. `mode` applies at creation, chmod also fixes an existing
+ *  file (on Windows both are mostly no-ops; the user-profile ACL protects the file there). */
+const writeSecret = (p, content) => {
+  writeFileSync(p, content, { mode: 0o600 });
+  chmodSync(p, 0o600);
+};
+
+// ------------------------------------------------------------------ chains and wallets
+
+const chainDef = (id, url, sym) => defineChain({ id, name: `chain ${id}`, nativeCurrency: { name: sym, symbol: sym, decimals: 18 }, rpcUrls: { default: { http: [url] } } });
+let _fuji, _l1;
+const fuji = () => {
+  if (!FUJI_RPC) die(`FUJI_RPC_URL missing in ${join(envDir, ".env")}`);
+  return (_fuji ??= createPublicClient({ chain: chainDef(FUJI_CHAIN, FUJI_RPC, "AVAX"), transport: http(FUJI_RPC, { timeout: 30_000 }) }));
+};
+const l1 = () => (_l1 ??= createPublicClient({ chain: chainDef(L1_CHAIN, L1_RPC, "PVLT"), transport: http(L1_RPC, { timeout: 30_000 }) }));
+function deployerAccount() {
+  if (!/^0x[0-9a-fA-F]{64}$/.test(base.PRIVATE_KEY || "")) die(`PRIVATE_KEY (deployer) missing or malformed in ${join(envDir, ".env")}`);
+  const a = privateKeyToAccount(base.PRIVATE_KEY);
+  if (base.DEPLOYER_ADDRESS && base.DEPLOYER_ADDRESS.toLowerCase() !== a.address.toLowerCase()) die("DEPLOYER_ADDRESS does not match PRIVATE_KEY");
+  return a;
+}
+const fujiWallet = () => createWalletClient({ account: deployerAccount(), chain: fuji().chain, transport: http(FUJI_RPC) });
+
+const abi = {
+  erc20: parseAbi(["function balanceOf(address) view returns (uint256)", "function transfer(address to, uint256 amount) returns (bool)"]),
+  id: parseAbi(["function blockchainID() view returns (bytes32)", "function getBlockchainID() view returns (bytes32)"]),
+  faucet: parseAbi(["function claim() returns (uint256)", "function nextClaimAt(address) view returns (uint256)"]),
+  identity: parseAbi([
+    "function register(string agentURI) returns (uint256)",
+    "function ownerOf(uint256) view returns (address)",
+    "event Transfer(address indexed from, address indexed to, uint256 indexed tokenId)",
+  ]),
+  reputation: parseAbi(["function getIdentityRegistry() view returns (address)"]),
+  vault: parseAbi(["function asset() view returns (address)"]),
+  allow: parseAbi(["function readAllowList(address) view returns (uint256)"]),
+  governor: parseAbi([
+    "function nonce() view returns (uint256)",
+    "function peer() view returns (address)",
+    "function peerChainId() view returns (bytes32)",
+    "event PolicyOrderSent(uint256 indexed nonce, address indexed target, bytes4 selector, bytes32 actionHash, bytes32 messageId)",
+  ]),
+  treasury: parseAbi([
+    "function brakeCause(address) view returns (uint8)",
+    "function controlPlane() view returns (address)",
+    "event AgentBraked(address indexed agent, uint8 cause, address indexed by, uint256 attemptedAmount)",
+  ]),
+  receiver: parseAbi([
+    "function peer() view returns (address)",
+    "function peerChainId() view returns (bytes32)",
+    "function receiveTeleporterMessage(bytes32 sourceBlockchainID, address originSenderAddress, bytes message)",
+    "event ControlOrderApplied(uint256 indexed nonce, uint8 indexed action, address indexed agent)",
+  ]),
+  mockTeleporter: parseAbi([
+    "function outbox(uint256) view returns (bytes32 destinationBlockchainID, address destination, address sender, bytes message, uint256 gasLimit)",
+    "function pending() view returns (uint256)",
+    "function delivered() view returns (uint256)",
+  ]),
+};
+const call = (client, address, a, functionName, args = []) => client.readContract({ address, abi: a, functionName, args });
+const tryRead = async (p) => {
+  try {
+    return await p;
+  } catch {
+    return null;
+  }
+};
+const avax = (wei) => `${Number(formatEther(wei)).toFixed(6)}`;
+const usdc = (u) => `${formatUnits(u, 6)} USDC`;
+
+async function sendTx(what, req) {
+  const w = fujiWallet();
+  const hash = req.abi ? await w.writeContract(req) : await w.sendTransaction(req);
+  const rc = await fuji().waitForTransactionReceipt({ hash });
+  if (rc.status !== "success") die(`${what} reverted (${hash})`);
+  say(`    tx ${hash}  gas ${rc.gasUsed}  ${what}`);
+  return rc;
+}
+
+// ------------------------------------------------------------------ child processes (secrets only in their environment, output scrubbed)
+
+const foundryBin = join(homedir(), ".foundry", "bin");
+function childEnv(extra = {}) {
+  const e = { ...process.env };
+  const pathKey = Object.keys(e).find((k) => k.toUpperCase() === "PATH") ?? "PATH";
+  e[pathKey] = `${foundryBin}${delimiter}${e[pathKey] ?? ""}`;
+  const put = (k, v) => v !== undefined && v !== "" && (e[k] = String(v));
+  put("DEPLOYER_PRIVATE_KEY", base.PRIVATE_KEY);
+  put("PRIVATE_KEY", base.PRIVATE_KEY); // relayer/relay.mjs name for the destination gas payer
+  put("FUJI_RPC_URL", FUJI_RPC);
+  put("L1_RPC_URL", L1_RPC);
+  put("PASSKEY_TEST_KEY", base.PASSKEY_TEST_KEY);
+  for (const [k, v] of Object.entries(f402)) put(k, v);
+  for (const k of ["USDC_ADDRESS", "PROOFVAULT_ADDRESS", "REPUTATION_REGISTRY", "TELEPORTER_ADDRESS", "TIMELOCK_DELAY", "POOL_SEED_USDC", "TREASURY_FUND_USDC", "POOL_MAX_EXPOSURE", "LP_USDC", "L1_EXPLORER_URL", "L1_NAME"]) {
+    if (base[k] && !e[k]) e[k] = base[k];
+  }
+  return { ...e, ...extra };
+}
+
+function run(command, args, { cwd = root, env = childEnv(), timeoutMs } = {}) {
+  say(`  $ ${[command === process.execPath ? "node" : command, ...args].join(" ")}${cwd !== root ? `   (in ${cwd.replace(root, ".")})` : ""}`);
+  return new Promise((ok) => {
+    const p = spawn(command, args, { cwd, env, stdio: ["inherit", "pipe", "pipe"] });
+    let out = "";
+    const pump = (stream) => {
+      let buf = "";
+      return {
+        data: (chunk) => {
+          buf += chunk.toString();
+          const lines = buf.split("\n");
+          buf = lines.pop();
+          for (const l of lines) {
+            const s = redact(l);
+            out += s + "\n";
+            stream.write(s + "\n");
+          }
+        },
+        end: () => {
+          if (buf) {
+            const s = redact(buf);
+            out += s;
+            stream.write(s + "\n");
+          }
+        },
+      };
+    };
+    const o = pump(process.stdout);
+    const e = pump(process.stderr);
+    p.stdout.on("data", o.data);
+    p.stderr.on("data", e.data);
+    const timer = timeoutMs ? setTimeout(() => { out += "\n[timeout]"; p.kill(); }, timeoutMs) : null;
+    p.on("close", (code) => {
+      o.end();
+      e.end();
+      if (timer) clearTimeout(timer);
+      ok({ code, out });
+    });
+    p.on("error", (err) => ok({ code: -1, out: String(err) }));
+  });
+}
+const forge = (args, opts) => run("forge", args, { cwd: join(root, "contracts"), ...opts });
+const node = (args, opts) => run(process.execPath, args, opts);
+const driver = (args, opts) =>
+  node(["--experimental-strip-types", "demo/driver.ts", "--deployment", paths.cDep, "--rpc", FUJI_RPC, ...args], { cwd: join(root, "x402"), ...opts });
+
+function gate(n, what) {
+  say(`\nAPPROVAL ${n}: ${what}`);
+  if (!GO) {
+    say("  (nothing sent) re-run this command with --go after the owner's approval");
+    return false;
+  }
+  return true;
+}
+
+// ------------------------------------------------------------------ shared reads
+
+async function blockchainIdOf(client, label) {
+  const code = await tryRead(client.getCode({ address: TELEPORTER }));
+  const tele = code && code !== "0x" ? await tryRead(call(client, TELEPORTER, abi.id, "blockchainID")) : null;
+  const warp = await tryRead(call(client, WARP, abi.id, "getBlockchainID"));
+  if (tele && warp && tele.toLowerCase() !== warp.toLowerCase()) die(`${label}: Teleporter.blockchainID() ${tele} != Warp.getBlockchainID() ${warp}`);
+  if (!tele && !REHEARSAL) die(`${label}: Teleporter.blockchainID() could not be read (no Teleporter at ${TELEPORTER}?)`);
+  const id = tele ?? warp;
+  if (!id || BigInt(id) === 0n) die(`${label}: blockchainID is zero or unreadable`);
+  return { id, source: tele ? `Teleporter.blockchainID()${warp ? " == Warp.getBlockchainID()" : ""}` : "Warp.getBlockchainID() (rehearsal: no Teleporter code on this node)" };
+}
+
+function roleAddr(role) {
+  const k = f402[`${role}_PRIVATE_KEY`];
+  return k ? privateKeyToAccount(k).address : f402[`${role}_ADDRESS`];
+}
+
+function needs(gasPrice) {
+  const floor = 25_000_000_000n; // 25 gwei: a spike margin, not a measurement
+  const rows = [
+    ["deployer (Fuji)", sum(GAS.deployer)],
+    ["keeper (Fuji)", sum(GAS.keeper)],
+    ["term vendor (Fuji)", sum(GAS.termVendor)],
+  ];
+  return rows.map(([who, gas]) => ({ who, gas, atPrice: BigInt(gas) * gasPrice, atFloor: BigInt(gas) * floor }));
+}
+const usdcNeed = () =>
+  BigInt(base.POOL_SEED_USDC || 10_000_000) + BigInt(base.TREASURY_FUND_USDC || 100_000_000) + BigInt(base.LP_USDC || 300_000_000);
+
+// ------------------------------------------------------------------ commands
+
+async function preflight() {
+  say(`Float402 pre-flight (read-only, no transaction) · env dir ${envDir}${REHEARSAL ? " · LOCAL REHEARSAL" : ""}`);
+  const me = deployerAccount().address;
+  say(`  deployer ${me} (PRIVATE_KEY matches DEPLOYER_ADDRESS: ${base.DEPLOYER_ADDRESS ? "yes" : "DEPLOYER_ADDRESS not set"})`);
+  say(`  FUJI_RPC_URL host ${host(FUJI_RPC)} · L1 RPC host ${host(L1_RPC)}${base.L1_RPC_URL ? "" : " (default managed node)"}`);
+  say(`  PASSKEY_TEST_KEY (L1 governor key): ${base.PASSKEY_TEST_KEY ? "set" : "MISSING"} · .env.float402: ${existsSync(f402Path) ? `${Object.keys(f402).length} entries` : "not yet (run keys)"}`);
+
+  const c = fuji();
+  const [chainId, gasPrice, block, bal, usdcBal] = await Promise.all([c.getChainId(), c.getGasPrice(), c.getBlock(), c.getBalance({ address: me }), call(c, USDC, abi.erc20, "balanceOf", [me])]);
+  say(`\n== C-Chain: chainId ${chainId} (want ${FUJI_CHAIN}) · block ${block.number} · gas price ${gasPrice} wei (${formatUnits(gasPrice, 9)} gwei; base fee ${block.baseFeePerGas ?? "?"} wei)`);
+  if (chainId !== FUJI_CHAIN) die("wrong C-Chain");
+  say(`  deployer: ${avax(bal)} AVAX · ${usdc(usdcBal)} (needs ${usdc(usdcNeed())}: seed + treasury fund + LP)`);
+  const cid = await blockchainIdOf(c, "C-Chain");
+  say(`  C-Chain blockchainID ${cid.id} (${cid.source})`);
+  const recorded = readJson(join(root, "contracts", "deployments", "43113.json"));
+  const pv = base.PROOFVAULT_ADDRESS || recorded?.ProofVault;
+  if (pv) say(`  ProofVault ${pv}: asset() == USDC ${(await tryRead(call(c, pv, abi.vault, "asset")))?.toLowerCase() === USDC.toLowerCase()}`);
+  const next = await tryRead(call(c, FAUCET, abi.faucet, "nextClaimAt", [me]));
+  say(`  faucet ${FAUCET}: next claim for the deployer ${next === null ? "n/a" : next <= BigInt(Math.floor(Date.now() / 1000)) ? "available now" : new Date(Number(next) * 1000).toISOString()}`);
+  const idReg = await tryRead(call(c, REPUTATION, abi.reputation, "getIdentityRegistry"));
+  say(`  ERC-8004: reputation ${REPUTATION} -> identity ${idReg ?? "n/a"} (expected ${IDENTITY})`);
+  if (f402.VENDOR_AGENT_ID) {
+    const owner = await tryRead(call(c, IDENTITY, abi.identity, "ownerOf", [BigInt(f402.VENDOR_AGENT_ID)]));
+    say(`  VENDOR_AGENT_ID ${f402.VENDOR_AGENT_ID}: owner ${owner} (ours: ${owner?.toLowerCase() === me.toLowerCase()})`);
+  } else {
+    const sim = await tryRead(c.simulateContract({ account: me, address: IDENTITY, abi: abi.identity, functionName: "register", args: ["data:application/json,{}"] }));
+    say(`  VENDOR_AGENT_ID not set yet: register() would mint agent id ${sim?.result ?? "?"} (simulation)`);
+  }
+  for (const role of ["KEEPER", "TERM_VENDOR", "AGENT", "L1_AGENT", "SENTINEL"]) {
+    const a = roleAddr(role);
+    if (a) say(`  ${role.padEnd(11)} ${a}  ${avax(await c.getBalance({ address: a }))} AVAX`);
+  }
+  const dep = readJson(paths.cDep);
+  say(`  Float402 deployment on this chain: ${dep ? `yes (treasury ${dep.Float402Treasury}, receiver ${dep.Float402ControlReceiver ?? "none"})` : "not yet"}`);
+
+  say("\n  AVAX need (gas measured in the local Fuji-path rehearsal x the live gas price; 25 gwei = spike margin):");
+  for (const n of needs(gasPrice)) say(`    ${n.who.padEnd(20)} ${String(n.gas).padStart(11)} gas  ->  ${formatEther(n.atPrice)} AVAX now · ${avax(n.atFloor)} AVAX at 25 gwei`);
+
+  say(`\n== L1: ${host(L1_RPC)}`);
+  const L = l1();
+  const lid = await tryRead(L.getChainId());
+  if (lid === null) {
+    say("  L1 NOT REACHABLE (the Fuji part does not depend on it; the l1 step waits)");
+  } else {
+    const [lgas, lblock, lbal] = await Promise.all([L.getGasPrice(), L.getBlockNumber(), L.getBalance({ address: me })]);
+    say(`  chainId ${lid} (hex 0x${lid.toString(16)}, want ${L1_CHAIN}) · block ${lblock} · gas price ${lgas} wei · deployer ${formatEther(lbal)} PVLT`);
+    const role = await tryRead(call(L, TX_ALLOWLIST, abi.allow, "readAllowList", [me]));
+    say(`  tx allow-list role of the deployer: ${role === null ? "n/a (no precompile)" : role === 2n ? "2 = admin" : role === 1n ? "1 = enabled" : `${role} = NOT allowed`}`);
+    const lb = await blockchainIdOf(L, "L1");
+    say(`  L1 blockchainID ${lb.id} (${lb.source})`);
+    if (!REHEARSAL) {
+      const [n1, p1] = await Promise.all([tryRead(call(L, GOVERNOR1, abi.governor, "nonce")), tryRead(call(L, GOVERNOR1, abi.governor, "peer"))]);
+      say(`  ProofVault governor #1 ${GOVERNOR1}: nonce ${n1}, peer ${p1} (must stay ${GOVERNOR1_PEER}: ${p1?.toLowerCase() === GOVERNOR1_PEER.toLowerCase()})`);
+    }
+    const l1j = readJson(paths.l1Dep);
+    if (l1j?.PasskeyPolicyGovernor) say(`  Float402 governor #2 ${l1j.PasskeyPolicyGovernor}: nonce ${await tryRead(call(L, l1j.PasskeyPolicyGovernor, abi.governor, "nonce"))}, order tx ${l1j.orderTx ?? "none yet"}`);
+    const lneed = BigInt(sum(GAS.l1Deployer)) * lgas;
+    say(`  L1 need: ${sum(GAS.l1Deployer)} gas -> ${formatEther(lneed)} PVLT at the live price`);
+  }
+}
+
+function keys() {
+  const ignored = spawnSync("git", ["check-ignore", "-q", f402Path], { cwd: envDir }).status;
+  const inRepo = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], { cwd: envDir }).status === 0;
+  if (inRepo && ignored !== 0) die(`${f402Path} is NOT gitignored: refusing to write keys there`);
+  const lines = existsSync(f402Path) ? readFileSync(f402Path, "utf8").replace(/\s*$/, "\n") : "# Float402 morning run: role keys (secret). Generated by scripts/f402-fuji-run.mjs keys. Never commit, never paste.\n";
+  const add = [];
+  const put = (k, v) => {
+    if (f402[k] !== undefined) return;
+    f402[k] = v;
+    add.push(`${k}=${v}`);
+  };
+  for (const role of ["AGENT", "L1_AGENT", "KEEPER", "SENTINEL", "TERM_VENDOR"]) {
+    if (f402[`${role}_PRIVATE_KEY`]) continue;
+    const pk = generatePrivateKey();
+    put(`${role}_PRIVATE_KEY`, pk);
+    put(`${role}_ADDRESS`, privateKeyToAccount(pk).address);
+  }
+  for (const role of ["SETUP", "CEO", "BACKUP"]) {
+    if (f402[`${role}_P256_KEY`]) continue;
+    const ecdh = createECDH("prime256v1");
+    ecdh.generateKeys();
+    const pub = ecdh.getPublicKey();
+    put(`${role}_P256_KEY`, BigInt("0x" + ecdh.getPrivateKey().toString("hex").padStart(64, "0")).toString());
+    put(`${role}_PASSKEY_X`, "0x" + pub.subarray(1, 33).toString("hex"));
+    put(`${role}_PASSKEY_Y`, "0x" + pub.subarray(33, 65).toString("hex"));
+  }
+  if (add.length) writeSecret(f402Path, lines + add.join("\n") + "\n");
+  addSecrets();
+  say(`${f402Path}: ${add.length ? `${add.length} new entries written` : "all keys already present (nothing overwritten)"} (secret values are never printed)`);
+  say("\nPublic addresses (what each wallet needs):");
+  const g = (o) => sum(o);
+  const rows = [
+    ["deployer", deployerAccount().address, `AVAX for ~${(g(GAS.deployer) / 1e6).toFixed(1)} M gas + ${usdc(usdcNeed())} (faucet claim in 'fund'); on the L1 ~${(g(GAS.l1Deployer) / 1e6).toFixed(1)} M gas of PVLT`],
+    ["KEEPER", roleAddr("KEEPER"), `AVAX for ~${(g(GAS.keeper) / 1e6).toFixed(2)} M gas ('fund' sends it)`],
+    ["TERM_VENDOR", roleAddr("TERM_VENDOR"), `AVAX for ~${(g(GAS.termVendor) / 1e6).toFixed(2)} M gas ('fund' sends it)`],
+    ["AGENT", roleAddr("AGENT"), "nothing (signs receipts only)"],
+    ["L1_AGENT", roleAddr("L1_AGENT"), "nothing (the L1 freeze target)"],
+    ["SENTINEL", roleAddr("SENTINEL"), "nothing (a role address)"],
+  ];
+  for (const [r, a, n] of rows) say(`  ${r.padEnd(11)} ${a}  ${n}`);
+  say(`  P-256 software approver keys: SETUP ${f402.SETUP_PASSKEY_X?.slice(0, 12)}…, CEO ${f402.CEO_PASSKEY_X?.slice(0, 12)}…, BACKUP ${f402.BACKUP_PASSKEY_X?.slice(0, 12)}… (public X shown)`);
+}
+
+async function fund() {
+  const me = deployerAccount().address;
+  const c = fuji();
+  const target = parseEther(process.env.F402_FUND_AVAX || "0.05");
+  const plan = [];
+  const usdcBal = await call(c, USDC, abi.erc20, "balanceOf", [me]);
+  if (usdcBal < usdcNeed()) {
+    const next = await call(c, FAUCET, abi.faucet, "nextClaimAt", [me]);
+    if (next > BigInt(Math.floor(Date.now() / 1000))) die(`deployer has ${usdc(usdcBal)} < ${usdc(usdcNeed())} and the faucet is locked until ${new Date(Number(next) * 1000).toISOString()}`);
+    plan.push(["faucet claim() by the deployer (1,000 USDC + 0.1 AVAX)", () => sendTx("deployer claims the faucet", { address: FAUCET, abi: abi.faucet, functionName: "claim" })]);
+  } else say(`  deployer USDC ${usdc(usdcBal)} >= need ${usdc(usdcNeed())}: no faucet claim`);
+  for (const role of ["KEEPER", "TERM_VENDOR"]) {
+    const a = roleAddr(role);
+    if (!a) die("run `keys` first");
+    const b = await c.getBalance({ address: a });
+    if (b >= target) say(`  ${role} has ${avax(b)} AVAX >= ${avax(target)}: nothing to send`);
+    else plan.push([`send ${avax(target - b)} AVAX gas money to ${role} ${a}`, () => sendTx(`deployer -> ${role} ${avax(target - b)} AVAX`, { to: a, value: target - b })]);
+  }
+  if (!plan.length) return say("  nothing to fund");
+  for (const [w] of plan) say(`  - ${w}`);
+  if (!gate(1, "fund the wallets (public Fuji transactions from the deployer)")) return;
+  for (const [, f] of plan) await f();
+}
+
+async function agentId() {
+  const me = deployerAccount().address;
+  const c = fuji();
+  if (f402.VENDOR_AGENT_ID) {
+    const owner = await tryRead(call(c, IDENTITY, abi.identity, "ownerOf", [BigInt(f402.VENDOR_AGENT_ID)]));
+    if (owner?.toLowerCase() === me.toLowerCase()) return say(`VENDOR_AGENT_ID ${f402.VENDOR_AGENT_ID} already registered to the deployer: nothing to do`);
+    die(`VENDOR_AGENT_ID ${f402.VENDOR_AGENT_ID} in .env.float402 is not owned by the deployer (owner ${owner}); remove the line to register a new one`);
+  }
+  const uri = `data:application/json;base64,${Buffer.from(JSON.stringify(AGENT_URI_JSON)).toString("base64")}`;
+  const sim = await c.simulateContract({ account: me, address: IDENTITY, abi: abi.identity, functionName: "register", args: [uri] });
+  say(`  identity registry ${IDENTITY}: register(agentURI) by the deployer would mint agent id ${sim.result} (the receipt decides)`);
+  if (!gate(2, "register our vendor agent on the public ERC-8004 identity registry (public Fuji transaction)")) return;
+  const rc = await sendTx("deployer registers the Float402 demo vendor on ERC-8004", { address: IDENTITY, abi: abi.identity, functionName: "register", args: [uri] });
+  let id = null;
+  for (const log of rc.logs) {
+    if (log.address.toLowerCase() !== IDENTITY.toLowerCase()) continue;
+    try {
+      const ev = decodeEventLog({ abi: abi.identity, data: log.data, topics: log.topics });
+      if (ev.eventName === "Transfer" && ev.args.from === ZERO && ev.args.to.toLowerCase() === me.toLowerCase()) id = ev.args.tokenId;
+    } catch {
+      /* other event */
+    }
+  }
+  if (id === null) die(`no ERC-721 Transfer(0 -> deployer) in ${rc.transactionHash}`);
+  writeSecret(f402Path, readFileSync(f402Path, "utf8").replace(/\s*$/, "\n") + `VENDOR_AGENT_ID=${id}\nVENDOR_AGENT_TX=${rc.transactionHash}\n`);
+  f402.VENDOR_AGENT_ID = String(id);
+  say(`  VENDOR_AGENT_ID=${id} written to .env.float402 (public value; the deploy passes it to setVendorTerms)`);
+}
+
+function requireKeys(list) {
+  const miss = list.filter((k) => !f402[k]);
+  if (miss.length) die(`missing in .env.float402: ${miss.join(", ")} (run keys)`);
+}
+
+function deployEnv(extra = {}) {
+  requireKeys(["SETUP_P256_KEY", "CEO_PASSKEY_X", "CEO_PASSKEY_Y", "BACKUP_PASSKEY_X", "BACKUP_PASSKEY_Y", "KEEPER_ADDRESS", "SENTINEL_ADDRESS", "AGENT_ADDRESS", "TERM_VENDOR_ADDRESS", "L1_AGENT_ADDRESS"]);
+  const e = childEnv(extra);
+  if (!f402.CFO_PASSKEY_X) {
+    delete e.CFO_PASSKEY_X;
+    delete e.CFO_PASSKEY_Y;
+  }
+  return e;
+}
+
+async function dryrun() {
+  say("forge simulation against the live chain state (sends nothing, writes no deployment file)");
+  const r = await forge(["script", "script/DeployFloat402.s.sol", "--rpc-url", FUJI_RPC], { env: deployEnv({ WRITE_DEPLOYMENT: "false" }) });
+  if (r.code !== 0) die("dry run failed: read the message above");
+  if (!/Script ran successfully/.test(r.out)) die("dry run did not report success");
+  say(`\ndry run ok${f402.CFO_PASSKEY_X ? " (with the CFO passkey)" : " (without the CFO passkey: add it later with add-cfo)"}${f402.VENDOR_AGENT_ID ? ` · VENDOR_AGENT_ID ${f402.VENDOR_AGENT_ID}` : " · WARNING: VENDOR_AGENT_ID not set (run agent-id)"}`);
+}
+
+async function deploy() {
+  if (!f402.VENDOR_AGENT_ID && !flag("--allow-foreign-agent")) die("VENDOR_AGENT_ID not set: run `agent-id --go` first (or --allow-foreign-agent to rate agent 1, which is not ours)");
+  if (readJson(paths.cDep)?.deployments && !flag("--force")) die(`${paths.cDep} already holds a deployment: refusing to deploy twice (--force to override)`);
+  if (!gate(3, `deploy the Float402 stack to chain ${FUJI_CHAIN} (about ${(GAS.deployer.deploy / 1e6).toFixed(1)} M gas, irreversible)${f402.CFO_PASSKEY_X ? " with the CFO passkey" : " WITHOUT the CFO passkey (add-cfo later)"}`)) return;
+  const args = ["script", "script/DeployFloat402.s.sol", "--rpc-url", FUJI_RPC, "--broadcast", "--slow"];
+  if (flag("--verify")) args.push("--verify");
+  const r = await forge(args, { env: deployEnv() });
+  if (r.code !== 0) die("deploy failed: read the message above (if transactions were sent, rerun with `forge script … --resume`)");
+  await checks();
+}
+
+async function checks() {
+  const args = ["scripts/float402-deployments.mjs", String(FUJI_CHAIN), "--rpc", FUJI_RPC, "--l1", paths.l1Dep];
+  if (!flag("--no-web")) args.push("--web", paths.web);
+  if (opt("--feed-url")) args.push("--feed-url", opt("--feed-url"));
+  const r = await node(args);
+  if (r.code !== 0) die("an on-chain check FAILED: do not continue");
+}
+
+async function addCfo() {
+  const qx = opt("--qx", f402.CFO_PASSKEY_X);
+  const qy = opt("--qy", f402.CFO_PASSKEY_Y);
+  if (!/^0x[0-9a-fA-F]{64}$/.test(qx || "") || !/^0x[0-9a-fA-F]{64}$/.test(qy || "")) die("add-cfo --qx 0x<64 hex> --qy 0x<64 hex> (the CFO passkey public key from /panel/passkey)");
+  if (f402.CFO_PASSKEY_X !== qx || f402.CFO_PASSKEY_Y !== qy) {
+    if (f402.CFO_PASSKEY_X) die("a different CFO_PASSKEY_X/Y is already in .env.float402: remove those lines first");
+    writeSecret(f402Path, readFileSync(f402Path, "utf8").replace(/\s*$/, "\n") + `CFO_PASSKEY_X=${qx}\nCFO_PASSKEY_Y=${qy}\n`);
+    f402.CFO_PASSKEY_X = qx;
+    f402.CFO_PASSKEY_Y = qy;
+    say("  CFO passkey public key saved in .env.float402 (public values)");
+  }
+  if (!readJson(paths.cDep)) die("deploy first");
+  if (!gate(4, "register the CFO passkey on the PasskeyApprover (critical: setup + CEO software approvals, 2 public transactions)")) return;
+  const r = await driver(["--phases", "add-cfo", "--log", paths.demoLog, "--append-log"]);
+  if (r.code !== 0) die("add-cfo failed");
+}
+
+async function l1Step() {
+  const dep = readJson(paths.cDep) ?? die("deploy first");
+  const receiver = dep.Float402ControlReceiver ?? die("this deployment has no Float402ControlReceiver (deployed before F-08b)");
+  const l1Agent = dep.l1Agent && dep.l1Agent !== ZERO ? dep.l1Agent : die("this deployment has no L1-demo agent (L1_AGENT_ADDRESS)");
+  if (!base.PASSKEY_TEST_KEY) die("PASSKEY_TEST_KEY missing in .env (the governor's software P-256 key)");
+  const L = l1();
+  const lid = await tryRead(L.getChainId());
+  if (lid !== L1_CHAIN) die(`L1 not reachable or wrong chain id (${lid}, want ${L1_CHAIN}): the Fuji part is unaffected; retry later`);
+  const cid = await blockchainIdOf(fuji(), "C-Chain");
+  const lbid = await blockchainIdOf(L, "L1");
+  say(`C-Chain blockchainID ${cid.id} (${cid.source})\nL1 blockchainID      ${lbid.id} (${lbid.source})`);
+  let j = readJson(paths.l1Dep);
+  const [peer, peerChain] = await Promise.all([call(fuji(), receiver, abi.receiver, "peer"), call(fuji(), receiver, abi.receiver, "peerChainId")]);
+  const todo = {
+    governor: !j?.PasskeyPolicyGovernor,
+    wire: !j?.PasskeyPolicyGovernor || peer.toLowerCase() !== j.PasskeyPolicyGovernor.toLowerCase() || peerChain.toLowerCase() !== lbid.id.toLowerCase(),
+    order: !j?.orderTx || flag("--again"),
+  };
+  say(`\nplan: ${todo.governor ? "[L1] deploy governor #2 (peer = receiver)  " : ""}${todo.wire ? "[Fuji] receiver.setPeer via 2 approvals  " : ""}${todo.order ? "[L1] passkey-signed freeze order  " : ""}${flag("--deliver") ? "[relay] delivery attempt" : ""}`);
+  say(`  freeze target: the L1-demo agent ${l1Agent} (never the main demo agent ${dep.agent})`);
+  if (!gate(5, "L1 control plane: governor #2 on our L1, receiver.setPeer on Fuji, the passkey-signed freeze order on the L1 (public transactions)")) return;
+
+  const env = childEnv({ C_BLOCKCHAIN_ID: cid.id, FLOAT402_DEPLOYMENT: paths.cDep, L1_EXPECTED_CHAIN_ID: String(L1_CHAIN), L1_AGENT_ADDRESS: l1Agent });
+  if (todo.governor) {
+    const r = await forge(["script", "script/Float402L1.s.sol", "--sig", "deployGovernor()", "--rpc-url", L1_RPC, "--broadcast"], { env });
+    if (r.code !== 0) die("L1 governor deploy failed");
+    const b = readJson(join(root, "contracts", "broadcast", "Float402L1.s.sol", String(L1_CHAIN), "deployGovernor-latest.json"));
+    const create = b.transactions.find((t) => t.transactionType === "CREATE");
+    j = readJson(paths.l1Dep);
+    const rc = b.receipts.find((x) => x.transactionHash.toLowerCase() === create.hash.toLowerCase());
+    Object.assign(j, { deployTx: create.hash, deployBlock: Number(BigInt(rc.blockNumber)), l1BlockchainId: lbid.id, cBlockchainId: cid.id, peerSetTx: b.transactions.find((t) => t.transactionType === "CALL")?.hash ?? null });
+    writeJson(paths.l1Dep, j);
+    say(`  governor #2 ${j.PasskeyPolicyGovernor} deployTx ${j.deployTx}`);
+  } else if (!j.l1BlockchainId) {
+    j.l1BlockchainId = lbid.id;
+    writeJson(paths.l1Dep, j);
+  }
+  if (todo.wire) {
+    const r = await driver(["--phases", "wire-l1", "--l1-deployment", paths.l1Dep, "--log", paths.demoLog, "--append-log"]);
+    if (r.code !== 0) die("receiver.setPeer failed");
+  }
+  if (todo.order) {
+    const before = await call(L, j.PasskeyPolicyGovernor, abi.governor, "nonce");
+    const r = await forge(["script", "script/Float402L1.s.sol", "--sig", "freeze()", "--rpc-url", L1_RPC, "--broadcast"], { env });
+    if (r.code !== 0) die("L1 freeze order failed");
+    const b = readJson(join(root, "contracts", "broadcast", "Float402L1.s.sol", String(L1_CHAIN), "freeze-latest.json"));
+    const tx = b.transactions[b.transactions.length - 1].hash;
+    const v = await verifyOrder(tx, j.PasskeyPolicyGovernor, receiver, before);
+    Object.assign(j, { orderTx: tx, orderNonce: Number(v.nonce), orderMessageId: v.messageId, orderAgent: l1Agent, orderBlock: v.block, deliveryTx: null });
+    writeJson(paths.l1Dep, j);
+  } else {
+    say(`  order already sent: ${j.orderTx} (--again sends another one)`);
+    await verifyOrder(j.orderTx, j.PasskeyPolicyGovernor, receiver, BigInt(j.orderNonce));
+  }
+  if (!REHEARSAL) {
+    const p1 = await tryRead(call(L, GOVERNOR1, abi.governor, "peer"));
+    say(`  ProofVault governor #1 untouched: peer ${p1} (${p1?.toLowerCase() === GOVERNOR1_PEER.toLowerCase() ? "unchanged" : "CHANGED?"})`);
+  }
+  if (flag("--deliver")) await deliver(j, receiver, l1Agent);
+  else say("\n  ICM delivery not attempted (add --deliver; optional: Glacier aggregation returned 500 for our L1 on 5 Dec)");
+  await checks();
+}
+
+async function verifyOrder(tx, governor, receiver, nonceBefore) {
+  const L = l1();
+  const [rc, chainHex, nonceNow] = await Promise.all([
+    L.getTransactionReceipt({ hash: tx }),
+    L.request({ method: "eth_chainId" }),
+    call(L, governor, abi.governor, "nonce"),
+  ]);
+  const topic = keccak256(toHex("PolicyOrderSent(uint256,address,bytes4,bytes32,bytes32)"));
+  const log = rc.logs.find((l) => l.address.toLowerCase() === governor.toLowerCase() && l.topics[0] === topic);
+  const ev = log ? decodeEventLog({ abi: abi.governor, data: log.data, topics: log.topics }) : null;
+  const okAll = rc.status === "success" && Number(chainHex) === L1_CHAIN && !!ev && ev.args.target.toLowerCase() === receiver.toLowerCase() && ev.args.nonce === nonceBefore && nonceNow >= nonceBefore + 1n;
+  say(`\n  L1 order ${tx}`);
+  say(`    receipt status ${rc.status === "success" ? "0x1" : rc.status} · eth_chainId ${chainHex} (${Number(chainHex)}) · block ${rc.blockNumber}`);
+  say(`    PolicyOrderSent from governor #2: ${ev ? `nonce ${ev.args.nonce}, target ${ev.args.target} (receiver), messageId ${ev.args.messageId}` : "MISSING"} · topic0 ${topic}`);
+  say(`    governor nonce ${nonceBefore} -> ${nonceNow}`);
+  if (!okAll) die("L1 order verification FAILED");
+  say("    verified by RPC: ok");
+  return { nonce: ev.args.nonce, messageId: ev.args.messageId, block: Number(rc.blockNumber) };
+}
+
+async function deliver(j, receiver, l1Agent) {
+  say("\n== ICM delivery attempt (optional; nothing depends on it)");
+  let deliveryTx = null;
+  if (REHEARSAL) {
+    // local courier: what an ICM relayer does, on two anvils (the Warp/BLS proof is out of scope locally): take the L1
+    // Teleporter's outbox envelope and call receiver.receiveTeleporterMessage AS the C-Chain Teleporter (impersonated).
+    const L = l1();
+    const n = await call(L, TELEPORTER, abi.mockTeleporter, "pending").catch(() => 0n);
+    if (!n) die("rehearsal courier: nothing pending in the L1 mock Teleporter");
+    const d = await call(L, TELEPORTER, abi.mockTeleporter, "delivered");
+    let env;
+    for (let i = d; ; i++) {
+      const e = await tryRead(call(L, TELEPORTER, abi.mockTeleporter, "outbox", [i]));
+      if (!e) break;
+      if (e[2].toLowerCase() === j.PasskeyPolicyGovernor.toLowerCase()) env = e;
+    }
+    if (!env) die("rehearsal courier: no envelope from governor #2");
+    const c = fuji();
+    await c.request({ method: "anvil_impersonateAccount", params: [TELEPORTER] });
+    await c.request({ method: "anvil_setBalance", params: [TELEPORTER, "0xde0b6b3a7640000"] });
+    const w = createWalletClient({ account: TELEPORTER, chain: c.chain, transport: http(FUJI_RPC) });
+    deliveryTx = await w.writeContract({ address: env[1], abi: abi.receiver, functionName: "receiveTeleporterMessage", args: [j.l1BlockchainId, env[2], env[3]], gas: env[4] + 100_000n });
+    const rc = await c.waitForTransactionReceipt({ hash: deliveryTx });
+    await c.request({ method: "anvil_stopImpersonatingAccount", params: [TELEPORTER] });
+    say(`  rehearsal courier: tx ${deliveryTx} status ${rc.status} (LOCAL ONLY: impersonated Teleporter, no Warp signature)`);
+    if (rc.status !== "success") deliveryTx = null;
+  } else {
+    const r = await node(["relayer/relay.mjs", "tx", "l1", "fuji", j.orderTx], { timeoutMs: 300_000 });
+    const m = r.out.match(/-> fuji tx (0x[0-9a-fA-F]{64}) (\w[\w-]*)/);
+    if (r.code === 0 && m && m[2] === "executed") deliveryTx = m[1];
+    else say(`  delivery not done (${m ? m[2] : r.out.includes("aggregat") ? "signature aggregation failed" : `exit ${r.code}`}): the order stays signed and recorded on the L1; the same freeze can be done on C-Chain by the owner`);
+  }
+  const cause = await call(fuji(), readJson(paths.cDep).Float402Treasury, abi.treasury, "brakeCause", [l1Agent]);
+  say(`  C-Chain: brakeCause(L1-demo agent) = ${cause}${cause === 4 ? " (ControlPlane: the L1 order froze it)" : cause === 0 ? " (not braked)" : ""}`);
+  j.deliveryTx = cause === 4 ? deliveryTx : null;
+  j.deliveryChainId = FUJI_CHAIN;
+  writeJson(paths.l1Dep, j);
+}
+
+async function demo() {
+  const dep = readJson(paths.cDep) ?? die("deploy first");
+  requireKeys(["AGENT_PRIVATE_KEY", "KEEPER_PRIVATE_KEY", "TERM_VENDOR_PRIVATE_KEY"]);
+  const phases = opt("--phases", "liquidity,calls,runaway,unbrake,sell,keeper");
+  if (!gate(6, `live demo driver, phases ${phases} (public Fuji transactions${phases.includes("govern") ? "; govern changes a live pool parameter after the 120 s timelock" : ""})`)) return;
+  const kd = mkdtempSync(join(tmpdir(), "f402-keeper-"));
+  try {
+    writeSecret(join(kd, ".env"), `RPC_URL=${FUJI_RPC}\nFLOAT402_TREASURY=${dep.Float402Treasury}\nFLOAT402_FROM_BLOCK=${dep.deployBlock}\nPRIVATE_KEY=${f402.KEEPER_PRIVATE_KEY}\n`);
+    const args = ["--phases", phases, "--keeper-dir", kd, "--log", paths.demoLog, "--append-log"];
+    if (flag("--keep")) args.push("--keep");
+    if (flag("--force")) args.push("--force");
+    if (flag("--no-refill-wait")) args.push("--no-refill-wait");
+    const r = await driver(args);
+    if (r.code !== 0) die("the demo driver stopped: read the message above");
+  } finally {
+    rmSync(kd, { recursive: true, force: true });
+  }
+}
+
+async function rate() {
+  const dep = readJson(paths.cDep) ?? die("deploy first");
+  if (!dep.vendorAgentIdSet) say(`  WARNING: this deployment rates ERC-8004 agent ${dep.vendorAgentId}, which was NOT registered by us`);
+  if (!gate(7, `public ERC-8004 rating: rateVendor(pay-now vendor, 90, "quality") -> agent ${dep.vendorAgentId} (2 approvals)`)) return;
+  const r = await driver(["--phases", "rate", "--log", paths.demoLog, "--append-log"]);
+  if (r.code !== 0) die("rate failed");
+}
+
+async function harden() {
+  readJson(paths.cDep) ?? die("deploy first");
+  if (!gate(8, "remove the software setup key from the approver (critical: setup + CEO approvals); later approvals use CEO + BACKUP or the CFO passkey")) return;
+  const r = await driver(["--phases", "harden", "--log", paths.demoLog, "--append-log"]);
+  if (r.code !== 0) die("harden failed");
+  await checks();
+}
+
+async function manifest() {
+  const args = ["scripts/build-manifest.mjs"];
+  if (opt("--out")) args.push("--out", resolve(opt("--out")));
+  const r = await node(args);
+  if (r.code !== 0) die("build-manifest failed");
+  say("next: node scripts/check-submission.mjs (read-only) and add the mocked strings from plan/raporlar/F-08b.md");
+}
+
+const COMMANDS = { preflight, keys, fund, "agent-id": agentId, dryrun, deploy, checks, "add-cfo": addCfo, l1: l1Step, demo, rate, harden, manifest };
+if (!COMMANDS[cmd]) {
+  console.log(readFileSync(fileURLToPath(import.meta.url), "utf8").split("\n").slice(1, 24).map((l) => l.replace(/^\/\/ ?/, "")).join("\n"));
+  process.exit(cmd ? 2 : 0);
+}
+Promise.resolve(COMMANDS[cmd]()).catch((e) => {
+  console.error(redact(e instanceof Stop ? `\nSTOP: ${e.message}` : `\nERROR: ${e?.shortMessage || e?.message || e}`));
+  process.exitCode = 1;
+});
