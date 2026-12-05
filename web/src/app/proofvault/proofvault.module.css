@@ -166,3 +166,22 @@
   .walletBox .button { flex: 1 1 100%; white-space: normal; }
   .chip { white-space: normal; }
 }
+
+/* F-32: visual QA on phones: KPI values wrap instead of being cut with an ellipsis, market facts in two columns,
+   the audit table becomes one stacked row per event (it overflowed the card and the page at 360 px) */
+.card > .empty:first-child { padding: 0 0 4px; }
+@media (max-width: 700px) {
+  .kpiValue { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 4px; white-space: normal; overflow: visible; line-height: 1.2; }
+  .kpiValue span { margin-left: 0; }
+  .capFacts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .feed, .feed tbody { display: block; }
+  .feed thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .feed tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .feed tbody tr:last-child { border-bottom: 0; }
+  .feed td { display: block; padding: 0; border: 0; min-width: 0; }
+  .feed td:nth-child(1) { grid-column: 1; grid-row: 1; }
+  .feed td:nth-child(5) { grid-column: 2; grid-row: 1; text-align: right; white-space: nowrap; }
+  .feed td:nth-child(3) { grid-column: 1; grid-row: 2; }
+  .feed td:nth-child(2) { grid-column: 2; grid-row: 2; text-align: right; }
+  .feed td:nth-child(4) { grid-column: 2; grid-row: 3; text-align: right; white-space: nowrap; }
+}

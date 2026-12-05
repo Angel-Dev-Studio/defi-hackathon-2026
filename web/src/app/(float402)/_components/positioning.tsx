@@ -100,6 +100,7 @@ export function Positioning() {
           <h3>{t("pos.sources")}</h3>
           <button type="button" className={c("q-all")} aria-controls={ordered.map((p) => `src-${p.id}`).join(" ")} onClick={() => setOpen(allOpen ? {} : Object.fromEntries(ordered.map((p) => [p.id, true])))}>
             {t(allOpen ? "pos.collapseAll" : "pos.expandAll")}
+            <i className={c("q-all-chev", allOpen && "up")} aria-hidden="true" />
           </button>
         </div>
         <ul>

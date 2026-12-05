@@ -25,7 +25,7 @@ export function L1Page({ title, children }: { title: ReactNode; children: ReactN
         <div className={s.who}><LangToggle /></div>
       </header>
       <main style={{ padding: "1.6rem var(--gut) 3rem", display: "flex", flexDirection: "column", gap: "1.2rem", maxWidth: "70rem" }}>
-        <h1 style={{ fontFamily: "var(--display)", fontWeight: 800, fontSize: "2.2rem", letterSpacing: "-.03em", margin: 0 }}>{title}</h1>
+        <h1 style={{ fontFamily: "var(--display)", fontWeight: 800, fontSize: "2.2rem", letterSpacing: "-.03em", lineHeight: 1.1, margin: 0 }}>{title}</h1>
         {children}
       </main>
     </div>
@@ -38,7 +38,7 @@ export function Card({ title, children }: { title?: ReactNode; children: ReactNo
 
 export function Rows({ rows }: { rows: [string, ReactNode][] }) {
   return (
-    <dl style={{ display: "grid", gridTemplateColumns: "minmax(7rem,12rem) minmax(0,1fr)", gap: ".6rem 1.2rem", margin: 0 }}>
+    <dl className={s.l1rows}>
       {rows.map(([k, v]) => (
         <div key={k} style={{ display: "contents" }}>
           <dt className={s.k}><Lbl k={k} /></dt>

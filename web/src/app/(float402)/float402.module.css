@@ -999,3 +999,85 @@
 .q-src summary:focus-visible,.q-all:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .q-src-body{display:flex;flex-direction:column;gap:.3rem;padding-bottom:.4rem}
 @media (prefers-reduced-motion:reduce){.q-chev{transition:none}}
+
+/* =========================================================
+   F-32: visual QA (every shot looked at by eye): alignment, empty gaps, clipped text
+   ========================================================= */
+/* "Expand all" folded into the heading row: a small text control with a chevron, right-aligned on the heading baseline
+   (last line when the heading wraps on a phone); the 44 px touch target is an invisible pad around it */
+.q-src-top{flex-wrap:nowrap;align-items:flex-end;align-items:last baseline;margin-bottom:.8rem}
+.q-src-top h3{flex:1 1 auto;min-width:0}
+.q-all{position:relative;flex:none;display:inline-flex;align-items:center;gap:.45rem;min-height:0;padding:.1rem 0;border:0;border-radius:0;background:none;color:var(--text-2);font-size:.86rem;font-weight:700;line-height:1.3;white-space:nowrap}
+.q-all::before{content:"";position:absolute;left:-.7rem;right:-.7rem;top:50%;height:44px;transform:translateY(-50%)}
+.q-all:hover{background:none;color:var(--ink)}
+.q-all-chev{flex:none;width:.42rem;height:.42rem;margin-top:-.22rem;border:solid currentColor;border-width:0 1.75px 1.75px 0;transform:rotate(45deg);transition:transform .2s}
+.q-all-chev.up{transform:rotate(-135deg);margin-top:.18rem}
+@media (prefers-reduced-motion:reduce){.q-all-chev{transition:none}}
+
+/* home: "Why Avalanche" titles and texts share rows, so the texts start on one line even when a title wraps */
+.ava li{display:grid;grid-row:span 2;grid-template-rows:subgrid;row-gap:.5rem}
+.ava p{margin-top:0}
+
+/* panel footer: contract name left, address right, one row each (was a staircase: address glued to the name) */
+.pfoot ul{max-width:24rem}
+.pfoot li{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:nowrap}
+.pfoot li > span:first-child{min-width:0}
+
+/* panel headers: when title and note do not fit one line, the note drops under the title instead of squeezing it */
+.pn-h{flex-wrap:wrap;row-gap:.15rem}
+
+/* treasury: the agent-card panel is as tall as its content (no white block under it) */
+.t-cards{align-self:start}
+
+/* payments: the receipt is as tall as its lines (no blank paper above the foot note) */
+.live-rc{flex:0 1 auto}
+.live-rc .paper{flex:0 1 auto}
+.live-rc .rc-lines{flex:0 1 auto;min-height:3.9rem}
+.rc-route > .xl{flex:none;white-space:nowrap}
+
+/* vendor: live redeem chip and empty states sit at the top, not floating in the middle of a tall panel */
+.slips:not(:has(.slip)){flex:none;min-height:6.5rem}
+.v-sell .empty{flex:none;justify-content:flex-start;margin-top:.9rem}
+.calc{align-items:end}
+
+/* approvals: the detail sheet starts at the top edge of the queue panel; label and value rows centre on one line */
+.ap-d{align-items:flex-start}
+.facts div,.txs dl div{align-items:center}
+
+/* L1 viewer key/value rows (moved from inline style so phones can stack them) */
+.l1rows{display:grid;grid-template-columns:minmax(7rem,12rem) minmax(0,1fr);gap:.6rem 1.2rem;margin:0}
+
+@media (max-width:980px){
+  .alog li > a,.alog li > span[title]{grid-column:2;justify-self:start;white-space:nowrap}
+  .alog li{row-gap:0}
+  .crow .row1 b{line-height:1.15}
+  .crow .row1 b small{display:inline-block}
+  .live-rc .rc-lines{height:auto;max-height:14rem}
+  .pfoot > div,.pfoot nav{width:100%}
+  .pfoot ul{max-width:none;gap:0;margin-top:.7rem}
+  .pfoot li{min-height:44px;border-bottom:1.5px solid var(--line)}
+  .pfoot nav .btn{flex:1 1 auto}
+}
+@media (max-width:600px){
+  /* home stats: number on top, its text under it (the number column was as wide as the widest number) */
+  .stats div{display:block}
+  .stats dd{margin-top:.4rem}
+  .end .cta .btn{flex:1 1 40%}
+  .foot nav{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .crow{align-items:start}
+  .crow .card-obj{aspect-ratio:auto;min-height:5.4rem;gap:.4rem}
+  .crow .card-obj .cn{white-space:normal;font-size:.98rem}
+  .node{padding:0 .15rem}
+  .node small{white-space:normal;overflow:visible;overflow-wrap:anywhere;font-size:.8rem}
+  .log li{grid-template-columns:4.6rem minmax(0,1fr) auto;row-gap:.35rem;height:auto;min-height:2.7rem;padding:.55rem 0}
+  .log li .flow{grid-column:1/-1;grid-row:2;flex-wrap:wrap;white-space:normal;row-gap:.3rem}
+  .log li .amt{grid-column:3;grid-row:1}
+  .log li.enter{height:0;min-height:0;padding:0}
+  .dev{flex-wrap:wrap}
+  .dev .btn{flex:1 1 100%}
+  .l1rows{grid-template-columns:minmax(0,1fr);gap:0}
+  .l1rows dt{margin-top:.75rem}
+  .l1rows > div:first-child > dt{margin-top:0}
+  .l1rows dd{margin-top:.1rem}
+  .l1rows .mono{font-size:.84rem}
+}

@@ -122,7 +122,7 @@ export function Landing() {
             <Link href="/panel/vendor">{t("land.s3")}</Link> <Link href="/panel/vendor">{t("land.s4")}</Link>
           </p>
           <div className={c("fact")}>
-            <b>${usdSig(PER_REDEEM / 100n)}</b>{t("land.fact")}<br />{t("land.measured", { at: MEASURED.measuredAt })}
+            <b>${usdSig(PER_REDEEM / 100n)}</b>{t("land.fact")}<br />{t("land.measured", { at: t("cost.measuredAt") })}
           </div>
         </div>
       </div>
