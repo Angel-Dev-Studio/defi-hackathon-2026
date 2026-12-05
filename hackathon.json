@@ -365,6 +365,11 @@
       "what": "Keeper refills the cash drawer from ProofVault after the settlements (refill 0.044865 USDC, Refilled)",
       "chainId": 43113,
       "txHash": "0x4ff0def046fc02f62351ccf32bb5d23e8c8ded1bf0793fe3a0f60af989bd91c7"
+    },
+    {
+      "what": "L1: 'freeze the L1-demo agent' signed by the CFO's passkey in the browser, relayed gaslessly (PasskeyPolicyGovernor.submit, PolicyOrderSent)",
+      "chainId": 161901,
+      "txHash": "0x3b38eb33555ffd835de7e02bf77b4fba6841e1bca5cc0a2923187ea9703eae82"
     }
   ],
   "mocked": [
