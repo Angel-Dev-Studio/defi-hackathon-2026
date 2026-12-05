@@ -7,17 +7,23 @@
 // Phases (comma list or "all"): liquidity, calls, runaway, unbrake, sell, keeper, govern, maturity, rate
 //   liquidity  an LP deposits into the pool (after the timelock handoff)
 //   calls      the agent pays per call at two vendor proxies; each proxy redeems in ONE batch transaction
-//   runaway    the agent spends faster than its hourly limit across both vendors: calls beyond what is available are refused
-//              BEFORE the upstream service runs; the second vendor's redeem trips the on-chain spend gate (velocity brake);
-//              then every further call is refused with agent_braked
-//   unbrake    the CFO passkey (operational, 1 approval) lifts the brake; the hourly limit still holds; next hour calls resume
+//   runaway    the agent spends faster than its hourly token bucket across both vendors (K-05): calls beyond what is available
+//              are refused BEFORE the upstream service runs; the second vendor's redeem trips the on-chain spend gate (velocity
+//              brake); then every further call is refused with agent_braked
+//   unbrake    the CFO passkey (operational, 1 approval) lifts the brake; the bucket is nearly empty and refills continuously
+//              (hourlyLimit per hour = one 0.005 USDC call every 180 s): no clock-hour reset
 //   sell       the term vendor sells its receivable to the pool for an advance
 //   keeper     python keeper (dry run, then --send): sweeps idle cash into the ProofVault under the 110% collateral rule
 //   govern     two passkeys schedule a pool change on the timelock, anyone executes it after the delay
 //   maturity   (local only: anvil time travel) the receivables mature, keeper settles, pool collects, ERC-8004 feedback
 //   rate       a manual ERC-8004 rating of the pay-now vendor by two passkeys (payment-proof gated: it was paid, so it works on day 1)
+// Admin phases (F-08b; never part of "all"; each is a CRITICAL approver action = two software approvals):
+//   wire-l1    receiver.setPeer(L1 blockchainID, L1 governor) from --l1-deployment <json> (K-06 control plane)
+//   add-cfo    approver.addKey(CFO_PASSKEY_X, CFO_PASSKEY_Y): the real CFO passkey, created later on the Vercel origin
+//   harden     approver.removeKey(setup key): the software setup key stops being an approver key
 // Keys: local (chain 31337) = anvil default accounts; any other chain reads the key from the environment variable NAMES
-// DEPLOYER_PRIVATE_KEY KEEPER_PRIVATE_KEY AGENT_PRIVATE_KEY TERM_VENDOR_PRIVATE_KEY SETUP_P256_KEY CEO_P256_KEY.
+// DEPLOYER_PRIVATE_KEY KEEPER_PRIVATE_KEY AGENT_PRIVATE_KEY TERM_VENDOR_PRIVATE_KEY SETUP_P256_KEY CEO_P256_KEY BACKUP_P256_KEY.
+// Approvals use the registered software keys in the order SETUP, CEO, BACKUP (a key removed by `harden` is skipped).
 // The receipt feed (what the web reads as receiptFeedUrl) is served at GET http://127.0.0.1:<feed-port>/receipts.
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -60,8 +66,13 @@ const proxyPorts = [Number(arg("--port-a", "8411")), Number(arg("--port-b", "841
 const logPath = arg("--log");
 const keeperDir = arg("--keeper-dir");
 const keep = args.includes("--keep");
+const l1DeploymentPath = arg("--l1-deployment");
+const refillWait = !args.includes("--no-refill-wait");
 const ALL = ["liquidity", "calls", "runaway", "unbrake", "sell", "keeper", "govern", "maturity", "rate"];
+const ADMIN = ["wire-l1", "add-cfo", "harden"];
 const phases = new Set((arg("--phases", "all") === "all" ? ALL : arg("--phases")!.split(",")).map((s) => s.trim()));
+for (const p of phases) if (!ALL.includes(p) && !ADMIN.includes(p)) throw new Error(`unknown phase ${p}`);
+const adminOnly = [...phases].every((p) => ADMIN.includes(p));
 
 const dep = JSON.parse(readFileSync(deploymentPath, "utf8"));
 const chainId: number = dep.chainId;
@@ -74,6 +85,8 @@ const TL = dep.TimelockController as Address;
 const USDC = dep.USDC as Address;
 const RCV = dep.Float402Receivables as Address;
 const REGISTRY = dep.ReputationRegistry as Address;
+const CTRL = dep.Float402ControlReceiver as Address | undefined; // K-06 receiver (F-08b deployments)
+const CAUSES = ["none", "velocity", "sentinel", "owner", "control plane (L1)"];
 
 const PRICE = 5_000n; // 0.005 USDC per call (6 decimals)
 const REDEEM_EVERY = 5n;
@@ -88,16 +101,19 @@ function account(index: number, envName: string) {
   return privateKeyToAccount(v as Hex);
 }
 const deployer = account(0, "DEPLOYER_PRIVATE_KEY"); // also the LP
-const keeper = account(1, "KEEPER_PRIVATE_KEY"); // operator, and relayer of the pay-now vendor's redeems
-const termVendor = account(4, "TERM_VENDOR_PRIVATE_KEY");
-const agent = account(5, "AGENT_PRIVATE_KEY");
-const agentKey = local ? toHex(mnemonicToAccount(DEV_WORDS, { addressIndex: 5 }).getHdKey().privateKey!) : (process.env.AGENT_PRIVATE_KEY as Hex);
+// admin-only runs (wire-l1, add-cfo, harden) need only the deployer (it relays the approvals) and the software P-256 keys
+const keeper = adminOnly ? deployer : account(1, "KEEPER_PRIVATE_KEY"); // operator, and relayer of the pay-now vendor's redeems
+const termVendor = adminOnly ? deployer : account(4, "TERM_VENDOR_PRIVATE_KEY");
+const agent = adminOnly ? deployer : account(5, "AGENT_PRIVATE_KEY");
+const agentKey = adminOnly ? undefined : local ? toHex(mnemonicToAccount(DEV_WORDS, { addressIndex: 5 }).getHdKey().privateKey!) : (process.env.AGENT_PRIVATE_KEY as Hex);
 const softKey = (name: string, localScalar: bigint): SoftPasskey | undefined => {
   const v = process.env[name] ?? (local ? String(localScalar) : undefined);
   return v ? softPasskey(BigInt(v)) : undefined;
 };
 const setupKey = softKey("SETUP_P256_KEY", 0xcf0n);
 const ceoKey = softKey("CEO_P256_KEY", 0xce0n);
+const backupKey = softKey("BACKUP_P256_KEY", 0xbacn);
+const SOFT_KEYS: [string, SoftPasskey | undefined][] = [["setup", setupKey], ["CEO", ceoKey], ["backup", backupKey]];
 
 const chain = defineChain({
   id: chainId,
@@ -116,6 +132,8 @@ const treasuryAbi = parseAbi([
   "function brakeCause(address agent) view returns (uint8)",
   "function spentInHour(address agent) view returns (uint256)",
   "function spentInDay(address agent) view returns (uint256)",
+  "function hourlyAvailable(address agent) view returns (uint256)",
+  "function dailyAvailable(address agent) view returns (uint256)",
   "function floatBalance() view returns (uint256)",
   "function floatTarget() view returns (uint256)",
   "function vaultAssets() view returns (uint256)",
@@ -158,6 +176,14 @@ const rcvAbi = parseAbi([
 ]);
 const approverAbi = parseAbi([
   "function nonce() view returns (uint256)",
+  "function isKey(bytes32 qx, bytes32 qy) view returns (bool)",
+  "function keyCount() view returns (uint256)",
+  "function critThreshold() view returns (uint256)",
+  "function addKey(bytes32 qx, bytes32 qy)",
+  "function removeKey(bytes32 qx, bytes32 qy)",
+  "event ApprovalRecorded(bytes32 indexed actionHash, bytes32 qx, bytes32 qy, uint256 count, uint256 required, uint8 class_)",
+  "event PublicKeySet(bytes32 qx, bytes32 qy)",
+  "event KeyRemoved(bytes32 qx, bytes32 qy)",
   "function actionHash(address target, bytes data, uint256 deadline, uint256 n) view returns (bytes32)",
   "function execute(address target, bytes data, uint256 deadline, (bytes authenticatorData, string clientDataJSON, uint256 challengeIndex, uint256 typeIndex, bytes32 r, bytes32 s) auth) returns (bytes)",
 ]);
@@ -171,7 +197,14 @@ const registryAbi = parseAbi([
   "function lastValue() view returns (int128)",
   "function lastTag2() view returns (string)",
 ]);
-const allAbi = [...treasuryAbi, ...poolAbi, ...approverAbi, ...timelockAbi];
+const receiverAbi = parseAbi([
+  "function peer() view returns (address)",
+  "function peerChainId() view returns (bytes32)",
+  "function owner() view returns (address)",
+  "function setPeer(bytes32 chainId, address peer_)",
+  "event PeerSet(bytes32 indexed chainId, address indexed peer)",
+]);
+const allAbi = [...treasuryAbi, ...poolAbi, ...approverAbi, ...timelockAbi, ...receiverAbi];
 
 // ------------------------------------------------------------------ output, clock, step log
 
@@ -219,6 +252,24 @@ function events(rc: { logs: readonly { data: Hex; topics: readonly Hex[] }[] }) 
 }
 
 // ------------------------------------------------------------------ approver (passkey) execution
+
+/** The first `n` software keys (setup, CEO, backup order) that are still registered on the approver. */
+async function signers(n: number, why: string): Promise<SoftPasskey[]> {
+  const out: SoftPasskey[] = [];
+  const names: string[] = [];
+  for (const [name, k] of SOFT_KEYS) {
+    if (!k || out.length === n) continue;
+    if (await pub.readContract({ address: AP, abi: approverAbi, functionName: "isKey", args: [k.qx, k.qy] })) {
+      out.push(k);
+      names.push(name);
+    }
+  }
+  if (out.length < n) {
+    throw new Error(`${why} needs ${n} registered software approver keys; found ${names.join(", ") || "none"} (set SETUP_P256_KEY / CEO_P256_KEY / BACKUP_P256_KEY)`);
+  }
+  say(`    approvals by: ${names.join(" + ")} (software P-256 keys)`);
+  return out;
+}
 
 async function viaApprover(what: string, target: Address, data: Hex, signers: SoftPasskey[]) {
   const deadline = BigInt(Math.floor(now() / 1000) + 3600);
@@ -301,7 +352,7 @@ async function startVendor(label: string, payTo: Address, port: number, relayer:
         });
         for (const e of events(rc)) {
           if (e.eventName === "Redeemed") say(`      Redeemed: paid ${usd(e.args.amount as bigint)} for ${(e.args.amount as bigint) / PRICE} calls in one tx`);
-          if (e.eventName === "AgentBraked") say(`      AgentBraked: cause ${["None", "Velocity", "Sentinel", "Owner"][Number(e.args.cause)]}, refused to pay ${usd(e.args.attemptedAmount as bigint)}`);
+          if (e.eventName === "AgentBraked") say(`      AgentBraked: cause ${CAUSES[Number(e.args.cause)]}, refused to pay ${usd(e.args.attemptedAmount as bigint)}`);
           if (e.eventName === "ReceivableCreated") say(`      ReceivableCreated #${e.args.id} amount ${usd(e.args.amount as bigint)} due ${new Date(Number(e.args.dueAt) * 1000).toISOString()}`);
         }
         return rc.transactionHash;
@@ -313,12 +364,16 @@ async function startVendor(label: string, payTo: Address, port: number, relayer:
   return { label, payTo, port, proxy, upstream: up.upstream, stop: () => { server.close(); up.close(); } };
 }
 
-const client = new Float402Client({ privateKey: agentKey, maxAmountPerRequest: PRICE, now, extraChainIds: [43113, 43114].includes(chainId) ? [] : [chainId] });
-const pay = float402Fetch(client);
+let pay: ReturnType<typeof float402Fetch> | undefined;
+function payer() {
+  if (!agentKey) throw new Error("AGENT_PRIVATE_KEY is required for the call phases");
+  pay ??= float402Fetch(new Float402Client({ privateKey: agentKey, maxAmountPerRequest: PRICE, now, extraChainIds: [43113, 43114].includes(chainId) ? [] : [chainId] }));
+  return pay;
+}
 
 type CallResult = { served: boolean; status: number; reason?: string };
 async function call(v: Vendor): Promise<CallResult> {
-  const res = await pay(`http://127.0.0.1:${v.port}/v1/chat/completions`, {
+  const res = await payer()(`http://127.0.0.1:${v.port}/v1/chat/completions`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ model: "drobe-tryon", messages: [{ role: "user", content: "try on the linen shirt" }] }),
@@ -372,12 +427,12 @@ async function runKeeper(dir: string, mode: string[], note: string) {
 async function snapshot(title: string) {
   const r = (address: Address, abi: unknown, functionName: string, a?: readonly unknown[]) =>
     pub.readContract({ address, abi, functionName, args: a } as never) as Promise<bigint>;
-  const [flt, vault, enc, free, spentH, brakeC, vtBal, tvBal, poolTa, poolLiq, expo, open, lpShares] = await Promise.all([
+  const [flt, vault, enc, free, hourAvail, brakeC, vtBal, tvBal, poolTa, poolLiq, expo, open, lpShares] = await Promise.all([
     r(T, treasuryAbi, "floatBalance"),
     r(T, treasuryAbi, "vaultAssets"),
     r(T, treasuryAbi, "encumbered"),
     r(T, treasuryAbi, "freeAssets"),
-    r(T, treasuryAbi, "spentInHour", [agent.address]),
+    r(T, treasuryAbi, "hourlyAvailable", [agent.address]),
     r(T, treasuryAbi, "brakeCause", [agent.address]),
     r(USDC, erc20Abi, "balanceOf", [VT]),
     r(USDC, erc20Abi, "balanceOf", [termVendor.address]),
@@ -390,46 +445,137 @@ async function snapshot(title: string) {
   const lpAssets = await r(P, poolAbi, "convertToAssets", [lpShares]);
   say(`  [state] ${title}`);
   say(`    company treasury: float ${usd(flt)} · idle in ProofVault ${usd(vault)} · promised (receivables) ${usd(enc)} · free ${usd(free)}`);
-  say(`    agent: spent this hour ${usd(spentH)} of ${usd(BigInt(dep.agentHourlyLimit))} · brake cause ${["none", "velocity", "sentinel", "owner"][Number(brakeC)]}`);
+  say(`    agent: hourly bucket available ${usd(hourAvail)} of ${usd(BigInt(dep.agentHourlyLimit))} (refills continuously) · brake cause ${CAUSES[Number(brakeC)]}`);
   say(`    pay-now vendor treasury USDC ${usd(vtBal)} · term vendor wallet USDC ${usd(tvBal)}`);
   say(`    pool: totalAssets ${usd(poolTa)} · liquid ${usd(poolLiq)} · exposure to company ${usd(expo)} · open positions ${open} · LP stake ${usd(lpAssets)}`);
-  return { flt, vault, enc, free, spentH, brakeC, vtBal, tvBal, poolTa, poolLiq, expo, open, lpAssets };
+  return { flt, vault, enc, free, hourAvail, brakeC, vtBal, tvBal, poolTa, poolLiq, expo, open, lpAssets };
+}
+
+const hourlyAvailable = () => pub.readContract({ address: T, abi: treasuryAbi, functionName: "hourlyAvailable", args: [agent.address] });
+/** On a dev node eth_call sees the LAST block's timestamp; mine one so the bucket view is current (a real chain ignores this). */
+const mineIfDev = () => pub.request({ method: "evm_mine", params: [] } as never).catch(() => {});
+
+// ------------------------------------------------------------------ admin phases (F-08b): critical approver actions, two approvals each
+
+async function admin() {
+  const phase = async (name: string, title: string, body: () => Promise<void>) => {
+    if (!phases.has(name)) return;
+    phaseName = name;
+    say(`\n== ${name}: ${title}`);
+    await body();
+  };
+  const isKey = (k: { qx: Hex; qy: Hex }) => pub.readContract({ address: AP, abi: approverAbi, functionName: "isKey", args: [k.qx, k.qy] });
+  const keyCount = () => pub.readContract({ address: AP, abi: approverAbi, functionName: "keyCount" });
+
+  await phase("add-cfo", "register the real CFO passkey on the approver (critical: two approvals)", async () => {
+    const qx = process.env.CFO_PASSKEY_X as Hex | undefined;
+    const qy = process.env.CFO_PASSKEY_Y as Hex | undefined;
+    if (!qx || !qy) throw new Error("CFO_PASSKEY_X and CFO_PASSKEY_Y are required (public key from the web page /panel/passkey)");
+    if (await isKey({ qx, qy })) {
+      say("    the CFO passkey is already registered: nothing to do");
+      return;
+    }
+    const data = encodeFunctionData({ abi: approverAbi, functionName: "addKey", args: [qx, qy] });
+    const rc = await viaApprover("approver.execute(approver.addKey(CFO passkey))", AP, data, await signers(2, "addKey"));
+    for (const e of events(rc)) if (e.eventName === "PublicKeySet") say(`      PublicKeySet: CFO passkey ${(e.args.qx as string).slice(0, 10)}… registered`);
+    if (!(await isKey({ qx, qy }))) throw new Error("CFO key not registered after addKey");
+    say(`    approver keys: ${await keyCount()}`);
+  });
+
+  await phase("wire-l1", "point the K-06 control-plane receiver at the L1 governor (critical: two approvals)", async () => {
+    if (!CTRL) throw new Error("this deployment has no Float402ControlReceiver (deployed before F-08b)");
+    if (!l1DeploymentPath) throw new Error("--l1-deployment <path to the L1 governor JSON> is required");
+    const l1 = JSON.parse(readFileSync(resolve(l1DeploymentPath), "utf8"));
+    const governor = l1.PasskeyPolicyGovernor as Address;
+    const l1Id = l1.l1BlockchainId as Hex;
+    if (!governor || !/^0x[0-9a-fA-F]{64}$/.test(l1Id ?? "") || BigInt(l1Id) === 0n) throw new Error("L1 JSON needs PasskeyPolicyGovernor and l1BlockchainId (read from the L1 Teleporter)");
+    const [peer, peerChain] = await Promise.all([
+      pub.readContract({ address: CTRL, abi: receiverAbi, functionName: "peer" }),
+      pub.readContract({ address: CTRL, abi: receiverAbi, functionName: "peerChainId" }),
+    ]);
+    if (peer.toLowerCase() === governor.toLowerCase() && peerChain.toLowerCase() === l1Id.toLowerCase()) {
+      say("    receiver already points at this governor: nothing to do");
+      return;
+    }
+    const data = encodeFunctionData({ abi: receiverAbi, functionName: "setPeer", args: [l1Id, governor] });
+    const rc = await viaApprover("approver.execute(receiver.setPeer(L1, governor))", CTRL, data, await signers(2, "setPeer"));
+    for (const e of events(rc)) if (e.eventName === "PeerSet") say(`      PeerSet: L1 ${e.args.chainId} governor ${e.args.peer}`);
+    const after = await pub.readContract({ address: CTRL, abi: receiverAbi, functionName: "peer" });
+    if (after.toLowerCase() !== governor.toLowerCase()) throw new Error("receiver peer not set");
+  });
+
+  await phase("harden", "remove the software setup key from the approver (critical: two approvals)", async () => {
+    if (!setupKey) throw new Error("SETUP_P256_KEY is required (the key to remove)");
+    if (!(await isKey(setupKey))) {
+      say("    the setup key is not registered (already removed): nothing to do");
+      return;
+    }
+    const [count, crit] = await Promise.all([keyCount(), pub.readContract({ address: AP, abi: approverAbi, functionName: "critThreshold" })]);
+    if (count - 1n < crit) throw new Error(`removing the setup key would leave ${count - 1n} keys < critical threshold ${crit}`);
+    const data = encodeFunctionData({ abi: approverAbi, functionName: "removeKey", args: [setupKey.qx, setupKey.qy] });
+    const rc = await viaApprover("approver.execute(approver.removeKey(setup key))", AP, data, await signers(2, "removeKey"));
+    for (const e of events(rc)) if (e.eventName === "KeyRemoved") say("      KeyRemoved: the software setup key is no longer an approver key");
+    if (await isKey(setupKey)) throw new Error("setup key still registered");
+    say(`    approver keys: ${await keyCount()} (critical threshold ${crit}); later approvals use CEO + backup (software) or the CFO passkey`);
+  });
 }
 
 // ------------------------------------------------------------------ main
 
 async function main() {
   say(`Float402 demo driver · chain ${chainId}${local ? " (LOCAL FORK REHEARSAL: anvil, mocks, time travel)" : ""} · phases: ${[...phases].join(", ")}`);
-  say(`  treasury ${T}\n  pool ${P}\n  approver ${AP}\n  timelock ${TL}`);
+  say(`  treasury ${T}\n  pool ${P}\n  approver ${AP}\n  timelock ${TL}${CTRL ? `\n  control-plane receiver ${CTRL}` : ""}`);
   await syncClock();
-  {
-    // the hourly limit is a fixed clock-hour window: do not start a run that would straddle an hour boundary
-    const sec = Math.floor(now() / 1000) % 3600;
-    if (sec > 2700) {
+  if ([...phases].some((p) => ADMIN.includes(p))) await admin();
+  if (adminOnly) {
+    say(`\n${steps.length} transactions recorded.`);
+    if (logPath) writeLog();
+    return;
+  }
+  if (phases.has("calls") || phases.has("runaway")) {
+    // K-05 token bucket: no clock hour any more. The expected counts assume a FULL hourly bucket at the start, and a fresh
+    // receipt channel (the channel lives in this process: an agent key that was already redeemed must not be reused).
+    const used = (await Promise.all([VT, termVendor.address].map((v) => pub.readContract({ address: T, abi: treasuryAbi, functionName: "paidCumulative", args: [agent.address, v as Address] })))).some((x) => x > 0n);
+    if (used && !args.includes("--force")) {
+      throw new Error("this agent key was already paid by a vendor in an earlier driver process: the receipt channel restarts at 0 per process, so use a NEW agent key (setAgent + setAgentVendor for it) or pass --force");
+    }
+    await mineIfDev();
+    const avail = await hourlyAvailable();
+    const cap = BigInt(dep.agentHourlyLimit);
+    if (avail < cap) {
+      const wait = Number(((cap - avail) * 3600n + cap - 1n) / cap);
       if (local) {
-        say(`  local: aligning anvil to the start of the next hour (${3600 - sec}s ahead) so the hourly window does not split the run`);
-        await timeTravel(3600 - sec + 30);
+        say(`  local: the hourly bucket is not full (${usd(avail)} of ${usd(cap)}); anvil jumps ${wait}s so it refills`);
+        await timeTravel(wait + 1);
       } else if (!args.includes("--force")) {
-        throw new Error(`only ${3600 - sec}s left in this clock hour: the hourly limit window would split the demo. Wait for the next hour or pass --force`);
+        throw new Error(`the hourly bucket is not full (${usd(avail)} of ${usd(cap)}): the expected counts assume a full bucket; wait ${wait}s or pass --force`);
       }
     }
   }
 
-  const a = await startVendor("Pay-now vendor", VT, proxyPorts[0], keeper);
-  const b = await startVendor("Term vendor", termVendor.address, proxyPorts[1], termVendor);
-  const feedServer = createServer((req, res) => {
-    res.setHeader("access-control-allow-origin", "*");
-    if (req.url === "/receipts" || req.url === "/") {
-      res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify({ receipts: feed }));
-    } else {
-      res.writeHead(404);
-      res.end();
-    }
-  });
-  await new Promise<void>((ok) => feedServer.listen(feedPort, "127.0.0.1", ok));
-  say(`  vendor proxies: ${a.label} :${a.port} -> payTo VendorTreasury ${VT} · ${b.label} :${b.port} -> payTo wallet ${termVendor.address}`);
-  say(`  receipt feed (receiptFeedUrl): http://127.0.0.1:${feedPort}/receipts`);
+  // vendor proxies and the receipt feed only when a phase makes calls (rate / govern / sell / keeper alone must not collide with
+  // a `--keep` run that still serves the feed on the same ports)
+  const serving = ["calls", "runaway", "unbrake"].some((p) => phases.has(p)) || keep;
+  let a!: Vendor;
+  let b!: Vendor;
+  let feedServer: ReturnType<typeof createServer> | undefined;
+  if (serving) {
+    a = await startVendor("Pay-now vendor", VT, proxyPorts[0], keeper);
+    b = await startVendor("Term vendor", termVendor.address, proxyPorts[1], termVendor);
+    feedServer = createServer((req, res) => {
+      res.setHeader("access-control-allow-origin", "*");
+      if (req.url === "/receipts" || req.url === "/") {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ receipts: feed }));
+      } else {
+        res.writeHead(404);
+        res.end();
+      }
+    });
+    await new Promise<void>((ok) => feedServer!.listen(feedPort, "127.0.0.1", ok));
+    say(`  vendor proxies: ${a.label} :${a.port} -> payTo VendorTreasury ${VT} · ${b.label} :${b.port} -> payTo wallet ${termVendor.address}`);
+    say(`  receipt feed (receiptFeedUrl): http://127.0.0.1:${feedPort}/receipts`);
+  }
   await snapshot("start");
 
   const phase = async (name: string, title: string, body: () => Promise<void>) => {
@@ -460,10 +606,19 @@ async function main() {
     await snapshot("after the first batches");
   });
 
-  await phase("runaway", "runaway agent: spends fast across both vendors, hourly limit 0.10 USDC", async () => {
+  await phase("runaway", "runaway agent: spends fast across both vendors, hourly token bucket 0.10 USDC (refills 0.005 every 180 s)", async () => {
     const before = [a.upstream.hits, b.upstream.hits];
+    await mineIfDev();
+    const avail = await hourlyAvailable();
+    // each proxy sees the same on-chain availability and only its own unredeemed receipts: both serve up to it
+    // both vendors redeemed everything in 'calls', so each sees the whole bucket as available
+    const expected = Number(avail / PRICE > 14n ? 14n : avail / PRICE);
+    say(`    bucket now ${usd(avail)} -> expected per vendor: ${expected} served + ${14 - expected} refused (one more served per 180 s of refill during the run)`);
     const ra = await calls(a, 14, "pay-now vendor");
     const rb = await calls(b, 14, "term vendor");
+    for (const [v, r] of [[a, ra], [b, rb]] as const) {
+      if (r.served < expected || r.served > expected + 1) say(`    NOTE ${v.label}: served ${r.served}, expected ${expected} (+1 with refill)`);
+    }
     say(`    -> upstream service ran ${a.upstream.hits - before[0] + (b.upstream.hits - before[1])}x for ${ra.served + rb.served} served calls: refused calls never reached the service`);
     say("  both vendors redeem what they served; the second one overruns the hour and trips the on-chain spend gate:");
     await a.proxy.redeemDue();
@@ -476,19 +631,44 @@ async function main() {
     say(`    -> upstream ran ${a.upstream.hits + b.upstream.hits - hits}x for ${r1.served + r2.served} served: braked agent is refused BEFORE service`);
   });
 
-  await phase("unbrake", "the CFO passkey lifts the brake (operational: one approval); the hourly limit still holds", async () => {
-    if (!setupKey) throw new Error("SETUP_P256_KEY is required for this phase");
-    const rc = await viaApprover("approver.execute(treasury.unbrake(agent))", T, encodeFunctionData({ abi: treasuryAbi, functionName: "unbrake", args: [agent.address] }), [setupKey]);
+  await phase("unbrake", "the CFO passkey lifts the brake (operational: one approval); the token bucket still holds", async () => {
+    const rc = await viaApprover("approver.execute(treasury.unbrake(agent))", T, encodeFunctionData({ abi: treasuryAbi, functionName: "unbrake", args: [agent.address] }), await signers(1, "unbrake"));
     for (const e of events(rc)) if (e.eventName === "AgentUnbraked") say("      AgentUnbraked");
-    await calls(a, 2, "pay-now vendor (same hour, limit already used)");
+    await mineIfDev();
+    say(`    hourly bucket right after the unbrake: ${usd(await hourlyAvailable())} (it was emptied by the runaway; refills ${usd(BigInt(dep.agentHourlyLimit) / 3600n)} per second)`);
+    await calls(a, 2, "pay-now vendor (bucket nearly empty)");
     if (local) {
-      say("  local: anvil jumps one hour ahead (the hourly window resets)");
+      say("  local: anvil jumps one hour ahead (the bucket refills completely; there is no clock-hour reset)");
       await timeTravel(3700);
       await calls(a, 3, "pay-now vendor");
       await calls(b, 3, "term vendor");
       for (const v of [a, b]) await v.proxy.redeemDue();
+    } else if (refillWait) {
+      // live chain: wait until the bucket holds one more call for the pay-now vendor, then show it being served
+      const t0 = Date.now();
+      for (;;) {
+        await mineIfDev();
+        const avail = await pub.readContract({ address: T, abi: treasuryAbi, functionName: "available", args: [agent.address, VT] });
+        if (avail >= PRICE) break;
+        if (Date.now() - t0 > 300_000) {
+          say("    bucket did not refill one call within 300 s (a dev node whose clock runs ahead of the wall clock): skipping the resume call");
+          break;
+        }
+        const wait = Math.min(30, Number(((PRICE - avail) * 3600n) / BigInt(dep.agentHourlyLimit)) + 2);
+        say(`    waiting ${wait}s for the bucket to refill one call (available ${usd(avail)})`);
+        await new Promise((ok) => setTimeout(ok, wait * 1000));
+      }
+      await calls(a, 1, `pay-now vendor (after ${Math.round((Date.now() - t0) / 1000)}s of refill)`);
+      // below the batch threshold: redeem the latest receipt now so the vendor is not left with an unpaid call
+      for (const ch of a.proxy.channels.values()) {
+        if (!ch.latest) continue;
+        const paid = await pub.readContract({ address: T, abi: treasuryAbi, functionName: "paidCumulative", args: [agent.address, VT] });
+        if (ch.lastCumulative <= paid) continue;
+        const rc = await send(`${a.label} redeems the resumed call (cumulative ${ch.latest.receipt.cumulative})`, keeper, { address: T, abi: treasuryAbi, functionName: "redeem", args: [ch.latest.receipt, ch.latest.signature] });
+        for (const e of events(rc)) if (e.eventName === "Redeemed") say(`      Redeemed: paid ${usd(e.args.amount as bigint)}`);
+      }
     } else {
-      say("  live chain: calls resume when the next hour starts; re-run the 'calls' phase then");
+      say("  live chain: one more call fits every 180 s (bucket refill); the full 0.10 USDC is back 1 h after the runaway");
     }
     await snapshot("after unbrake");
   });
@@ -529,12 +709,11 @@ async function main() {
   });
 
   await phase("govern", "pool governance: two passkeys schedule a change, the timelock delay passes, anyone executes", async () => {
-    if (!setupKey || !ceoKey) throw new Error("SETUP_P256_KEY and CEO_P256_KEY are required for this phase");
     const payload = encodeFunctionData({ abi: poolAbi, functionName: "setParams", args: [900, 90] });
     const salt = keccak256(toHex(`f402-demo-${Date.now()}`));
     const delay = BigInt(dep.timelockDelay);
     const sched = encodeFunctionData({ abi: timelockAbi, functionName: "schedule", args: [P, 0n, payload, zeroHash, salt, delay] });
-    const rc = await viaApprover("approver.execute(timelock.schedule(pool.setParams(900,90)))", TL, sched, [setupKey, ceoKey]);
+    const rc = await viaApprover("approver.execute(timelock.schedule(pool.setParams(900,90)))", TL, sched, await signers(2, "timelock.schedule"));
     for (const e of events(rc)) if (e.eventName === "CallScheduled") say(`      CallScheduled: ready in ${e.args.delay}s, public on chain: an LP can redeem before it runs`);
     say(`    pool base rate before: ${await pub.readContract({ address: P, abi: poolAbi, functionName: "baseRateBps" })} bps`);
     if (local) await timeTravel(Number(delay) + 5);
@@ -576,31 +755,47 @@ async function main() {
   });
 
   await phase("rate", "manual ERC-8004 rating (two passkeys, only after a payment proof exists)", async () => {
-    if (!setupKey || !ceoKey) throw new Error("SETUP_P256_KEY and CEO_P256_KEY are required for this phase");
     const data = encodeFunctionData({ abi: treasuryAbi, functionName: "rateVendor", args: [VT, 90n, "quality"] });
-    await viaApprover("approver.execute(treasury.rateVendor(payNowVendor, 90, quality))", T, data, [setupKey, ceoKey]);
+    await viaApprover(`approver.execute(treasury.rateVendor(payNowVendor, 90, quality)) -> ERC-8004 agent ${dep.vendorAgentId}`, T, data, await signers(2, "rateVendor"));
     if (local) {
       const reg = (fn: "calls" | "lastValue") => pub.readContract({ address: REGISTRY, abi: registryAbi, functionName: fn });
       say(`    registry (mock): calls ${await reg("calls")}, last value ${await reg("lastValue")}`);
     }
   });
 
-  say(`\nreceipt feed: ${feed.length} per-call receipts recorded (statuses: ${[...new Set(feed.map((f) => f.status))].join(", ")})`);
-  const probe = await fetch(`http://127.0.0.1:${feedPort}/receipts`).then((r) => r.json() as Promise<{ receipts: unknown[] }>);
-  say(`GET /receipts -> ${probe.receipts.length} entries (newest last)`);
-  say(`\n${steps.length} transactions recorded.`);
-  if (logPath) {
-    mkdirSync(dirname(resolve(logPath)), { recursive: true });
-    writeFileSync(resolve(logPath), JSON.stringify({ chainId, local, steps }, null, 2) + "\n");
-    say(`step log: ${resolve(logPath)}`);
+  if (serving) {
+    say(`\nreceipt feed: ${feed.length} per-call receipts recorded (statuses: ${[...new Set(feed.map((f) => f.status))].join(", ")})`);
+    const probe = await fetch(`http://127.0.0.1:${feedPort}/receipts`).then((r) => r.json() as Promise<{ receipts: unknown[] }>);
+    say(`GET /receipts -> ${probe.receipts.length} entries (newest last)`);
   }
+  say(`\n${steps.length} transactions recorded.`);
+  if (logPath) writeLog();
   if (keep) {
     say("servers stay up (Ctrl+C to stop): vendor proxies, receipt feed");
     await new Promise(() => {});
   }
-  a.stop();
-  b.stop();
-  feedServer.close();
+  a?.stop();
+  b?.stop();
+  feedServer?.close();
+}
+
+/** Writes this run's steps to the --log file; with --append-log it keeps the steps already there (several invocations,
+ *  e.g. demo then rate then harden, share one log for build-manifest). */
+function writeLog() {
+  const p = resolve(logPath!);
+  mkdirSync(dirname(p), { recursive: true });
+  let prior: Step[] = [];
+  if (args.includes("--append-log")) {
+    try {
+      const old = JSON.parse(readFileSync(p, "utf8"));
+      if (old.chainId === chainId && Array.isArray(old.steps)) prior = old.steps;
+    } catch {
+      /* new log */
+    }
+  }
+  const seen = new Set(prior.map((s) => s.txHash.toLowerCase()));
+  writeFileSync(p, JSON.stringify({ chainId, local, steps: [...prior, ...steps.filter((s) => !seen.has(s.txHash.toLowerCase()))] }, null, 2) + "\n");
+  say(`step log: ${p}`);
 }
 
 main().catch((e) => {
