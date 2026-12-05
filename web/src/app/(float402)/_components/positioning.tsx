@@ -4,7 +4,7 @@
 // middle with arrow heads and end labels, faint quadrant titles in the corners, one round marker per product with its name
 // and its two levels underneath. The levels and sources are F-20's (lib/float402/competitors.ts), unchanged: three discrete
 // levels per axis, evenly spaced, so the axes cross at level 1. Products in one cell sit side by side (placeCell).
-// Skyfire is unverified: dashed hollow marker. The sources list stays open under the chart.
+// An unverified entry (none today) gets a dashed hollow marker. The sources list is an accordion under the chart.
 import { useState } from "react";
 import { AXIS_LEVELS, COMPETITORS, SELF_ID, inCell, type Position } from "@/lib/float402/competitors";
 import { placeCell } from "@/lib/float402/landing";
