@@ -511,8 +511,9 @@ contract K9_ReservationTest is Test {
         _reserve(vendorA, 80e6);
         vm.prank(cfo);
         t.setAgent(agent, IFloat402Treasury.AgentConfig(100e6, 100e6, 100e6, 7)); // floatTarget 100
+        uint256 toSweep = t.floatBalance() - 100e6; // leaves cash 100 (>= target and >= held 80)
         vm.prank(keeper);
-        t.sweep(t.floatBalance() - 100e6); // cash 100 (>= target and >= held 80)
+        t.sweep(toSweep);
         vm.warp(block.timestamp + 10 minutes);
         uint256 paid = c.settle(id);
         assertEq(paid, 100e6);

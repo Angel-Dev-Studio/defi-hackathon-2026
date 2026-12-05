@@ -159,26 +159,32 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
     ///         deactivates and clears the buckets; the next activation starts full.
     function setAgent(address agent, AgentConfig calldata cfg) external override onlyOwner {
         if (agent == address(0)) revert InvalidConfig();
-        if (cfg.dailyLimit != 0) {
-            if (cfg.perReceiptMax == 0 || cfg.perReceiptMax > cfg.hourlyLimit || cfg.hourlyLimit > cfg.dailyLimit) {
-                revert InvalidConfig();
-            }
-        }
+        if (cfg.dailyLimit != 0 && !_validLimits(cfg.dailyLimit, cfg.hourlyLimit, cfg.perReceiptMax)) revert InvalidConfig();
+        _applyLimits(agent, cfg.dailyLimit, cfg.hourlyLimit, cfg.perReceiptMax, cfg.agentId);
+    }
+
+    function _validLimits(uint128 daily, uint128 hourly, uint128 perReceipt) private pure returns (bool) {
+        return perReceipt != 0 && perReceipt <= hourly && hourly <= daily;
+    }
+
+    /// @dev Shared by setAgent and lowerAgentLimits (F-23: one copy, contract size). K-05 D3/D4: the buckets are refilled
+    ///      to now with the OLD limits, then capped at the new capacity (raising never refills); daily 0 clears them; an
+    ///      inactive agent that is activated starts full.
+    function _applyLimits(address agent, uint128 daily, uint128 hourly, uint128 perReceipt, uint256 agentId) private {
+        uint256 oldDaily = _agents[agent].dailyLimit;
         (uint256 hs, uint256 ds) = _tokens(agent);
-        if (cfg.dailyLimit == 0) {
+        if (daily == 0) {
             delete _bucket[agent];
-        } else if (_agents[agent].dailyLimit == 0) {
-            _bucket[agent] = Bucket(uint256(cfg.hourlyLimit) * 1 hours, uint256(cfg.dailyLimit) * 1 days, uint64(block.timestamp));
+        } else if (oldDaily == 0) {
+            _bucket[agent] = Bucket(uint256(hourly) * 1 hours, uint256(daily) * 1 days, uint64(block.timestamp));
         } else {
             _bucket[agent] = Bucket(
-                Math.min(hs, uint256(cfg.hourlyLimit) * 1 hours),
-                Math.min(ds, uint256(cfg.dailyLimit) * 1 days),
-                uint64(block.timestamp)
+                Math.min(hs, uint256(hourly) * 1 hours), Math.min(ds, uint256(daily) * 1 days), uint64(block.timestamp)
             );
         }
-        floatTarget = floatTarget - _agents[agent].dailyLimit + cfg.dailyLimit;
-        _agents[agent] = cfg;
-        emit AgentSet(agent, cfg.dailyLimit, cfg.hourlyLimit, cfg.perReceiptMax, cfg.agentId);
+        floatTarget = floatTarget - oldDaily + daily;
+        _agents[agent] = AgentConfig(daily, hourly, perReceipt, agentId);
+        emit AgentSet(agent, daily, hourly, perReceipt, agentId);
     }
 
     function setControlPlane(address controlPlane_) external override onlyOwner {
@@ -192,19 +198,14 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
         override
         onlyControlPlane
     {
-        AgentConfig memory cur = _agents[agent];
+        AgentConfig storage cur = _agents[agent];
         if (cur.dailyLimit == 0) revert UnknownAgent();
-        if (perReceiptMax == 0 || perReceiptMax > hourlyLimit || hourlyLimit > dailyLimit) revert InvalidConfig();
+        if (!_validLimits(dailyLimit, hourlyLimit, perReceiptMax)) revert InvalidConfig();
         if (dailyLimit > cur.dailyLimit || hourlyLimit > cur.hourlyLimit || perReceiptMax > cur.perReceiptMax) {
             revert NotLowering();
         }
-        (uint256 hs, uint256 ds) = _tokens(agent);
-        _bucket[agent] = Bucket(
-            Math.min(hs, uint256(hourlyLimit) * 1 hours), Math.min(ds, uint256(dailyLimit) * 1 days), uint64(block.timestamp)
-        );
-        floatTarget = floatTarget - cur.dailyLimit + dailyLimit;
-        _agents[agent] = AgentConfig(dailyLimit, hourlyLimit, perReceiptMax, cur.agentId);
-        emit AgentSet(agent, dailyLimit, hourlyLimit, perReceiptMax, cur.agentId);
+        // active and validated: _applyLimits takes the capping branch, exactly as before
+        _applyLimits(agent, dailyLimit, hourlyLimit, perReceiptMax, cur.agentId);
     }
 
     function revokeAgentVendor(address agent, address vendor) external override onlyControlPlane {
@@ -410,6 +411,20 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
         return block.timestamp > h.expiry ? 0 : h.amount;
     }
 
+    /// @dev agent active (UnknownAgent) and vendor allowed for it (VendorNotAllowed), in that order
+    function _activeFor(address agent, address vendor) private view returns (AgentConfig storage cfg) {
+        cfg = _agents[agent];
+        if (cfg.dailyLimit == 0) revert UnknownAgent();
+        if (!isVendorAllowed(agent, vendor)) revert VendorNotAllowed();
+    }
+
+    /// @dev payments open (PaymentsArePaused) and agent not braked (AgentIsBraked), in that order
+    function _requireOpen(address agent) private view {
+        if (!_paymentsOpen()) revert PaymentsArePaused();
+        BrakeCause cause = brakeCause[agent];
+        if (cause != BrakeCause.None) revert AgentIsBraked(cause);
+    }
+
     function _checkSigner(bytes32 digest, bytes calldata signature, address expected) private pure {
         (address signer, ECDSA.RecoverError err,) = ECDSA.tryRecover(digest, signature);
         if (err != ECDSA.RecoverError.NoError || signer != expected) revert InvalidSignature();
@@ -418,9 +433,7 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
     function _receiptIncrement(Receipt calldata r, bytes calldata signature) private view returns (uint256) {
         _checkSigner(hashReceipt(r), signature, r.agent);
         if (block.timestamp > r.deadline) revert ReceiptExpired();
-        AgentConfig storage cfg = _agents[r.agent];
-        if (cfg.dailyLimit == 0) revert UnknownAgent();
-        if (!isVendorAllowed(r.agent, r.vendor)) revert VendorNotAllowed();
+        AgentConfig storage cfg = _activeFor(r.agent, r.vendor);
         uint256 previous = paidCumulative[r.agent][r.vendor];
         if (r.cumulative <= previous) revert NothingToPay();
         uint256 increment = r.cumulative - previous;
@@ -445,9 +458,7 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
         }
         uint256 excess = paid - covered;
         if (excess != 0) {
-            if (!_paymentsOpen()) revert PaymentsArePaused();
-            BrakeCause cause = brakeCause[r.agent];
-            if (cause != BrakeCause.None) revert AgentIsBraked(cause);
+            _requireOpen(r.agent);
             (uint256 hs, uint256 ds) = _tokens(r.agent);
             if (excess * 1 days > ds) revert OverDailyLimit();
             if (excess * 1 hours > hs) {
@@ -506,14 +517,10 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
         _checkSigner(hashReservation(r), signature, r.agent);
         if (reservationNonceUsed[r.agent][r.nonce]) revert ReservationNonceUsed();
         if (r.expiry <= block.timestamp || r.expiry > block.timestamp + MAX_RESERVATION_TTL) revert BadReservationExpiry();
-        AgentConfig storage cfg = _agents[r.agent];
-        if (cfg.dailyLimit == 0) revert UnknownAgent();
-        if (!isVendorAllowed(r.agent, r.vendor)) revert VendorNotAllowed();
+        AgentConfig storage cfg = _activeFor(r.agent, r.vendor);
         if (r.amount == 0) revert InvalidAmount();
         if (r.amount > cfg.perReceiptMax) revert OverReceiptMax();
-        if (!_paymentsOpen()) revert PaymentsArePaused();
-        BrakeCause cause = brakeCause[r.agent];
-        if (cause != BrakeCause.None) revert AgentIsBraked(cause);
+        _requireOpen(r.agent);
         Hold storage h = _holds[r.agent][r.vendor];
         if (h.amount != 0) {
             if (block.timestamp <= h.expiry) revert ReservationExists();
@@ -640,12 +647,27 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
 
         bool ok;
         // Solidity's contract-existence check can fail before control reaches catch.
-        if (registry.code.length != 0) {
-            try IERC8004Reputation(registry).giveFeedback(agentId, value, 0, "float402", tag, "", "", bytes32(id)) {
-                ok = true;
-            } catch {}
-        }
+        if (registry.code.length != 0) ok = _giveFeedback(registry, agentId, value, tag, bytes32(id), false);
         emit ReputationWritten(vendor, agentId, value, ok);
+    }
+
+    /// @dev F-23 (contract size): the one giveFeedback call site. strict = bubble the registry's revert data byte for byte
+    ///      (rateVendor); otherwise swallow it without copying it (automatic writes never block money).
+    function _giveFeedback(address registry, uint256 agentId, int128 value, string memory tag, bytes32 hash, bool strict)
+        private
+        returns (bool ok)
+    {
+        try IERC8004Reputation(registry).giveFeedback(agentId, value, 0, "float402", tag, "", "", hash) {
+            ok = true;
+        } catch {
+            if (strict) {
+                assembly ("memory-safe") {
+                    let p := mload(0x40)
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+        }
     }
 
     function rateVendor(address vendor, int128 value, string calldata tag) external override onlyOwner {
@@ -655,7 +677,7 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
         if (registry == address(0) || agentId == 0) revert InvalidConfig();
         VendorStats storage stats = _vendorStats[vendor];
         if (stats.paidVolume == 0) revert NoPaymentProof();
-        IERC8004Reputation(registry).giveFeedback(agentId, value, 0, "float402", tag, "", "", stats.lastProof);
+        _giveFeedback(registry, agentId, value, tag, stats.lastProof, true);
         emit ReputationWritten(vendor, agentId, value, true);
     }
 
