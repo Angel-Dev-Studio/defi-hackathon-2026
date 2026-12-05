@@ -1,0 +1,580 @@
+
+== f402-fuji-run keys ==
+C:\Users\Serdar Arif\AppData\Local\Temp\f53-local-icm-9h4Sld\.env.float402: 19 new entries written (secret values are never printed)
+
+Public addresses (what each wallet needs):
+  deployer    0x8db97C7cEcE249c2b98bDC0226Cc4C2A57BF52FC  AVAX for ~26.4 M gas + 410 USDC (faucet claim in 'fund'); on the L1 ~3.9 M gas of PVLT
+  KEEPER      0xC0340b26E3852bAAb473069f83b836cb18d4a55D  AVAX for ~0.58 M gas ('fund' sends it)
+  TERM_VENDOR 0x218Ca22D9688b2c4097d6499De7448465E7A524e  AVAX for ~0.77 M gas ('fund' sends it)
+  AGENT       0x6f0D060ddc3Da7E0a99A8231987A3b5294330A83  nothing (signs receipts only)
+  L1_AGENT    0xaab3303940a9BcdDC996f6f110b610343e6590FB  nothing (the L1 freeze target)
+  SENTINEL    0xecB909F68b9287814C16eF3F3d399922deAA4d86  nothing (a role address)
+  P-256 software approver keys: SETUP 0x9163be4fe8…, CEO 0x9e39fc1ac1…, BACKUP 0xbb80d2d7c1… (public X shown)
+
+== f402-fuji-run deploy --go ==
+local RPC chain IDs verified: C-Chain 1337, L1 161902
+
+APPROVAL 3: deploy the Float402 stack to chain 1337 (about 22.5 M gas, irreversible) WITHOUT the CFO passkey (add-cfo later)
+  $ forge script script/DeployFloat402.s.sol --rpc-url [redacted] --broadcast --slow --no-storage-caching --skip MorphoBuild.sol   (in .\contracts)
+Compiling 130 files with Solc 0.8.39
+Solc 0.8.39 finished in 3.81s
+Compiler run successful with warnings:
+Warning (6335): "error" will be promoted to keyword in the future and will not be allowed as an identifier anymore.
+  --> lib/openzeppelin-contracts/contracts/utils/cryptography/ECDSA.sol:92:29:
+   |
+92 |         (address recovered, RecoverError error, bytes32 errorArg) = tryRecover(hash, signature);
+   |                             ^^^^^^^^^^^^^^^^^^
+
+Warning (6335): "error" will be promoted to keyword in the future and will not be allowed as an identifier anymore.
+   --> lib/openzeppelin-contracts/contracts/utils/cryptography/ECDSA.sol:119:29:
+    |
+119 |         (address recovered, RecoverError error, bytes32 errorArg) = tryRecover(hash, r, vs);
+    |                             ^^^^^^^^^^^^^^^^^^
+
+Warning (6335): "error" will be promoted to keyword in the future and will not be allowed as an identifier anymore.
+   --> lib/openzeppelin-contracts/contracts/utils/cryptography/ECDSA.sol:161:29:
+    |
+161 |         (address recovered, RecoverError error, bytes32 errorArg) = tryRecover(hash, v, r, s);
+    |                             ^^^^^^^^^^^^^^^^^^
+
+Warning (6335): "error" will be promoted to keyword in the future and will not be allowed as an identifier anymore.
+   --> lib/openzeppelin-contracts/contracts/utils/cryptography/ECDSA.sol:169:26:
+    |
+169 |     function _throwError(RecoverError error, bytes32 errorArg) private pure {
+    |                          ^^^^^^^^^^^^^^^^^^
+
+Warning (2018): Function state mutability can be restricted to pure
+   --> script/DeployFloat402.s.sol:475:5:
+    |
+475 |     function _pk(uint256 key) internal view returns (bytes32, bytes32) {
+    |     ^ (Relevant source part starts here and spans across multiple lines).
+
+Warning: EIP-3855 is not supported in one or more of the RPCs used.
+Unsupported Chain IDs: 1337.
+Contracts deployed with a Solidity version equal or higher than 0.8.20 might not work properly.
+For more information, please see https://eips.ethereum.org/EIPS/eip-3855
+Script ran successfully.
+
+== Logs ==
+  USDC 0xB6157727b2989aE46e970B451A289941Ce8B41FA
+  ProofVault 0x4359190563c0F38C84037a28288E01A2b1011Ec8
+  Float402Treasury 0xBD75b85142F3fc0909ae9A2D22B5e7C314DdBbe6
+  Float402Receivables 0xeAE7a0217436BD623B352C5EeBF0FCf8d162b967
+  VendorTreasury 0x461021023ed36eFe6C696374E8e5f4C57f3D0cD0
+  Float402ReceivablePool 0x1678B18a370C65004c8e4e03b6bf4bE76EaDf4F1
+  PasskeyApprover 0x277f722E66e81585272CE53413c487be198BcB85
+  TimelockController 0x58A4706D2Ae016219D0d5D15a612455E94572334
+  Float402ControlReceiver 0xf1db872E6454D553686b088c1Ea3889cF2FE3ABe
+
+## Setting up 1 EVM.
+
+==========================
+
+Chain 1337
+
+Estimated max fee per gas: 2500.000000001 gwei
+Estimated base fee per gas: 0.000000001 gwei
+Estimated max priority fee per gas: 2499.999999999 gwei
+
+Estimated total gas used for script: 36963108
+
+Estimated amount required: 92.407770000036963108 ETH
+
+==========================
+
+
+==========================
+
+ONCHAIN EXECUTION COMPLETE & SUCCESSFUL.
+System.Management.Automation.RemoteException
+Deployed contracts (chain 1337):
+  MockERC20                0xB6157727b2989aE46e970B451A289941Ce8B41FA
+  TestVault                0x4359190563c0F38C84037a28288E01A2b1011Ec8
+  MockReputation           0x5F909f607A29156Dd9Fc43382d09420bba7799A6
+  LocalIdentityRegistry    0xb99441DA4A918604d4ee7D1CB20B362Bd3c12705
+  Float402Treasury         0xBD75b85142F3fc0909ae9A2D22B5e7C314DdBbe6
+  Float402Receivables      0xeAE7a0217436BD623B352C5EeBF0FCf8d162b967
+  Float402Treasury         0x461021023ed36eFe6C696374E8e5f4C57f3D0cD0
+  Float402Receivables      0x643Ff02A04fbEF2A65dE912b8048DDC1B8F3a658
+  Float402ReceivablePool   0x1678B18a370C65004c8e4e03b6bf4bE76EaDf4F1
+  PasskeyApprover          0x277f722E66e81585272CE53413c487be198BcB85
+  Float402ControlReceiver  0xf1db872E6454D553686b088c1Ea3889cF2FE3ABe
+  TimelockController       0x58A4706D2Ae016219D0d5D15a612455E94572334
+
+Transactions saved to: C:\Users\Serdar Arif\AppData\Local\Temp\f53-local-icm-9h4Sld\broadcast\DeployFloat402.s.sol\1337\run-latest.json
+
+Sensitive values saved to: C:\Users\Serdar Arif\AppData\Local\Temp\f53-local-icm-9h4Sld\cache\DeployFloat402.s.sol\1337\run-latest.json
+
+  $ node scripts/float402-deployments.mjs 1337 --rpc [redacted] --l1 C:\Projeler\avalanche-defi-hack\is-F-53\contracts\deployments\local-f53-local-icm-9h4Sld\161902-float402.json --deployment C:\Projeler\avalanche-defi-hack\is-F-53\contracts\deployments\local-f53-local-icm-9h4Sld\1337-float402.json --broadcast C:\Users\Serdar Arif\AppData\Local\Temp\f53-local-icm-9h4Sld\broadcast\DeployFloat402.s.sol\1337\run-latest.json
+note: no L1 governor JSON yet (scripts/f402-fuji-run.mjs l1): receiver.peer() is expected to be unset
+info: approver keys 3; software setup key still registered: true (remove it with the 'harden' step)
+chain 1337: 11 contracts, 39 transactions, 26606763 gas, first block 44
+  MockERC20                0xB6157727b2989aE46e970B451A289941Ce8B41FA  deployTx 0xf33d06cb3199e0313ef7483269c42c4d5aa13204f9d311c9f6c5359f38f6bba2
+  TestVault                0x4359190563c0F38C84037a28288E01A2b1011Ec8  deployTx 0xf75fb4bb7f32daed5ba3abe852cff236d86fdd15018b51ec74903604ccf0f467
+  MockReputation           0x5F909f607A29156Dd9Fc43382d09420bba7799A6  deployTx 0xbf396ece4eb61ec1a739a63f950bff670385e378cb57462df2044accdf9dd244
+  LocalIdentityRegistry    0xb99441da4a918604d4ee7d1cb20b362bd3c12705  deployTx 0x4109531a529817cf91bc4a36ef56b1b1851206589451319c34843e6d4eded354
+  Float402Treasury         0xBD75b85142F3fc0909ae9A2D22B5e7C314DdBbe6  deployTx 0x84ce345ed1496d99753e9f11f8b1e44ca0ea4f3ea28397ed57587c82dcb31be2
+  Float402Receivables      0xeAE7a0217436BD623B352C5EeBF0FCf8d162b967  deployTx 0x84ce345ed1496d99753e9f11f8b1e44ca0ea4f3ea28397ed57587c82dcb31be2
+  VendorTreasury           0x461021023ed36eFe6C696374E8e5f4C57f3D0cD0  deployTx 0xb8515278035160e36ccc6329bb4b398e51602d543764b1b0a15113f55a8fedf1
+  Float402ReceivablePool   0x1678B18a370C65004c8e4e03b6bf4bE76EaDf4F1  deployTx 0x906a1bc6986797fdf52ec6d7fea080eea9066dc2983e81004f0fff29a8f21855
+  PasskeyApprover          0x277f722E66e81585272CE53413c487be198BcB85  deployTx 0x9ac71ae498545917c464b145b5df34297c9bf4dca01d064d85f61f58749b0eb9
+  Float402ControlReceiver  0xf1db872E6454D553686b088c1Ea3889cF2FE3ABe  deployTx 0xad44ed5aad998eed994537a336536edaed8866c81f147304da1f6e861c793286
+  TimelockController       0x58A4706D2Ae016219D0d5D15a612455E94572334  deployTx 0x27166a911fd36b28feddbeb38fe2611d02921ef1265c9030eb3af9d4672314e7
+steps (gas):
+     526226  deploy MockERC20  0xf33d06cb3199e0313ef7483269c42c4d5aa13204f9d311c9f6c5359f38f6bba2
+      68391  MockERC20.mint  0x7f22bde337d152d05afe17fbad60abf931025b472f99bc30d03a64f9f5d75eeb
+    1069177  deploy TestVault  0xf75fb4bb7f32daed5ba3abe852cff236d86fdd15018b51ec74903604ccf0f467
+     451829  deploy MockReputation  0xbf396ece4eb61ec1a739a63f950bff670385e378cb57462df2044accdf9dd244
+     347267  deploy LocalIdentityRegistry  0x4109531a529817cf91bc4a36ef56b1b1851206589451319c34843e6d4eded354
+      76534  0xb99441da4a918604d4ee7d1cb20b362bd3c12705.register  0x4629302442b4529041f0c7c8c42ddada47343ef99c29a7b31506948f8b677329
+    6743214  deploy Float402Treasury  0x84ce345ed1496d99753e9f11f8b1e44ca0ea4f3ea28397ed57587c82dcb31be2
+    6743214  deploy VendorTreasury  0xb8515278035160e36ccc6329bb4b398e51602d543764b1b0a15113f55a8fedf1
+    3761923  deploy Float402ReceivablePool  0x906a1bc6986797fdf52ec6d7fea080eea9066dc2983e81004f0fff29a8f21855
+    2203394  deploy PasskeyApprover  0x9ac71ae498545917c464b145b5df34297c9bf4dca01d064d85f61f58749b0eb9
+     793518  deploy Float402ControlReceiver  0xad44ed5aad998eed994537a336536edaed8866c81f147304da1f6e861c793286
+      70151  Float402Treasury.setRoles  0x581282d93959781396c4031b7be1d29383e58cb1d50d8c68540ef1482e9e37a0
+     164859  Float402Treasury.setAgent  0x2dc48297ada0b507928112026f97a01478b0349e2c4feeb2a5f9c28370ab0482
+      47913  Float402Treasury.setVendor  0xa5bcc61fc89b524c23bdab73ebd47aa14b14697c8126877af92f1fe72ffe6d31
+      48771  Float402Treasury.setAgentVendor  0x0fb53c49d559e127d63f75661edcffa77ef599eb2aa8603563e18a10a024e55c
+      51804  Float402Treasury.setVendorTerms  0x27c233868d2af950535ccfe046a8fe68e409c7b92f231388d9811c61af42badd
+      47913  Float402Treasury.setVendor  0x67fbef90e96f4763178c6940917da002b750b8b59bbaa61175e18d65110bf765
+      48771  Float402Treasury.setAgentVendor  0x8c24ba1081a58a490e14ce5b710606b79ec3f385d643b88195b0d3c5bef53c79
+      71740  Float402Treasury.setVendorTerms  0xaa79696442db0f30fbac226cb0390d9920c696087c733905805dabd20faf9689
+      47258  Float402Treasury.setReputationRegistry  0xd5b83c65ca02181aad43658bcb6b123ad7e04d51befd664e0367712d3b409b5a
+     147723  Float402Treasury.setAgent  0x57b20b09bca4107cc0e8a7e1db7c87edfda07ad8a16a90a2813cfa0ffd9d4669
+      48771  Float402Treasury.setAgentVendor  0x1e0008fd5cda731f121d7007d34a77125bd4249a43e4597efa037d53b399429e
+      47263  Float402Treasury.setControlPlane  0x622996ba670ac3c483e25c96be9be0f223c0b0be7378dfcf539049eca98bb0aa
+      30055  Float402ReceivablePool.setOperator  0x13c1191adb4eb4d7717c24caf359df0fd38da5b1b7db0b617aa4f49b2c32d90f
+      70456  Float402ReceivablePool.setTreasury  0x619b2b134d55a756b40519e22e4e5fcbbe6a9bf9f9ff6dc9177e9dfadad4339f
+      46330  MockERC20.approve  0xf2275f85850706424d0c23dd584bd4bd68f31217c7c32f0b2da5178ff881b1bf
+      66882  Float402Treasury.fund  0x6da8ef0ddeb43fd2bef401f7f2fd73ec07970c4754756a6e86403e441091ab87
+      46318  MockERC20.approve  0x166f37e3ee1c63e4bbde35ff30df7e130721b11a8677e8488ccfd13dfea86f05
+     124136  Float402ReceivablePool.deposit  0x25135fb15ff41b482848165d2b3d8c1ea32ee2c689c84a616e7a37a725255cd4
+      28802  Float402Treasury.transferOwnership  0x76a069d1b30e7e66cf970d953dd4c51e5289f9dfd95ccb9eaad4128f9ce6661e
+     199235  approver.execute(addKey)  0x63a168cef70927565863a03cb686a5efab5fded3bf2d20bb600d99addcc80d26
+     182123  approver.execute(addKey)  0xe643e446036fd38b40670a997bbb8c8aba5b0c67ca548da1479b03b8bf8152dc
+     134388  approver.execute(setOperational)  0x471a7c0cb1e1f9fe575862d1992ccd3b9fc04293605559972a4dc7b55c62e737
+    1609588  deploy TimelockController  0x27166a911fd36b28feddbeb38fe2611d02921ef1265c9030eb3af9d4672314e7
+     133593  approver.execute(setTargetAllowed)  0x0f6e93d81d73ca3fc55769502a567acacf7a16cd88e0c85ac3da87f5122d3935
+     133593  approver.execute(setTargetAllowed)  0x4dd43ca3d7714ce9c332e18a886d676325db852a4dd6ac2ef86d26f99c2bf152
+      28733  Float402ReceivablePool.transferOwnership  0x24300c2efdcb87ff80b5414e3ed3cffaa4ba078d5e0627de2b3c611e44205849
+     116159  approver.execute(setThresholds)  0x3bfb9fe841409eee12fc5c0b54d5afe247b30f8f3763fa78694ed810bf3e8ccb
+      28748  Float402Treasury.transferProtocol  0x80b0cb7ff34f2bbfa34934091be93cab670bf580798b705a62c30022ff12218c
+ok   pool.owner() == timelock  (got 0x58A4706D2Ae016219D0d5D15a612455E94572334, want 0x58A4706D2Ae016219D0d5D15a612455E94572334)
+ok   treasury.owner() == approver  (got 0x277f722E66e81585272CE53413c487be198BcB85, want 0x277f722E66e81585272CE53413c487be198BcB85)
+ok   vendorTreasury.owner() == deployer  (got 0x8db97C7cEcE249c2b98bDC0226Cc4C2A57BF52FC, want 0x8db97C7cEcE249c2b98bDC0226Cc4C2A57BF52FC)
+ok   timelock.getMinDelay()  (got 120, want 120)
+ok   approver is PROPOSER  (got true, want true)
+ok   approver is CANCELLER  (got true, want true)
+ok   executor is open (address(0))  (got true, want true)
+ok   deployer is NOT timelock admin  (got false, want false)
+ok   approver is NOT timelock admin  (got false, want false)
+ok   approver.opThreshold()  (got 1, want 1)
+ok   approver.critThreshold()  (got 2, want 2)
+ok   approver.isTargetAllowed(timelock)  (got true, want true)
+ok   treasury.operator() == keeper  (got 0xC0340b26E3852bAAb473069f83b836cb18d4a55D, want 0xC0340b26E3852bAAb473069f83b836cb18d4a55D)
+ok   treasury.sentinel() == sentinel  (got 0xecB909F68b9287814C16eF3F3d399922deAA4d86, want 0xecB909F68b9287814C16eF3F3d399922deAA4d86)
+ok   pool.operator() == keeper  (got 0xC0340b26E3852bAAb473069f83b836cb18d4a55D, want 0xC0340b26E3852bAAb473069f83b836cb18d4a55D)
+ok   pool.treasuryAllowed(treasury)  (got true, want true)
+ok   pool seed: totalAssets() >= seed  (got true, want true)
+ok   treasury.floatBalance() > 0  (got true, want true)
+ok   treasury.receivables() == receivables  (got 0xeAE7a0217436BD623B352C5EeBF0FCf8d162b967, want 0xeAE7a0217436BD623B352C5EeBF0FCf8d162b967)
+ok   approver.keyCount() >= critThreshold + 1 (one key may be lost)  (got true, want true)
+ok   treasury.controlPlane() == receiver  (got 0xf1db872E6454D553686b088c1Ea3889cF2FE3ABe, want 0xf1db872E6454D553686b088c1Ea3889cF2FE3ABe)
+ok   receiver.treasury() == treasury  (got 0xBD75b85142F3fc0909ae9A2D22B5e7C314DdBbe6, want 0xBD75b85142F3fc0909ae9A2D22B5e7C314DdBbe6)
+ok   receiver.owner() == approver  (got 0x277f722E66e81585272CE53413c487be198BcB85, want 0x277f722E66e81585272CE53413c487be198BcB85)
+ok   receiver.teleporter() == Teleporter  (got 0x253b2784c75e510dD0fF1da844684a1aC0aa5fcf, want 0x253b2784c75e510dD0fF1da844684a1aC0aa5fcf)
+ok   approver.isTargetAllowed(receiver)  (got true, want true)
+ok   L1-demo agent is active (dailyLimit > 0)  (got true, want true)
+ok   treasury.protocol() == approver (fee / term unit = 2 passkeys)  (got 0x277f722E66e81585272CE53413c487be198BcB85, want 0x277f722E66e81585272CE53413c487be198BcB85)
+ok   approver.isOperational(treasury, setAgent) == false (limit change = 2 passkey(s))  (got false, want false)
+ok   treasury.feeBps()  (got 0, want 0)
+ok   treasury.termUnit() (seconds per term day)  (got 86400, want 86400)
+ok   pool.protocolShareBps()  (got 0, want 0)
+
+== f402-fuji-run l1 --go --icm-wait ==
+local RPC chain IDs verified: C-Chain 1337, L1 161902
+  C-Chain: Teleporter.initializeBlockchainID tx 0x85c81fd49f660b7fb89374aeb7ea86cade23cc162f48652205a12c1ad074b30d
+  L1: Teleporter.initializeBlockchainID tx 0x899b3b14e0971d8ae41aa7151b923299675f3ca9b2db0bf14b1af5356873f35e
+C-Chain blockchainID 0x0a19dff4513d7c6dae8a199295fa48ec5c07b6b8cd4ca169cec4c930bb024060 (Teleporter.blockchainID() == Warp.getBlockchainID())
+L1 blockchainID      0x3ef1d868dac7ecf898370912ff4b686957d34c64b87075216adbfd9f6d169a3e (Teleporter.blockchainID() == Warp.getBlockchainID())
+
+plan: [L1] deploy governor #2 (peer = receiver)  [C-Chain] receiver.setPeer via 2 approvals  [L1] passkey-signed freeze order  [relay] wait for automatic delivery
+  freeze target: the L1-demo agent 0xaab3303940a9BcdDC996f6f110b610343e6590FB (never the main demo agent 0x6f0D060ddc3Da7E0a99A8231987A3b5294330A83)
+
+APPROVAL 5: L1 control plane: governor #2, receiver.setPeer, and passkey-signed freeze order (local transactions)
+  $ forge script script/Float402L1.s.sol --sig deployGovernor() --rpc-url [redacted] --broadcast --no-storage-caching --skip MorphoBuild.sol   (in .\contracts)
+Compiling 1 files with Solc 0.8.39
+Solc 0.8.39 finished in 858.39ms
+Compiler run successful!
+Script ran successfully.
+
+== Logs ==
+  PasskeyPolicyGovernor 0xA4cD3b0Eb6E5Ab5d8CE4065BcCD70040ADAB1F00
+  peer (Float402ControlReceiver on C-Chain) 0xf1db872E6454D553686b088c1Ea3889cF2FE3ABe
+
+## Setting up 1 EVM.
+
+==========================
+
+Chain 161902
+
+Estimated max fee per gas: 2525 gwei
+Estimated base fee per gas: 25 gwei
+Estimated max priority fee per gas: 2475 gwei
+
+Estimated total gas used for script: 2231397
+
+Estimated amount required: 5.634277425 ETH
+
+==========================
+
+
+==========================
+
+ONCHAIN EXECUTION COMPLETE & SUCCESSFUL.
+System.Management.Automation.RemoteException
+Deployed contracts (chain 161902):
+  PasskeyPolicyGovernor  0xA4cD3b0Eb6E5Ab5d8CE4065BcCD70040ADAB1F00
+
+Transactions saved to: C:/Users/Serdar Arif/AppData/Local/Temp/f53-local-icm-9h4Sld/broadcast\Float402L1.s.sol\161902\deployGovernor-latest.json
+
+Sensitive values saved to: C:/Users/Serdar Arif/AppData/Local/Temp/f53-local-icm-9h4Sld/cache\Float402L1.s.sol\161902\deployGovernor-latest.json
+
+  governor #2 0xA4cD3b0Eb6E5Ab5d8CE4065BcCD70040ADAB1F00 deployTx 0x9957343ed94d1487cc545fac292337a9fe5a8a5af2be8a524fe93d49f2ddee28
+  $ node --experimental-strip-types demo/driver.ts --deployment C:\Projeler\avalanche-defi-hack\is-F-53\contracts\deployments\local-f53-local-icm-9h4Sld\1337-float402.json --rpc [redacted] --phases wire-l1 --l1-deployment C:\Projeler\avalanche-defi-hack\is-F-53\contracts\deployments\local-f53-local-icm-9h4Sld\161902-float402.json --log C:\Projeler\avalanche-defi-hack\is-F-53\contracts\deployments\local-f53-local-icm-9h4Sld\1337-float402-demo.json --append-log   (in .\x402)
+Float402 demo driver · chain 1337 · phases: wire-l1
+  treasury 0xBD75b85142F3fc0909ae9A2D22B5e7C314DdBbe6
+  pool 0x1678B18a370C65004c8e4e03b6bf4bE76EaDf4F1
+  approver 0x277f722E66e81585272CE53413c487be198BcB85
+  timelock 0x58A4706D2Ae016219D0d5D15a612455E94572334
+  control-plane receiver 0xf1db872E6454D553686b088c1Ea3889cF2FE3ABe
+
+== wire-l1: point the K-06 control-plane receiver at the L1 governor (critical: two approvals)
+    approvals by: setup + CEO (software P-256 keys)
+    tx 0xbb99ef051503904e33e0a4f5b7f6e99fb08cf921d0e162df30973e0e40dd42ff  gas 109057  approver.execute(receiver.setPeer(L1, governor)) (passkey approval 1/2)
+    tx 0xc55d6153eaee45d9d1f7ea15348026b7e9d4b8ec3f5376610e2df811e4ad0144  gas 406563  approver.execute(receiver.setPeer(L1, governor)) (passkey approval 2/2)
+      PeerSet: L1 0x3ef1d868dac7ecf898370912ff4b686957d34c64b87075216adbfd9f6d169a3e governor 0xA4cD3b0Eb6E5Ab5d8CE4065BcCD70040ADAB1F00
+
+2 transactions recorded.
+step log: C:\Projeler\avalanche-defi-hack\is-F-53\contracts\deployments\local-f53-local-icm-9h4Sld\1337-float402-demo.json
+  $ forge script script/Float402L1.s.sol --sig freezeCalldata() --rpc-url [redacted] --no-storage-caching --skip MorphoBuild.sol   (in .\contracts)
+No files changed, compilation skipped
+Script ran successfully.
+
+== Logs ==
+  order nonce 0
+  frozen agent 0xaab3303940a9BcdDC996f6f110b610343e6590FB
+  target (receiver) 0xf1db872E6454D553686b088c1Ea3889cF2FE3ABe
+  actionHash
+  0x368c354cb661cfa5789da703c13f730904f4ab98e33805cb8fbdc7baa0fe4731
+  submit calldata bytes 740
+  prepared: submit(receiver, BRAKE(L1-demo agent), passkey assertion) for nonce 0, actionHash 0x368c354cb661cfa5789da703c13f730904f4ab98e33805cb8fbdc7baa0fe4731, 740 bytes of calldata (.\contracts\deployments\local-f53-local-icm-9h4Sld\161902-float402-freeze.json)
+  eth_estimateGas on chain 161902 (read-only, from the deployer): 210440 gas -> gas limit 273572
+    sent 0x0cb3d6cbc4e7122f6836c71703461481e8e6393f66a33c1bf72363c930d5e375 (gas limit 273572); waiting for the receipt
+
+  L1 order 0x0cb3d6cbc4e7122f6836c71703461481e8e6393f66a33c1bf72363c930d5e375
+    receipt status 0x1 · eth_chainId 0x2786e (161902) · block 11
+    PolicyOrderSent from governor 0xA4cD3b0Eb6E5Ab5d8CE4065BcCD70040ADAB1F00: nonce 0, target 0xf1db872E6454D553686b088c1Ea3889cF2FE3ABe (receiver), messageId 0x51513429e8685dc0ee60c2723f790c2a2d10a30e322bfdbcaeafd226002aff4f · topic0 0x08be9de20919d5de143a4e68a87e6d89c0d770fd39682d4e85cc3eddfdca307c
+    governor nonce 0 -> 1
+    Teleporter SendCrossChainMessage: messageID 0x51513429e8685dc0ee60c2723f790c2a2d10a30e322bfdbcaeafd226002aff4f, destination 0x0a19dff4513d7c6dae8a199295fa48ec5c07b6b8cd4ca169cec4c930bb024060
+    verified by RPC: ok
+
+  Waiting up to 120 s for receiver.orderApplied(0) and the real ICM relayer
+System.Management.Automation.RemoteException
+STOP: ICM delivery timed out: orderApplied(0) is false for message 0x51513429e8685dc0ee60c2723f790c2a2d10a30e322bfdbcaeafd226002aff4f
+l1 failed (exit 1)
+
+== Independent local RPC checks (2026-12-05 14:18:08 +03:00) ==
+Negative check: wrong sender 0x8db97C7cEcE249c2b98bDC0226Cc4C2A57BF52FC reverted with NotTeleporter() during eth_call.
+Receiver orderApplied(0) = false; treasury brakeCause(0xaab3303940a9BcdDC996f6f110b610343e6590FB) = 0; matching Teleporter ReceiveCrossChainMessage events = 0
+Node 9650: avalanchego/1.14.0
+Node 9654: avalanchego/1.14.0
+ICM relayer default health endpoint: ECONNREFUSED
+
+== Retry with the local runner (2026-12-05 14:18:41 +03:00) ==
+
+== f402-fuji-run keys ==
+C:\Users\Serdar Arif\AppData\Local\Temp\f53-local-icm-WkA8Fe\.env.float402: 19 new entries written (secret values are never printed)
+
+Public addresses (what each wallet needs):
+  deployer    0x8db97C7cEcE249c2b98bDC0226Cc4C2A57BF52FC  AVAX for ~26.4 M gas + 410 USDC (faucet claim in 'fund'); on the L1 ~3.9 M gas of PVLT
+  KEEPER      0x9a9875343C0747e2E306e0D9e40846AFB06F707C  AVAX for ~0.58 M gas ('fund' sends it)
+  TERM_VENDOR 0xa90bB1a036990fDAfB0Bcc711bBbE87D477d46BA  AVAX for ~0.77 M gas ('fund' sends it)
+  AGENT       0x035db9CfF6E58DEEE2D34C321E40d46F1F4FC805  nothing (signs receipts only)
+  L1_AGENT    0x0C821d8d70a5cE96197d36cB7C1aC5C86e325843  nothing (the L1 freeze target)
+  SENTINEL    0x5acA808975c7F9E6F2C86394Cc134001C2E4b14d  nothing (a role address)
+  P-256 software approver keys: SETUP 0xa5a568228a…, CEO 0xcb2edd986f…, BACKUP 0xb063dcf972… (public X shown)
+
+== f402-fuji-run deploy --go ==
+local RPC chain IDs verified: C-Chain 1337, L1 161902
+
+APPROVAL 3: deploy the Float402 stack to chain 1337 (about 22.5 M gas, irreversible) WITHOUT the CFO passkey (add-cfo later)
+  $ forge script script/DeployFloat402.s.sol --rpc-url [redacted] --broadcast --slow --no-storage-caching --skip MorphoBuild.sol   (in .\contracts)
+Compiling 130 files with Solc 0.8.39
+Solc 0.8.39 finished in 3.04s
+Compiler run successful with warnings:
+Warning (6335): "error" will be promoted to keyword in the future and will not be allowed as an identifier anymore.
+  --> lib/openzeppelin-contracts/contracts/utils/cryptography/ECDSA.sol:92:29:
+   |
+92 |         (address recovered, RecoverError error, bytes32 errorArg) = tryRecover(hash, signature);
+   |                             ^^^^^^^^^^^^^^^^^^
+
+Warning (6335): "error" will be promoted to keyword in the future and will not be allowed as an identifier anymore.
+   --> lib/openzeppelin-contracts/contracts/utils/cryptography/ECDSA.sol:119:29:
+    |
+119 |         (address recovered, RecoverError error, bytes32 errorArg) = tryRecover(hash, r, vs);
+    |                             ^^^^^^^^^^^^^^^^^^
+
+Warning (6335): "error" will be promoted to keyword in the future and will not be allowed as an identifier anymore.
+   --> lib/openzeppelin-contracts/contracts/utils/cryptography/ECDSA.sol:161:29:
+    |
+161 |         (address recovered, RecoverError error, bytes32 errorArg) = tryRecover(hash, v, r, s);
+    |                             ^^^^^^^^^^^^^^^^^^
+
+Warning (6335): "error" will be promoted to keyword in the future and will not be allowed as an identifier anymore.
+   --> lib/openzeppelin-contracts/contracts/utils/cryptography/ECDSA.sol:169:26:
+    |
+169 |     function _throwError(RecoverError error, bytes32 errorArg) private pure {
+    |                          ^^^^^^^^^^^^^^^^^^
+
+Warning (2018): Function state mutability can be restricted to pure
+   --> script/DeployFloat402.s.sol:475:5:
+    |
+475 |     function _pk(uint256 key) internal view returns (bytes32, bytes32) {
+    |     ^ (Relevant source part starts here and spans across multiple lines).
+
+Warning: EIP-3855 is not supported in one or more of the RPCs used.
+Unsupported Chain IDs: 1337.
+Contracts deployed with a Solidity version equal or higher than 0.8.20 might not work properly.
+For more information, please see https://eips.ethereum.org/EIPS/eip-3855
+Script ran successfully.
+
+== Logs ==
+  USDC 0x9E1222D98DBc740bbD406b5945084D363888CeA0
+  ProofVault 0x5b190A85fb41D7C1d173a4501f12b81c28F59824
+  Float402Treasury 0x68adE62397958E78A728313D27d3B1227Abf93d3
+  Float402Receivables 0xb0F1c8229b9F4393F4Eb167CA52efe6457C8A766
+  VendorTreasury 0x0D6F31D23704631417D8C55360aF2D493A578BF2
+  Float402ReceivablePool 0x5E000BDA2743b2c91469599B91e75646a50E9f57
+  PasskeyApprover 0x801C5d750fbd981453bc9458648b7FB59B2cB2A3
+  TimelockController 0xD8E8a85468cAA94c4d9cEfb3C55Fb1328219Fc2D
+  Float402ControlReceiver 0x51156f3A4D6Bc3055b0090E21eDEBB9D5FACC6fc
+
+## Setting up 1 EVM.
+
+==========================
+
+Chain 1337
+
+Estimated max fee per gas: 2500.000000001 gwei
+Estimated base fee per gas: 0.000000001 gwei
+Estimated max priority fee per gas: 2499.999999999 gwei
+
+Estimated total gas used for script: 36954507
+
+Estimated amount required: 92.386267500036954507 ETH
+
+==========================
+
+
+==========================
+
+ONCHAIN EXECUTION COMPLETE & SUCCESSFUL.
+System.Management.Automation.RemoteException
+Deployed contracts (chain 1337):
+  MockERC20                0x9E1222D98DBc740bbD406b5945084D363888CeA0
+  TestVault                0x5b190A85fb41D7C1d173a4501f12b81c28F59824
+  MockReputation           0x724820e539ae50f5fe7434fc9a6Cd2B17F832D31
+  LocalIdentityRegistry    0x1AA001Cd20F35F3F4EF1A945053CeE4Acc24aDb4
+  Float402Treasury         0x68adE62397958E78A728313D27d3B1227Abf93d3
+  Float402Receivables      0xb0F1c8229b9F4393F4Eb167CA52efe6457C8A766
+  Float402Treasury         0x0D6F31D23704631417D8C55360aF2D493A578BF2
+  Float402Receivables      0xa0E3842dB066538ea0d5a29dbD9C07d2b1C64D93
+  Float402ReceivablePool   0x5E000BDA2743b2c91469599B91e75646a50E9f57
+  PasskeyApprover          0x801C5d750fbd981453bc9458648b7FB59B2cB2A3
+  Float402ControlReceiver  0x51156f3A4D6Bc3055b0090E21eDEBB9D5FACC6fc
+  TimelockController       0xD8E8a85468cAA94c4d9cEfb3C55Fb1328219Fc2D
+
+Transactions saved to: C:\Users\Serdar Arif\AppData\Local\Temp\f53-local-icm-WkA8Fe\broadcast\DeployFloat402.s.sol\1337\run-latest.json
+
+Sensitive values saved to: C:\Users\Serdar Arif\AppData\Local\Temp\f53-local-icm-WkA8Fe\cache\DeployFloat402.s.sol\1337\run-latest.json
+
+  $ node scripts/float402-deployments.mjs 1337 --rpc [redacted] --l1 C:\Projeler\avalanche-defi-hack\is-F-53\contracts\deployments\local-f53-local-icm-WkA8Fe\161902-float402.json --deployment C:\Projeler\avalanche-defi-hack\is-F-53\contracts\deployments\local-f53-local-icm-WkA8Fe\1337-float402.json --broadcast C:\Users\Serdar Arif\AppData\Local\Temp\f53-local-icm-WkA8Fe\broadcast\DeployFloat402.s.sol\1337\run-latest.json
+note: no L1 governor JSON yet (scripts/f402-fuji-run.mjs l1): receiver.peer() is expected to be unset
+info: approver keys 3; software setup key still registered: true (remove it with the 'harden' step)
+chain 1337: 11 contracts, 39 transactions, 26606751 gas, first block 86
+  MockERC20                0x9E1222D98DBc740bbD406b5945084D363888CeA0  deployTx 0x1533114969541e42457ec5945c542e170fad99255bcda333b39c0fa959a539f8
+  TestVault                0x5b190A85fb41D7C1d173a4501f12b81c28F59824  deployTx 0x0023902d8df89115951a3d0d8493a0039757c014d98b352edd87b313009649c5
+  MockReputation           0x724820e539ae50f5fe7434fc9a6Cd2B17F832D31  deployTx 0x6553d88e02e2e84c9cdbf840ebccec0a11a3b0fa4994751a94b3628d8b19ccac
+  LocalIdentityRegistry    0x1aa001cd20f35f3f4ef1a945053cee4acc24adb4  deployTx 0x317739c1f7f56d235d63064698594cb267359222db5dddb3f96a3588f65b6ff8
+  Float402Treasury         0x68adE62397958E78A728313D27d3B1227Abf93d3  deployTx 0x9e397bb79ae9b1660482624356450a3d368b5b1b22052e1d05436e7161bad0de
+  Float402Receivables      0xb0F1c8229b9F4393F4Eb167CA52efe6457C8A766  deployTx 0x9e397bb79ae9b1660482624356450a3d368b5b1b22052e1d05436e7161bad0de
+  VendorTreasury           0x0D6F31D23704631417D8C55360aF2D493A578BF2  deployTx 0x4aef2e884f83931bb6c3c8bb36f7c2bf6b06e686523100d82732bfedcd80c6da
+  Float402ReceivablePool   0x5E000BDA2743b2c91469599B91e75646a50E9f57  deployTx 0xd1d70af9493dd336bf219f2bc13aa48f08e58f55b0f7ee272a43ed3d9d01aa37
+  PasskeyApprover          0x801C5d750fbd981453bc9458648b7FB59B2cB2A3  deployTx 0xd6474befd3a47d080619eae0507c423a0c522585d311ff43918c640d8e102363
+  Float402ControlReceiver  0x51156f3A4D6Bc3055b0090E21eDEBB9D5FACC6fc  deployTx 0xdef323c9907a105dd07ce1555769d7603776c54cc6c91dcb6fcfbfb2fb5e9691
+  TimelockController       0xD8E8a85468cAA94c4d9cEfb3C55Fb1328219Fc2D  deployTx 0xcc7dc2729acd84ffab4d86b1ea53f8901a0243cfb11df1f39ba4d2284610181e
+steps (gas):
+     526226  deploy MockERC20  0x1533114969541e42457ec5945c542e170fad99255bcda333b39c0fa959a539f8
+      68391  MockERC20.mint  0x82034f6f469599a08d8c74c10e682bbdb0f9fa57a486a6aa33030c0f637267cd
+    1069177  deploy TestVault  0x0023902d8df89115951a3d0d8493a0039757c014d98b352edd87b313009649c5
+     451829  deploy MockReputation  0x6553d88e02e2e84c9cdbf840ebccec0a11a3b0fa4994751a94b3628d8b19ccac
+     347267  deploy LocalIdentityRegistry  0x317739c1f7f56d235d63064698594cb267359222db5dddb3f96a3588f65b6ff8
+      76534  0x1aa001cd20f35f3f4ef1a945053cee4acc24adb4.register  0x3664f07f5c7a7c7cb336bf33813b8e7ea08758ee938a0b67506cb3dc6c3c0519
+    6743214  deploy Float402Treasury  0x9e397bb79ae9b1660482624356450a3d368b5b1b22052e1d05436e7161bad0de
+    6743214  deploy VendorTreasury  0x4aef2e884f83931bb6c3c8bb36f7c2bf6b06e686523100d82732bfedcd80c6da
+    3761923  deploy Float402ReceivablePool  0xd1d70af9493dd336bf219f2bc13aa48f08e58f55b0f7ee272a43ed3d9d01aa37
+    2203394  deploy PasskeyApprover  0xd6474befd3a47d080619eae0507c423a0c522585d311ff43918c640d8e102363
+     793518  deploy Float402ControlReceiver  0xdef323c9907a105dd07ce1555769d7603776c54cc6c91dcb6fcfbfb2fb5e9691
+      70151  Float402Treasury.setRoles  0x214af6bb1ccee11064d0a65829439a6a65b6d9fe5feebd95f1752a171ab4b357
+     164859  Float402Treasury.setAgent  0x61a2c22cdacf5660086c4729a7c57fa6e1590ebdc1fae994fe60ec5ccafa0c9e
+      47913  Float402Treasury.setVendor  0x4268f61d42b6cf8fb6806be9d85c48c2ac1cda19892dbf66e504cdb5a6acbf36
+      48771  Float402Treasury.setAgentVendor  0xd2259f06ee59b9810fba023de9c076f130cebe5257282bc2c868f1f115504a0a
+      51804  Float402Treasury.setVendorTerms  0x1f2c81a5b2e4d67cb095ecf43168d4f9b99d0840cda3b4c415d3e2ba31435edd
+      47913  Float402Treasury.setVendor  0x24ef023c504080d88a93501a87f4644098e8ff7be1cf9473896dc5dc15d47ebe
+      48771  Float402Treasury.setAgentVendor  0xd74afd6b3d6930720fc633dfb0b98cfed927f31cbb059095510a66f143260f8d
+      71740  Float402Treasury.setVendorTerms  0xa76cdce67ea402269f340e7d2ded54876ebb2687365f6c115da20828a58574c7
+      47258  Float402Treasury.setReputationRegistry  0xe944da59bc8f41b7b8db1fe7f003351d86f126e4eb0e4cf9462ce18435618ec8
+     147723  Float402Treasury.setAgent  0x02191052fa1703702553735d5f70b4e8890b758aa53f3d77b5b25738683f7c1e
+      48771  Float402Treasury.setAgentVendor  0x6ca82d71d4eb204da7b47af79247295794cb89c1742c00842f2cae0d40f7e19c
+      47251  Float402Treasury.setControlPlane  0xa5bf4429a12d55e0d24b5be67ce7c3929ec3ca6974d49344caac95dd2dac0f28
+      30055  Float402ReceivablePool.setOperator  0x2d954c6221d974793dddd313724642e01d9ab760ada2811b5de0d422f007e09d
+      70456  Float402ReceivablePool.setTreasury  0x08ed8a2afe04ebef555f5e370744b0bfc5bc9210fbb308331fe756eb551fb4e8
+      46330  MockERC20.approve  0xf0c34935a8868fa1dfda655d032e7c58110f3939a66573a45a51103a3bd6edea
+      66882  Float402Treasury.fund  0xa0883a1dec2561b5c9f0dd15aba2c34c38c0528ab789196fdaf9ebd7d8211f88
+      46318  MockERC20.approve  0xd918d48005236e1e00a4ac8dc3de394ff3246c8582a7c62346feb01ed9a3a388
+     124136  Float402ReceivablePool.deposit  0xd6addb0c98a1ac2aca69b05ebc4863abc0d202e5da6c67fd172e904b5d82ee6d
+      28802  Float402Treasury.transferOwnership  0xf9c1e411e10fd301cd2ccaaf163e5d86406f354bbe8ecbb3106fc72578fa4c18
+     199247  approver.execute(addKey)  0x89481ff1a108230873ab166df9f15a2d595a48ccc8a33580e6cc882403d61dda
+     182147  approver.execute(addKey)  0x0a7a68cb3d57c2a02c1b412e5ef7d723686a7b72b021f19903017a39bde7e14d
+     134376  approver.execute(setOperational)  0xd6622df93785860721f7070508a0601d9498724b3bd2bf0abeccaec506d499cc
+    1609588  deploy TimelockController  0xcc7dc2729acd84ffab4d86b1ea53f8901a0243cfb11df1f39ba4d2284610181e
+     133581  approver.execute(setTargetAllowed)  0x9f54c45f662418bfcc16143596fffceb052e642d7a6d19c4157b9630e3784e9e
+     133581  approver.execute(setTargetAllowed)  0x97d64a516b178edcc0d043bdad76c9e88bc62febc773a9ac9ed41496cda7327e
+      28733  Float402ReceivablePool.transferOwnership  0x7f6fa9d31aedc7dc7531b2c1e56c18f6d6b5cab28dcfac67be46a745e3590c29
+     116159  approver.execute(setThresholds)  0x36e9d8a0f382c3a8d561f304634d039822c687bc012cab3cf7e86b4d0df8c899
+      28748  Float402Treasury.transferProtocol  0x7027f011b519445c43072400a6e244037bc652f90257d9e10cf9c5a9a73810eb
+ok   pool.owner() == timelock  (got 0xD8E8a85468cAA94c4d9cEfb3C55Fb1328219Fc2D, want 0xD8E8a85468cAA94c4d9cEfb3C55Fb1328219Fc2D)
+ok   treasury.owner() == approver  (got 0x801C5d750fbd981453bc9458648b7FB59B2cB2A3, want 0x801C5d750fbd981453bc9458648b7FB59B2cB2A3)
+ok   vendorTreasury.owner() == deployer  (got 0x8db97C7cEcE249c2b98bDC0226Cc4C2A57BF52FC, want 0x8db97C7cEcE249c2b98bDC0226Cc4C2A57BF52FC)
+ok   timelock.getMinDelay()  (got 120, want 120)
+ok   approver is PROPOSER  (got true, want true)
+ok   approver is CANCELLER  (got true, want true)
+ok   executor is open (address(0))  (got true, want true)
+ok   deployer is NOT timelock admin  (got false, want false)
+ok   approver is NOT timelock admin  (got false, want false)
+ok   approver.opThreshold()  (got 1, want 1)
+ok   approver.critThreshold()  (got 2, want 2)
+ok   approver.isTargetAllowed(timelock)  (got true, want true)
+ok   treasury.operator() == keeper  (got 0x9a9875343C0747e2E306e0D9e40846AFB06F707C, want 0x9a9875343C0747e2E306e0D9e40846AFB06F707C)
+ok   treasury.sentinel() == sentinel  (got 0x5acA808975c7F9E6F2C86394Cc134001C2E4b14d, want 0x5acA808975c7F9E6F2C86394Cc134001C2E4b14d)
+ok   pool.operator() == keeper  (got 0x9a9875343C0747e2E306e0D9e40846AFB06F707C, want 0x9a9875343C0747e2E306e0D9e40846AFB06F707C)
+ok   pool.treasuryAllowed(treasury)  (got true, want true)
+ok   pool seed: totalAssets() >= seed  (got true, want true)
+ok   treasury.floatBalance() > 0  (got true, want true)
+ok   treasury.receivables() == receivables  (got 0xb0F1c8229b9F4393F4Eb167CA52efe6457C8A766, want 0xb0F1c8229b9F4393F4Eb167CA52efe6457C8A766)
+ok   approver.keyCount() >= critThreshold + 1 (one key may be lost)  (got true, want true)
+ok   treasury.controlPlane() == receiver  (got 0x51156f3A4D6Bc3055b0090E21eDEBB9D5FACC6fc, want 0x51156f3A4D6Bc3055b0090E21eDEBB9D5FACC6fc)
+ok   receiver.treasury() == treasury  (got 0x68adE62397958E78A728313D27d3B1227Abf93d3, want 0x68adE62397958E78A728313D27d3B1227Abf93d3)
+ok   receiver.owner() == approver  (got 0x801C5d750fbd981453bc9458648b7FB59B2cB2A3, want 0x801C5d750fbd981453bc9458648b7FB59B2cB2A3)
+ok   receiver.teleporter() == Teleporter  (got 0x253b2784c75e510dD0fF1da844684a1aC0aa5fcf, want 0x253b2784c75e510dD0fF1da844684a1aC0aa5fcf)
+ok   approver.isTargetAllowed(receiver)  (got true, want true)
+ok   L1-demo agent is active (dailyLimit > 0)  (got true, want true)
+ok   treasury.protocol() == approver (fee / term unit = 2 passkeys)  (got 0x801C5d750fbd981453bc9458648b7FB59B2cB2A3, want 0x801C5d750fbd981453bc9458648b7FB59B2cB2A3)
+ok   approver.isOperational(treasury, setAgent) == false (limit change = 2 passkey(s))  (got false, want false)
+ok   treasury.feeBps()  (got 0, want 0)
+ok   treasury.termUnit() (seconds per term day)  (got 86400, want 86400)
+ok   pool.protocolShareBps()  (got 0, want 0)
+
+== f402-fuji-run l1 --go --icm-wait ==
+local RPC chain IDs verified: C-Chain 1337, L1 161902
+C-Chain blockchainID 0x0a19dff4513d7c6dae8a199295fa48ec5c07b6b8cd4ca169cec4c930bb024060 (Teleporter.blockchainID() == Warp.getBlockchainID())
+L1 blockchainID      0x3ef1d868dac7ecf898370912ff4b686957d34c64b87075216adbfd9f6d169a3e (Teleporter.blockchainID() == Warp.getBlockchainID())
+
+plan: [L1] deploy governor #2 (peer = receiver)  [C-Chain] receiver.setPeer via 2 approvals  [L1] passkey-signed freeze order  [relay] wait for automatic delivery
+  freeze target: the L1-demo agent 0x0C821d8d70a5cE96197d36cB7C1aC5C86e325843 (never the main demo agent 0x035db9CfF6E58DEEE2D34C321E40d46F1F4FC805)
+
+APPROVAL 5: L1 control plane: governor #2, receiver.setPeer, and passkey-signed freeze order (local transactions)
+  $ forge script script/Float402L1.s.sol --sig deployGovernor() --rpc-url [redacted] --broadcast --no-storage-caching --skip MorphoBuild.sol   (in .\contracts)
+Compiling 1 files with Solc 0.8.39
+Solc 0.8.39 finished in 871.80ms
+Compiler run successful!
+Script ran successfully.
+
+== Logs ==
+  PasskeyPolicyGovernor 0x95CA0a568236fC7413Cd2b794A7da24422c2BBb6
+  peer (Float402ControlReceiver on C-Chain) 0x51156f3A4D6Bc3055b0090E21eDEBB9D5FACC6fc
+
+## Setting up 1 EVM.
+
+==========================
+
+Chain 161902
+
+Estimated max fee per gas: 2525 gwei
+Estimated base fee per gas: 25 gwei
+Estimated max priority fee per gas: 2475 gwei
+
+Estimated total gas used for script: 2231380
+
+Estimated amount required: 5.6342345 ETH
+
+==========================
+
+
+==========================
+
+ONCHAIN EXECUTION COMPLETE & SUCCESSFUL.
+System.Management.Automation.RemoteException
+Deployed contracts (chain 161902):
+  PasskeyPolicyGovernor  0x95CA0a568236fC7413Cd2b794A7da24422c2BBb6
+
+Transactions saved to: C:/Users/Serdar Arif/AppData/Local/Temp/f53-local-icm-WkA8Fe/broadcast\Float402L1.s.sol\161902\deployGovernor-latest.json
+
+Sensitive values saved to: C:/Users/Serdar Arif/AppData/Local/Temp/f53-local-icm-WkA8Fe/cache\Float402L1.s.sol\161902\deployGovernor-latest.json
+
+  governor #2 0x95CA0a568236fC7413Cd2b794A7da24422c2BBb6 deployTx 0x2d223f090092c9a1f51d99429c75ca273843bd9a84273294fe9de1ce083affd3
+  $ node --experimental-strip-types demo/driver.ts --deployment C:\Projeler\avalanche-defi-hack\is-F-53\contracts\deployments\local-f53-local-icm-WkA8Fe\1337-float402.json --rpc [redacted] --phases wire-l1 --l1-deployment C:\Projeler\avalanche-defi-hack\is-F-53\contracts\deployments\local-f53-local-icm-WkA8Fe\161902-float402.json --log C:\Projeler\avalanche-defi-hack\is-F-53\contracts\deployments\local-f53-local-icm-WkA8Fe\1337-float402-demo.json --append-log   (in .\x402)
+Float402 demo driver · chain 1337 · phases: wire-l1
+  treasury 0x68adE62397958E78A728313D27d3B1227Abf93d3
+  pool 0x5E000BDA2743b2c91469599B91e75646a50E9f57
+  approver 0x801C5d750fbd981453bc9458648b7FB59B2cB2A3
+  timelock 0xD8E8a85468cAA94c4d9cEfb3C55Fb1328219Fc2D
+  control-plane receiver 0x51156f3A4D6Bc3055b0090E21eDEBB9D5FACC6fc
+
+== wire-l1: point the K-06 control-plane receiver at the L1 governor (critical: two approvals)
+    approvals by: setup + CEO (software P-256 keys)
+    tx 0xe27c90176311546772447f974c6c6aee155c06c37552579612ec939a31900551  gas 109069  approver.execute(receiver.setPeer(L1, governor)) (passkey approval 1/2)
+    tx 0xa4643ee16dab9154754549c9f5d6ca906fc07fcab39362cf70338b0ae1816777  gas 405393  approver.execute(receiver.setPeer(L1, governor)) (passkey approval 2/2)
+      PeerSet: L1 0x3ef1d868dac7ecf898370912ff4b686957d34c64b87075216adbfd9f6d169a3e governor 0x95CA0a568236fC7413Cd2b794A7da24422c2BBb6
+
+2 transactions recorded.
+step log: C:\Projeler\avalanche-defi-hack\is-F-53\contracts\deployments\local-f53-local-icm-WkA8Fe\1337-float402-demo.json
+  $ forge script script/Float402L1.s.sol --sig freezeCalldata() --rpc-url [redacted] --no-storage-caching --skip MorphoBuild.sol   (in .\contracts)
+No files changed, compilation skipped
+Script ran successfully.
+
+== Logs ==
+  order nonce 0
+  frozen agent 0x0C821d8d70a5cE96197d36cB7C1aC5C86e325843
+  target (receiver) 0x51156f3A4D6Bc3055b0090E21eDEBB9D5FACC6fc
+  actionHash
+  0x97ba2194cbbbe1a1e4276f363a007640ba44dbab657df0687e6f15d59ba5f859
+  submit calldata bytes 740
+  prepared: submit(receiver, BRAKE(L1-demo agent), passkey assertion) for nonce 0, actionHash 0x97ba2194cbbbe1a1e4276f363a007640ba44dbab657df0687e6f15d59ba5f859, 740 bytes of calldata (.\contracts\deployments\local-f53-local-icm-WkA8Fe\161902-float402-freeze.json)
+  eth_estimateGas on chain 161902 (read-only, from the deployer): 193204 gas -> gas limit 251165
+    sent 0x8d00e0b75ed83681efe021a8913b6d1023a1ad6d0ae5c3172080e216fba49fcc (gas limit 251165); waiting for the receipt
+
+  L1 order 0x8d00e0b75ed83681efe021a8913b6d1023a1ad6d0ae5c3172080e216fba49fcc
+    receipt status 0x1 · eth_chainId 0x2786e (161902) · block 13
+    PolicyOrderSent from governor 0x95CA0a568236fC7413Cd2b794A7da24422c2BBb6: nonce 0, target 0x51156f3A4D6Bc3055b0090E21eDEBB9D5FACC6fc (receiver), messageId 0xc0435f00fbfb21580df2c1f10bd7de081ccc319b330de587eb3af6e4ecd6f7cd · topic0 0x08be9de20919d5de143a4e68a87e6d89c0d770fd39682d4e85cc3eddfdca307c
+    governor nonce 0 -> 1
+    Teleporter SendCrossChainMessage: messageID 0xc0435f00fbfb21580df2c1f10bd7de081ccc319b330de587eb3af6e4ecd6f7cd, destination 0x0a19dff4513d7c6dae8a199295fa48ec5c07b6b8cd4ca169cec4c930bb024060
+    verified by RPC: ok
+    negative check: direct eth_call from 0x8db97C7cEcE249c2b98bDC0226Cc4C2A57BF52FC reverted with NotTeleporter()
+
+  Waiting up to 120 s for receiver.orderApplied(0) and the real ICM relayer
+System.Management.Automation.RemoteException
+STOP: ICM delivery timed out: orderApplied(0) is false for message 0xc0435f00fbfb21580df2c1f10bd7de081ccc319b330de587eb3af6e4ecd6f7cd
+l1 failed (exit 1)

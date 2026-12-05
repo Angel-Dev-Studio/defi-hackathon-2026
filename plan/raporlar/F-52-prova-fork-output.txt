@@ -1,0 +1,497 @@
+# F-52 · Local Anvil only (http://127.0.0.1:8547, Fuji block 62138119, chain ID 43113)
+# CEO device stand-in: throwaway in-memory P-256 key. All new transactions were sent to the local fork only. The checks also list previously recorded Fuji deployment transactions.
+
+## Initial fork state
+
+== approver on the fork (now)
+  keys 4 · opThreshold 1 · critThreshold 2 · nonce 9 · unbrake operational true · agent brakeCause 0
+    key0 0x8abccf8775… SETUP (software)
+    key1 0x487f233c1f… CEO (software)
+    key2 0xcd4d51f86d… BACKUP (software)
+    key3 0x82440dc83d… CFO (phone passkey)
+
+-- probes (eth_call only)
+  [probe] critical treasury.brake(agent) signed by SETUP: approval recorded, not executed (needs one more key)
+  [probe] critical treasury.brake(agent) signed by CEO: approval recorded, not executed (needs one more key)
+  [probe] critical treasury.brake(agent) signed by BACKUP: approval recorded, not executed (needs one more key)
+
+== final state on the fork
+  keys 4 · opThreshold 1 · critThreshold 2 · nonce 9 · unbrake operational true · agent brakeCause 0
+    key0 0x8abccf8775… SETUP (software)
+    key1 0x487f233c1f… CEO (software)
+    key2 0xcd4d51f86d… BACKUP (software)
+    key3 0x82440dc83d… CFO (phone passkey)
+
+## Reject malformed coordinates
+
+STOP: replace-ceo --qx 0x<64 hex> --qy 0x<64 hex> (the new CEO passkey public key from /panel/passkey)
+
+## Reject a point outside P-256
+
+STOP: qx/qy is not a point on P-256
+
+## Gate without --go
+
+APPROVAL 12: replace the software CEO key with the new CEO device passkey (critical: setup + CEO software approvals, 2 transactions)
+  (nothing sent) re-run this command with --go after the owner's approval
+
+## replace-ceo --go --no-web
+
+APPROVAL 12: replace the software CEO key with the new CEO device passkey (critical: setup + CEO software approvals, 2 transactions)
+  $ node --experimental-strip-types demo/driver.ts --deployment C:\Projeler\avalanche-defi-hack\is-F-52\contracts\deployments\43113-float402.json --rpc http://127.0.0.1:8547 --phases replace-ceo --log C:\Projeler\avalanche-defi-hack\is-F-52\contracts\deployments\43113-float402-demo.json --append-log   (in .\x402)
+Float402 demo driver · chain 43113 · phases: replace-ceo
+  treasury 0xDE7E0d7d04655B466FFbfC1F64CBE4B8b133F51D
+  pool 0x8D33b34e4D02595aD1E5B66bD92D0D27753b6712
+  approver 0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155
+  timelock 0x4770F50795497b119E77e495C7Bdf0878859f241
+  control-plane receiver 0x7efAb9c735C28EF63515b50eDcee2F54d4292E24
+
+== replace-ceo: replace the software CEO key with the new device passkey (critical: two approvals)
+    approvals by: setup + CEO (software P-256 keys)
+    tx 0xcef24f26ffc5f98fe2f199df4f979a15865b5ca7b70e1cc8b3ba3d57fbae46c5  gas 105538  approver.execute(approver.replaceKey(software CEO, device CEO)) (passkey approval 1/2)
+    tx 0xb8b03adbec5a3c73c861fe1a32cde82530f173f5a8ca92edaa8fd5ee38ec417d  gas 405837  approver.execute(approver.replaceKey(software CEO, device CEO)) (passkey approval 2/2)
+    CEO = device passkey; software CEO removed; approver keys: 4
+
+2 transactions recorded.
+step log: C:\Projeler\avalanche-defi-hack\is-F-52\contracts\deployments\43113-float402-demo.json
+  L1 control plane: governor #3 (CFO passkey) 0xD7EfC0763F70bC2472b591111238c7ed3E75234E (.\contracts\deployments\161901-float402-cfo.json)
+  $ node scripts/float402-deployments.mjs 43113 --rpc http://127.0.0.1:8547 --l1 C:\Projeler\avalanche-defi-hack\is-F-52\contracts\deployments\161901-float402-cfo.json
+note: DEMO term unit: one term day = 60 s (label it in the UI and README)
+info: approver keys 4; software setup key still registered: true (remove it with the 'harden' step)
+chain 43113: 7 contracts, 38 transactions, 25324230 gas, first block 62129260
+  Float402Treasury         0xDE7E0d7d04655B466FFbfC1F64CBE4B8b133F51D  deployTx 0x513e2a3463d21e706719948449cfea6af583d72a9d357048c5785cfa1571f69b
+  Float402Receivables      0xa01E19DFCEcD74B9eCd7DD45D56bc5Bcb79A13b8  deployTx 0x513e2a3463d21e706719948449cfea6af583d72a9d357048c5785cfa1571f69b
+  VendorTreasury           0x28edd25C1A72785EED27B58e0220ea80B18441Ea  deployTx 0x01e9eaccbf03e81aacf5c989ded6a92210f5ff415dc4e3d9e1449cdd5a0662e6
+  Float402ReceivablePool   0x8D33b34e4D02595aD1E5B66bD92D0D27753b6712  deployTx 0x762b614947d3145a6c5d2f1c08c2b51a846f65e3e774705a5f148d66f55915ab
+  PasskeyApprover          0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155  deployTx 0x208d3d0dd161662445a15d8fe64626b092dcf815cf56d9dabd78f861486e1a22
+  Float402ControlReceiver  0x7efAb9c735C28EF63515b50eDcee2F54d4292E24  deployTx 0xca3938a2842752da5d8f990472976b0115f13deec469c0e8b4b099f40f2fc501
+  TimelockController       0x4770F50795497b119E77e495C7Bdf0878859f241  deployTx 0xc133d209525312d78b3977f64b36593e18fa88059bdb35a8ff3889d8a4a26e88
+steps (gas):
+    6743277  deploy Float402Treasury  0x513e2a3463d21e706719948449cfea6af583d72a9d357048c5785cfa1571f69b
+    6743277  deploy VendorTreasury  0x01e9eaccbf03e81aacf5c989ded6a92210f5ff415dc4e3d9e1449cdd5a0662e6
+    3761985  deploy Float402ReceivablePool  0x762b614947d3145a6c5d2f1c08c2b51a846f65e3e774705a5f148d66f55915ab
+    2203394  deploy PasskeyApprover  0x208d3d0dd161662445a15d8fe64626b092dcf815cf56d9dabd78f861486e1a22
+     793506  deploy Float402ControlReceiver  0xca3938a2842752da5d8f990472976b0115f13deec469c0e8b4b099f40f2fc501
+      70151  Float402Treasury.setRoles  0x2ddd77b47d4459f0eaf96938b3affd7b6077bb950e2243c6221085ae3b758f61
+     164859  Float402Treasury.setAgent  0xa5800b1a9419ee07b0f2d7198848de318f7c434b4fd8017b4553b2fa6ce6ceef
+      47913  Float402Treasury.setVendor  0x62e1b1ac0303730eec91329dc44ab518b93bdd0a9df61a5e59aae117d069444e
+      48771  Float402Treasury.setAgentVendor  0xb264d483372a36e00ed3ad5dd044ead10f897eb783efa945381487e6af529924
+      51804  Float402Treasury.setVendorTerms  0x7413347d29384ec2eb49f83d8de8f24331c58c935e0232895da8f45fd0216a26
+      47913  Float402Treasury.setVendor  0x9104fcf3a4fa22e2883be82b910a2319aa85915aa24df049832ccdcdadc0b0f8
+      48771  Float402Treasury.setAgentVendor  0xf5ddbb04e7b442db95ecd365c81bd068af845acd55ec74f8b1e500858728d63b
+      71740  Float402Treasury.setVendorTerms  0xcaf665616bc99140cdbb9e82a0f2a4edbb426f62d658b5800a00572a2369242b
+      47258  Float402Treasury.setReputationRegistry  0x273f183ea333aa33eb84bf953ce33c6dd7bfc247d2b46661bba886e42039cdb7
+     147723  Float402Treasury.setAgent  0xc5965c2f1258c1e8b98b838ca1fb8e7365d99fdd90f976c7d8c92780a2bc40bb
+      48771  Float402Treasury.setAgentVendor  0xf6741fb5409f66c94136eff328f33e2a5e2878aa135be33f7cc12439c87d7395
+      50934  Float402Treasury.setProtocolFee  0x27aff6e934129bbd0ebb79c519ef3329cf255a8b439ae0dbe4a3ffaa54811026
+      33173  Float402Treasury.setTermUnit  0x617b94a33c62541daacea23c08894db54173ab802f5708cc0a67a210bd0bf052
+      52897  Float402ReceivablePool.setProtocolShare  0xcbf5f9c925ef87895ab57c4a57c418e3d5814517731b486e8c06a399b3790dcc
+      47263  Float402Treasury.setControlPlane  0xfedba6633a62f8477a00c171eb4fd63bc3f9e2408b1f6a4bf52a0e0a28f0842d
+      48521  Float402Treasury.setPriceGate  0xcd5889449655cddc9dae53f9daba6a48bd9948d3709e6a75d416323e0f84163a
+      30055  Float402ReceivablePool.setOperator  0x816bb9945f951fe310099024e228099a0ce2001f73b421470ec8a1e9331b4c68
+      70456  Float402ReceivablePool.setTreasury  0xd57b470abd6bb34ffa83c36a98c11bd4e1d6719459ad88328db9dd4151723523
+      46137  0x4b0a3494dfe605bedd545c5c16e6282ad79e562a.approve  0xf42edf1d318c3b8488d1b3545b5170bfa0e5f6d133f4eb489040c14d5dc23f03
+      66356  Float402Treasury.fund  0x267d9826ab3a55ede84ccaa518fcdceb8671b545404bdd91f6a068b8c869aaf8
+      46137  0x4b0a3494dfe605bedd545c5c16e6282ad79e562a.approve  0x16e7ee104569c6edeb20509b249859a85a0394a5ab542cf4981a4aabf8b954db
+     123617  Float402ReceivablePool.deposit  0x716aadc0b5fda9015884282eb61fabde23c76e9d82059bee835db9512e699669
+      28790  Float402Treasury.transferOwnership  0xd5a72de7a1c07e1e3be567e33b068d9b51cee5ef7d71afd869d8ac6122610d02
+     303530  approver.execute(addKey)  0xd338f5ee3a97a1df597fe756178dec60cc0dc38441d34941b56a920ae7cab33b
+     309384  approver.execute(addKey)  0xf1270c17f4e7aa2cc20b4126c01b3018e9daf634d5ea6a9b9d0edaf310d5d6ea
+     293171  approver.execute(addKey)  0xc1114668092b2daf1355580f0bd71dbef2f1d6f46331c3a220bcb9684c5659d7
+     257761  approver.execute(setOperational)  0xde18947b889cdecaf130db34d9aaa10a0d90c8fadaf24f3145ff59713528e620
+    1609576  deploy TimelockController  0xc133d209525312d78b3977f64b36593e18fa88059bdb35a8ff3889d8a4a26e88
+     273887  approver.execute(setTargetAllowed)  0x3b31a6bb5185915e759e448c4420b891d15859e12eda154cd17290d46e590df5
+     271840  approver.execute(setTargetAllowed)  0xf038e633727de18411ca82234bb5de6cff4d83e2000b12a48ae3b9e92cc6e2e8
+      28733  Float402ReceivablePool.transferOwnership  0x24576e172b99e2bba80d1c01a1a3ca8e73444992eb98684dc17689c9afb7ae06
+     262163  approver.execute(setThresholds)  0xa2812c63dbd80b6ce5f159cdd57f4dc025f93f02b32b63095bed41560f35ae9c
+      28736  Float402Treasury.transferProtocol  0x0792266a497c951f46e517ef652daccb0c485546fd1245b65ef116a1327b7f84
+ok   pool.owner() == timelock  (got 0x4770F50795497b119E77e495C7Bdf0878859f241, want 0x4770F50795497b119E77e495C7Bdf0878859f241)
+ok   treasury.owner() == approver  (got 0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155, want 0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155)
+ok   vendorTreasury.owner() == deployer  (got 0xc3deEafb629d3c175dd0994685711549279d6ddC, want 0xc3deEafb629d3c175dd0994685711549279d6ddC)
+ok   timelock.getMinDelay()  (got 120, want 120)
+ok   approver is PROPOSER  (got true, want true)
+ok   approver is CANCELLER  (got true, want true)
+ok   executor is open (address(0))  (got true, want true)
+ok   deployer is NOT timelock admin  (got false, want false)
+ok   approver is NOT timelock admin  (got false, want false)
+ok   approver.opThreshold()  (got 1, want 1)
+ok   approver.critThreshold()  (got 2, want 2)
+ok   approver.isTargetAllowed(timelock)  (got true, want true)
+ok   treasury.operator() == keeper  (got 0x1df6E8F686a5B66759C655d6824244751F6FF1C6, want 0x1df6E8F686a5B66759C655d6824244751F6FF1C6)
+ok   treasury.sentinel() == sentinel  (got 0x1784B1d6a888965eCC211C0Ec09cD3218E6ae65e, want 0x1784B1d6a888965eCC211C0Ec09cD3218E6ae65e)
+ok   pool.operator() == keeper  (got 0x1df6E8F686a5B66759C655d6824244751F6FF1C6, want 0x1df6E8F686a5B66759C655d6824244751F6FF1C6)
+ok   pool.treasuryAllowed(treasury)  (got true, want true)
+ok   pool seed: totalAssets() >= seed  (got true, want true)
+ok   treasury.floatBalance() > 0  (got true, want true)
+ok   treasury.receivables() == receivables  (got 0xa01E19DFCEcD74B9eCd7DD45D56bc5Bcb79A13b8, want 0xa01E19DFCEcD74B9eCd7DD45D56bc5Bcb79A13b8)
+ok   approver.keyCount() >= critThreshold + 1 (one key may be lost)  (got true, want true)
+ok   price gate set (priceGate().feed == recorded feed)  (got 0x97FE42a7E96640D932bbc0e1580c73E705A8EB73, want 0x97FE42a7E96640D932bbc0e1580c73E705A8EB73)
+ok   price gate ok (priceGateStatus().ok; deviation 0 bps, maxDeviationBps 200, maxStaleness 93600 s)  (got true, want true)
+ok   treasury.controlPlane() == receiver  (got 0x7efAb9c735C28EF63515b50eDcee2F54d4292E24, want 0x7efAb9c735C28EF63515b50eDcee2F54d4292E24)
+ok   receiver.treasury() == treasury  (got 0xDE7E0d7d04655B466FFbfC1F64CBE4B8b133F51D, want 0xDE7E0d7d04655B466FFbfC1F64CBE4B8b133F51D)
+ok   receiver.owner() == approver  (got 0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155, want 0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155)
+ok   receiver.teleporter() == Teleporter  (got 0x253b2784c75e510dD0fF1da844684a1aC0aa5fcf, want 0x253b2784c75e510dD0fF1da844684a1aC0aa5fcf)
+ok   approver.isTargetAllowed(receiver)  (got true, want true)
+ok   L1-demo agent is active (dailyLimit > 0)  (got true, want true)
+ok   receiver.peer() == L1 governor  (got 0xD7EfC0763F70bC2472b591111238c7ed3E75234E, want 0xD7EfC0763F70bC2472b591111238c7ed3E75234E)
+ok   receiver.peerChainId() == L1 blockchainID  (got 0xc15adb659a1a7b92fc9a159d4620865838807d588e11b22ad9aef8701d9b8723, want 0xc15adb659a1a7b92fc9a159d4620865838807d588e11b22ad9aef8701d9b8723)
+ok   treasury.protocol() == approver (fee / term unit = 2 passkeys)  (got 0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155, want 0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155)
+ok   approver.isOperational(treasury, setAgent) == false (limit change = 2 passkey(s))  (got false, want false)
+ok   treasury.feeBps()  (got 30, want 30)
+ok   treasury.feeRecipient()  (got 0xc3deEafb629d3c175dd0994685711549279d6ddC, want 0xc3deEafb629d3c175dd0994685711549279d6ddC)
+ok   treasury.termUnit() (seconds per term day)  (got 60, want 60)
+ok   pool.protocolShareBps()  (got 1000, want 1000)
+ok   pool.feeRecipient()  (got 0xc3deEafb629d3c175dd0994685711549279d6ddC, want 0xc3deEafb629d3c175dd0994685711549279d6ddC)
+  registered approver roles: SETUP = software, CEO = device passkey, BACKUP = software, CFO = phone passkey
+
+## harden --go --no-web
+
+APPROVAL 8: remove the software setup key from the approver (critical: setup + CEO software approvals, or setup + backup after replace-ceo; 2 transactions)
+  $ node --experimental-strip-types demo/driver.ts --deployment C:\Projeler\avalanche-defi-hack\is-F-52\contracts\deployments\43113-float402.json --rpc http://127.0.0.1:8547 --phases harden --log C:\Projeler\avalanche-defi-hack\is-F-52\contracts\deployments\43113-float402-demo.json --append-log   (in .\x402)
+Float402 demo driver · chain 43113 · phases: harden
+  treasury 0xDE7E0d7d04655B466FFbfC1F64CBE4B8b133F51D
+  pool 0x8D33b34e4D02595aD1E5B66bD92D0D27753b6712
+  approver 0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155
+  timelock 0x4770F50795497b119E77e495C7Bdf0878859f241
+  control-plane receiver 0x7efAb9c735C28EF63515b50eDcee2F54d4292E24
+
+== harden: remove the software setup key from the approver (critical: two approvals)
+    approvals by: setup + backup (software P-256 keys)
+    tx 0x3e91b89fffb9f75411edcb9095fe62d9d8ca101065787e492ac7c9d9eb5f6b5b  gas 104484  approver.execute(approver.removeKey(setup key)) (passkey approval 1/2)
+    tx 0x9d13f7510d166dde3efb6d388d9a89ab70dfc4748653ea2ffaccc21658bfe764  gas 638082  approver.execute(approver.removeKey(setup key)) (passkey approval 2/2)
+      KeyRemoved: the software setup key is no longer an approver key
+    approver keys: 3 (critical threshold 2)
+
+2 transactions recorded.
+step log: C:\Projeler\avalanche-defi-hack\is-F-52\contracts\deployments\43113-float402-demo.json
+  L1 control plane: governor #3 (CFO passkey) 0xD7EfC0763F70bC2472b591111238c7ed3E75234E (.\contracts\deployments\161901-float402-cfo.json)
+  $ node scripts/float402-deployments.mjs 43113 --rpc http://127.0.0.1:8547 --l1 C:\Projeler\avalanche-defi-hack\is-F-52\contracts\deployments\161901-float402-cfo.json
+note: DEMO term unit: one term day = 60 s (label it in the UI and README)
+info: approver keys 3; software setup key still registered: false
+chain 43113: 7 contracts, 38 transactions, 25324230 gas, first block 62129260
+  Float402Treasury         0xDE7E0d7d04655B466FFbfC1F64CBE4B8b133F51D  deployTx 0x513e2a3463d21e706719948449cfea6af583d72a9d357048c5785cfa1571f69b
+  Float402Receivables      0xa01E19DFCEcD74B9eCd7DD45D56bc5Bcb79A13b8  deployTx 0x513e2a3463d21e706719948449cfea6af583d72a9d357048c5785cfa1571f69b
+  VendorTreasury           0x28edd25C1A72785EED27B58e0220ea80B18441Ea  deployTx 0x01e9eaccbf03e81aacf5c989ded6a92210f5ff415dc4e3d9e1449cdd5a0662e6
+  Float402ReceivablePool   0x8D33b34e4D02595aD1E5B66bD92D0D27753b6712  deployTx 0x762b614947d3145a6c5d2f1c08c2b51a846f65e3e774705a5f148d66f55915ab
+  PasskeyApprover          0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155  deployTx 0x208d3d0dd161662445a15d8fe64626b092dcf815cf56d9dabd78f861486e1a22
+  Float402ControlReceiver  0x7efAb9c735C28EF63515b50eDcee2F54d4292E24  deployTx 0xca3938a2842752da5d8f990472976b0115f13deec469c0e8b4b099f40f2fc501
+  TimelockController       0x4770F50795497b119E77e495C7Bdf0878859f241  deployTx 0xc133d209525312d78b3977f64b36593e18fa88059bdb35a8ff3889d8a4a26e88
+steps (gas):
+    6743277  deploy Float402Treasury  0x513e2a3463d21e706719948449cfea6af583d72a9d357048c5785cfa1571f69b
+    6743277  deploy VendorTreasury  0x01e9eaccbf03e81aacf5c989ded6a92210f5ff415dc4e3d9e1449cdd5a0662e6
+    3761985  deploy Float402ReceivablePool  0x762b614947d3145a6c5d2f1c08c2b51a846f65e3e774705a5f148d66f55915ab
+    2203394  deploy PasskeyApprover  0x208d3d0dd161662445a15d8fe64626b092dcf815cf56d9dabd78f861486e1a22
+     793506  deploy Float402ControlReceiver  0xca3938a2842752da5d8f990472976b0115f13deec469c0e8b4b099f40f2fc501
+      70151  Float402Treasury.setRoles  0x2ddd77b47d4459f0eaf96938b3affd7b6077bb950e2243c6221085ae3b758f61
+     164859  Float402Treasury.setAgent  0xa5800b1a9419ee07b0f2d7198848de318f7c434b4fd8017b4553b2fa6ce6ceef
+      47913  Float402Treasury.setVendor  0x62e1b1ac0303730eec91329dc44ab518b93bdd0a9df61a5e59aae117d069444e
+      48771  Float402Treasury.setAgentVendor  0xb264d483372a36e00ed3ad5dd044ead10f897eb783efa945381487e6af529924
+      51804  Float402Treasury.setVendorTerms  0x7413347d29384ec2eb49f83d8de8f24331c58c935e0232895da8f45fd0216a26
+      47913  Float402Treasury.setVendor  0x9104fcf3a4fa22e2883be82b910a2319aa85915aa24df049832ccdcdadc0b0f8
+      48771  Float402Treasury.setAgentVendor  0xf5ddbb04e7b442db95ecd365c81bd068af845acd55ec74f8b1e500858728d63b
+      71740  Float402Treasury.setVendorTerms  0xcaf665616bc99140cdbb9e82a0f2a4edbb426f62d658b5800a00572a2369242b
+      47258  Float402Treasury.setReputationRegistry  0x273f183ea333aa33eb84bf953ce33c6dd7bfc247d2b46661bba886e42039cdb7
+     147723  Float402Treasury.setAgent  0xc5965c2f1258c1e8b98b838ca1fb8e7365d99fdd90f976c7d8c92780a2bc40bb
+      48771  Float402Treasury.setAgentVendor  0xf6741fb5409f66c94136eff328f33e2a5e2878aa135be33f7cc12439c87d7395
+      50934  Float402Treasury.setProtocolFee  0x27aff6e934129bbd0ebb79c519ef3329cf255a8b439ae0dbe4a3ffaa54811026
+      33173  Float402Treasury.setTermUnit  0x617b94a33c62541daacea23c08894db54173ab802f5708cc0a67a210bd0bf052
+      52897  Float402ReceivablePool.setProtocolShare  0xcbf5f9c925ef87895ab57c4a57c418e3d5814517731b486e8c06a399b3790dcc
+      47263  Float402Treasury.setControlPlane  0xfedba6633a62f8477a00c171eb4fd63bc3f9e2408b1f6a4bf52a0e0a28f0842d
+      48521  Float402Treasury.setPriceGate  0xcd5889449655cddc9dae53f9daba6a48bd9948d3709e6a75d416323e0f84163a
+      30055  Float402ReceivablePool.setOperator  0x816bb9945f951fe310099024e228099a0ce2001f73b421470ec8a1e9331b4c68
+      70456  Float402ReceivablePool.setTreasury  0xd57b470abd6bb34ffa83c36a98c11bd4e1d6719459ad88328db9dd4151723523
+      46137  0x4b0a3494dfe605bedd545c5c16e6282ad79e562a.approve  0xf42edf1d318c3b8488d1b3545b5170bfa0e5f6d133f4eb489040c14d5dc23f03
+      66356  Float402Treasury.fund  0x267d9826ab3a55ede84ccaa518fcdceb8671b545404bdd91f6a068b8c869aaf8
+      46137  0x4b0a3494dfe605bedd545c5c16e6282ad79e562a.approve  0x16e7ee104569c6edeb20509b249859a85a0394a5ab542cf4981a4aabf8b954db
+     123617  Float402ReceivablePool.deposit  0x716aadc0b5fda9015884282eb61fabde23c76e9d82059bee835db9512e699669
+      28790  Float402Treasury.transferOwnership  0xd5a72de7a1c07e1e3be567e33b068d9b51cee5ef7d71afd869d8ac6122610d02
+     303530  approver.execute(addKey)  0xd338f5ee3a97a1df597fe756178dec60cc0dc38441d34941b56a920ae7cab33b
+     309384  approver.execute(addKey)  0xf1270c17f4e7aa2cc20b4126c01b3018e9daf634d5ea6a9b9d0edaf310d5d6ea
+     293171  approver.execute(addKey)  0xc1114668092b2daf1355580f0bd71dbef2f1d6f46331c3a220bcb9684c5659d7
+     257761  approver.execute(setOperational)  0xde18947b889cdecaf130db34d9aaa10a0d90c8fadaf24f3145ff59713528e620
+    1609576  deploy TimelockController  0xc133d209525312d78b3977f64b36593e18fa88059bdb35a8ff3889d8a4a26e88
+     273887  approver.execute(setTargetAllowed)  0x3b31a6bb5185915e759e448c4420b891d15859e12eda154cd17290d46e590df5
+     271840  approver.execute(setTargetAllowed)  0xf038e633727de18411ca82234bb5de6cff4d83e2000b12a48ae3b9e92cc6e2e8
+      28733  Float402ReceivablePool.transferOwnership  0x24576e172b99e2bba80d1c01a1a3ca8e73444992eb98684dc17689c9afb7ae06
+     262163  approver.execute(setThresholds)  0xa2812c63dbd80b6ce5f159cdd57f4dc025f93f02b32b63095bed41560f35ae9c
+      28736  Float402Treasury.transferProtocol  0x0792266a497c951f46e517ef652daccb0c485546fd1245b65ef116a1327b7f84
+ok   pool.owner() == timelock  (got 0x4770F50795497b119E77e495C7Bdf0878859f241, want 0x4770F50795497b119E77e495C7Bdf0878859f241)
+ok   treasury.owner() == approver  (got 0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155, want 0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155)
+ok   vendorTreasury.owner() == deployer  (got 0xc3deEafb629d3c175dd0994685711549279d6ddC, want 0xc3deEafb629d3c175dd0994685711549279d6ddC)
+ok   timelock.getMinDelay()  (got 120, want 120)
+ok   approver is PROPOSER  (got true, want true)
+ok   approver is CANCELLER  (got true, want true)
+ok   executor is open (address(0))  (got true, want true)
+ok   deployer is NOT timelock admin  (got false, want false)
+ok   approver is NOT timelock admin  (got false, want false)
+ok   approver.opThreshold()  (got 1, want 1)
+ok   approver.critThreshold()  (got 2, want 2)
+ok   approver.isTargetAllowed(timelock)  (got true, want true)
+ok   treasury.operator() == keeper  (got 0x1df6E8F686a5B66759C655d6824244751F6FF1C6, want 0x1df6E8F686a5B66759C655d6824244751F6FF1C6)
+ok   treasury.sentinel() == sentinel  (got 0x1784B1d6a888965eCC211C0Ec09cD3218E6ae65e, want 0x1784B1d6a888965eCC211C0Ec09cD3218E6ae65e)
+ok   pool.operator() == keeper  (got 0x1df6E8F686a5B66759C655d6824244751F6FF1C6, want 0x1df6E8F686a5B66759C655d6824244751F6FF1C6)
+ok   pool.treasuryAllowed(treasury)  (got true, want true)
+ok   pool seed: totalAssets() >= seed  (got true, want true)
+ok   treasury.floatBalance() > 0  (got true, want true)
+ok   treasury.receivables() == receivables  (got 0xa01E19DFCEcD74B9eCd7DD45D56bc5Bcb79A13b8, want 0xa01E19DFCEcD74B9eCd7DD45D56bc5Bcb79A13b8)
+ok   approver.keyCount() >= critThreshold + 1 (one key may be lost)  (got true, want true)
+ok   price gate set (priceGate().feed == recorded feed)  (got 0x97FE42a7E96640D932bbc0e1580c73E705A8EB73, want 0x97FE42a7E96640D932bbc0e1580c73E705A8EB73)
+ok   price gate ok (priceGateStatus().ok; deviation 0 bps, maxDeviationBps 200, maxStaleness 93600 s)  (got true, want true)
+ok   treasury.controlPlane() == receiver  (got 0x7efAb9c735C28EF63515b50eDcee2F54d4292E24, want 0x7efAb9c735C28EF63515b50eDcee2F54d4292E24)
+ok   receiver.treasury() == treasury  (got 0xDE7E0d7d04655B466FFbfC1F64CBE4B8b133F51D, want 0xDE7E0d7d04655B466FFbfC1F64CBE4B8b133F51D)
+ok   receiver.owner() == approver  (got 0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155, want 0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155)
+ok   receiver.teleporter() == Teleporter  (got 0x253b2784c75e510dD0fF1da844684a1aC0aa5fcf, want 0x253b2784c75e510dD0fF1da844684a1aC0aa5fcf)
+ok   approver.isTargetAllowed(receiver)  (got true, want true)
+ok   L1-demo agent is active (dailyLimit > 0)  (got true, want true)
+ok   receiver.peer() == L1 governor  (got 0xD7EfC0763F70bC2472b591111238c7ed3E75234E, want 0xD7EfC0763F70bC2472b591111238c7ed3E75234E)
+ok   receiver.peerChainId() == L1 blockchainID  (got 0xc15adb659a1a7b92fc9a159d4620865838807d588e11b22ad9aef8701d9b8723, want 0xc15adb659a1a7b92fc9a159d4620865838807d588e11b22ad9aef8701d9b8723)
+ok   treasury.protocol() == approver (fee / term unit = 2 passkeys)  (got 0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155, want 0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155)
+ok   approver.isOperational(treasury, setAgent) == false (limit change = 2 passkey(s))  (got false, want false)
+ok   treasury.feeBps()  (got 30, want 30)
+ok   treasury.feeRecipient()  (got 0xc3deEafb629d3c175dd0994685711549279d6ddC, want 0xc3deEafb629d3c175dd0994685711549279d6ddC)
+ok   treasury.termUnit() (seconds per term day)  (got 60, want 60)
+ok   pool.protocolShareBps()  (got 1000, want 1000)
+ok   pool.feeRecipient()  (got 0xc3deEafb629d3c175dd0994685711549279d6ddC, want 0xc3deEafb629d3c175dd0994685711549279d6ddC)
+  registered approver roles: CEO = device passkey, BACKUP = software, CFO = phone passkey
+
+## f402-harden-fork-check --mutate
+
+== approver on the fork (now)
+  keys 3 · opThreshold 1 · critThreshold 2 · nonce 11 · unbrake operational true · agent brakeCause 0
+    key0 0xa5eeb7fb74… CEO (device passkey stand-in)
+    key1 0x82440dc83d… CFO (phone passkey)
+    key2 0xcd4d51f86d… BACKUP (software)
+
+-- probes (eth_call only)
+  [probe] critical treasury.brake(agent) signed by SETUP: REVERTS BadSignature
+  [probe] critical treasury.brake(agent) signed by CEO: REVERTS BadSignature
+  [probe] critical treasury.brake(agent) signed by BACKUP: approval recorded, not executed (needs one more key)
+  [probe] critical treasury.brake(agent) signed by CEO_DEVICE: approval recorded, not executed (needs one more key)
+
+-- F-52 fork assertions: 3 keys, critical threshold 2, SETUP and software CEO absent
+  [fork tx] CRITICAL treasury.brake(agent) approval by BACKUP: success gas 632485 · approvals now 1
+  PASS: BACKUP alone records 1/2 approvals and the agent remains unbraked
+  [fork tx] CRITICAL treasury.brake(agent) approval by CEO_DEVICE: success gas 126786 · approvals now 2
+  PASS: CEO device stand-in + BACKUP reaches 2/2 and applies the owner brake
+  [fork tx] OPERATIONAL treasury.unbrake(agent) approval by BACKUP: success gas 665820 · approvals now 1
+  PASS: unbrake succeeds with one BACKUP approval
+
+== final state on the fork
+  keys 3 · opThreshold 1 · critThreshold 2 · nonce 12 · unbrake operational true · agent brakeCause 0
+    key0 0xa5eeb7fb74… CEO (device passkey stand-in)
+    key1 0x82440dc83d… CFO (phone passkey)
+    key2 0xcd4d51f86d… BACKUP (software)
+
+## Already registered CEO: no-op
+
+APPROVAL 12: replace the software CEO key with the new CEO device passkey (critical: setup + CEO software approvals, 2 transactions)
+  $ node --experimental-strip-types demo/driver.ts --deployment C:\Projeler\avalanche-defi-hack\is-F-52\contracts\deployments\43113-float402.json --rpc http://127.0.0.1:8547 --phases replace-ceo --log C:\Projeler\avalanche-defi-hack\is-F-52\contracts\deployments\43113-float402-demo.json --append-log   (in .\x402)
+Float402 demo driver · chain 43113 · phases: replace-ceo
+  treasury 0xDE7E0d7d04655B466FFbfC1F64CBE4B8b133F51D
+  pool 0x8D33b34e4D02595aD1E5B66bD92D0D27753b6712
+  approver 0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155
+  timelock 0x4770F50795497b119E77e495C7Bdf0878859f241
+  control-plane receiver 0x7efAb9c735C28EF63515b50eDcee2F54d4292E24
+
+== replace-ceo: replace the software CEO key with the new device passkey (critical: two approvals)
+    the supplied key is already registered: nothing to do
+
+0 transactions recorded.
+step log: C:\Projeler\avalanche-defi-hack\is-F-52\contracts\deployments\43113-float402-demo.json
+  L1 control plane: governor #3 (CFO passkey) 0xD7EfC0763F70bC2472b591111238c7ed3E75234E (.\contracts\deployments\161901-float402-cfo.json)
+  $ node scripts/float402-deployments.mjs 43113 --rpc http://127.0.0.1:8547 --l1 C:\Projeler\avalanche-defi-hack\is-F-52\contracts\deployments\161901-float402-cfo.json
+note: DEMO term unit: one term day = 60 s (label it in the UI and README)
+info: approver keys 3; software setup key still registered: false
+chain 43113: 7 contracts, 38 transactions, 25324230 gas, first block 62129260
+  Float402Treasury         0xDE7E0d7d04655B466FFbfC1F64CBE4B8b133F51D  deployTx 0x513e2a3463d21e706719948449cfea6af583d72a9d357048c5785cfa1571f69b
+  Float402Receivables      0xa01E19DFCEcD74B9eCd7DD45D56bc5Bcb79A13b8  deployTx 0x513e2a3463d21e706719948449cfea6af583d72a9d357048c5785cfa1571f69b
+  VendorTreasury           0x28edd25C1A72785EED27B58e0220ea80B18441Ea  deployTx 0x01e9eaccbf03e81aacf5c989ded6a92210f5ff415dc4e3d9e1449cdd5a0662e6
+  Float402ReceivablePool   0x8D33b34e4D02595aD1E5B66bD92D0D27753b6712  deployTx 0x762b614947d3145a6c5d2f1c08c2b51a846f65e3e774705a5f148d66f55915ab
+  PasskeyApprover          0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155  deployTx 0x208d3d0dd161662445a15d8fe64626b092dcf815cf56d9dabd78f861486e1a22
+  Float402ControlReceiver  0x7efAb9c735C28EF63515b50eDcee2F54d4292E24  deployTx 0xca3938a2842752da5d8f990472976b0115f13deec469c0e8b4b099f40f2fc501
+  TimelockController       0x4770F50795497b119E77e495C7Bdf0878859f241  deployTx 0xc133d209525312d78b3977f64b36593e18fa88059bdb35a8ff3889d8a4a26e88
+steps (gas):
+    6743277  deploy Float402Treasury  0x513e2a3463d21e706719948449cfea6af583d72a9d357048c5785cfa1571f69b
+    6743277  deploy VendorTreasury  0x01e9eaccbf03e81aacf5c989ded6a92210f5ff415dc4e3d9e1449cdd5a0662e6
+    3761985  deploy Float402ReceivablePool  0x762b614947d3145a6c5d2f1c08c2b51a846f65e3e774705a5f148d66f55915ab
+    2203394  deploy PasskeyApprover  0x208d3d0dd161662445a15d8fe64626b092dcf815cf56d9dabd78f861486e1a22
+     793506  deploy Float402ControlReceiver  0xca3938a2842752da5d8f990472976b0115f13deec469c0e8b4b099f40f2fc501
+      70151  Float402Treasury.setRoles  0x2ddd77b47d4459f0eaf96938b3affd7b6077bb950e2243c6221085ae3b758f61
+     164859  Float402Treasury.setAgent  0xa5800b1a9419ee07b0f2d7198848de318f7c434b4fd8017b4553b2fa6ce6ceef
+      47913  Float402Treasury.setVendor  0x62e1b1ac0303730eec91329dc44ab518b93bdd0a9df61a5e59aae117d069444e
+      48771  Float402Treasury.setAgentVendor  0xb264d483372a36e00ed3ad5dd044ead10f897eb783efa945381487e6af529924
+      51804  Float402Treasury.setVendorTerms  0x7413347d29384ec2eb49f83d8de8f24331c58c935e0232895da8f45fd0216a26
+      47913  Float402Treasury.setVendor  0x9104fcf3a4fa22e2883be82b910a2319aa85915aa24df049832ccdcdadc0b0f8
+      48771  Float402Treasury.setAgentVendor  0xf5ddbb04e7b442db95ecd365c81bd068af845acd55ec74f8b1e500858728d63b
+      71740  Float402Treasury.setVendorTerms  0xcaf665616bc99140cdbb9e82a0f2a4edbb426f62d658b5800a00572a2369242b
+      47258  Float402Treasury.setReputationRegistry  0x273f183ea333aa33eb84bf953ce33c6dd7bfc247d2b46661bba886e42039cdb7
+     147723  Float402Treasury.setAgent  0xc5965c2f1258c1e8b98b838ca1fb8e7365d99fdd90f976c7d8c92780a2bc40bb
+      48771  Float402Treasury.setAgentVendor  0xf6741fb5409f66c94136eff328f33e2a5e2878aa135be33f7cc12439c87d7395
+      50934  Float402Treasury.setProtocolFee  0x27aff6e934129bbd0ebb79c519ef3329cf255a8b439ae0dbe4a3ffaa54811026
+      33173  Float402Treasury.setTermUnit  0x617b94a33c62541daacea23c08894db54173ab802f5708cc0a67a210bd0bf052
+      52897  Float402ReceivablePool.setProtocolShare  0xcbf5f9c925ef87895ab57c4a57c418e3d5814517731b486e8c06a399b3790dcc
+      47263  Float402Treasury.setControlPlane  0xfedba6633a62f8477a00c171eb4fd63bc3f9e2408b1f6a4bf52a0e0a28f0842d
+      48521  Float402Treasury.setPriceGate  0xcd5889449655cddc9dae53f9daba6a48bd9948d3709e6a75d416323e0f84163a
+      30055  Float402ReceivablePool.setOperator  0x816bb9945f951fe310099024e228099a0ce2001f73b421470ec8a1e9331b4c68
+      70456  Float402ReceivablePool.setTreasury  0xd57b470abd6bb34ffa83c36a98c11bd4e1d6719459ad88328db9dd4151723523
+      46137  0x4b0a3494dfe605bedd545c5c16e6282ad79e562a.approve  0xf42edf1d318c3b8488d1b3545b5170bfa0e5f6d133f4eb489040c14d5dc23f03
+      66356  Float402Treasury.fund  0x267d9826ab3a55ede84ccaa518fcdceb8671b545404bdd91f6a068b8c869aaf8
+      46137  0x4b0a3494dfe605bedd545c5c16e6282ad79e562a.approve  0x16e7ee104569c6edeb20509b249859a85a0394a5ab542cf4981a4aabf8b954db
+     123617  Float402ReceivablePool.deposit  0x716aadc0b5fda9015884282eb61fabde23c76e9d82059bee835db9512e699669
+      28790  Float402Treasury.transferOwnership  0xd5a72de7a1c07e1e3be567e33b068d9b51cee5ef7d71afd869d8ac6122610d02
+     303530  approver.execute(addKey)  0xd338f5ee3a97a1df597fe756178dec60cc0dc38441d34941b56a920ae7cab33b
+     309384  approver.execute(addKey)  0xf1270c17f4e7aa2cc20b4126c01b3018e9daf634d5ea6a9b9d0edaf310d5d6ea
+     293171  approver.execute(addKey)  0xc1114668092b2daf1355580f0bd71dbef2f1d6f46331c3a220bcb9684c5659d7
+     257761  approver.execute(setOperational)  0xde18947b889cdecaf130db34d9aaa10a0d90c8fadaf24f3145ff59713528e620
+    1609576  deploy TimelockController  0xc133d209525312d78b3977f64b36593e18fa88059bdb35a8ff3889d8a4a26e88
+     273887  approver.execute(setTargetAllowed)  0x3b31a6bb5185915e759e448c4420b891d15859e12eda154cd17290d46e590df5
+     271840  approver.execute(setTargetAllowed)  0xf038e633727de18411ca82234bb5de6cff4d83e2000b12a48ae3b9e92cc6e2e8
+      28733  Float402ReceivablePool.transferOwnership  0x24576e172b99e2bba80d1c01a1a3ca8e73444992eb98684dc17689c9afb7ae06
+     262163  approver.execute(setThresholds)  0xa2812c63dbd80b6ce5f159cdd57f4dc025f93f02b32b63095bed41560f35ae9c
+      28736  Float402Treasury.transferProtocol  0x0792266a497c951f46e517ef652daccb0c485546fd1245b65ef116a1327b7f84
+ok   pool.owner() == timelock  (got 0x4770F50795497b119E77e495C7Bdf0878859f241, want 0x4770F50795497b119E77e495C7Bdf0878859f241)
+ok   treasury.owner() == approver  (got 0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155, want 0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155)
+ok   vendorTreasury.owner() == deployer  (got 0xc3deEafb629d3c175dd0994685711549279d6ddC, want 0xc3deEafb629d3c175dd0994685711549279d6ddC)
+ok   timelock.getMinDelay()  (got 120, want 120)
+ok   approver is PROPOSER  (got true, want true)
+ok   approver is CANCELLER  (got true, want true)
+ok   executor is open (address(0))  (got true, want true)
+ok   deployer is NOT timelock admin  (got false, want false)
+ok   approver is NOT timelock admin  (got false, want false)
+ok   approver.opThreshold()  (got 1, want 1)
+ok   approver.critThreshold()  (got 2, want 2)
+ok   approver.isTargetAllowed(timelock)  (got true, want true)
+ok   treasury.operator() == keeper  (got 0x1df6E8F686a5B66759C655d6824244751F6FF1C6, want 0x1df6E8F686a5B66759C655d6824244751F6FF1C6)
+ok   treasury.sentinel() == sentinel  (got 0x1784B1d6a888965eCC211C0Ec09cD3218E6ae65e, want 0x1784B1d6a888965eCC211C0Ec09cD3218E6ae65e)
+ok   pool.operator() == keeper  (got 0x1df6E8F686a5B66759C655d6824244751F6FF1C6, want 0x1df6E8F686a5B66759C655d6824244751F6FF1C6)
+ok   pool.treasuryAllowed(treasury)  (got true, want true)
+ok   pool seed: totalAssets() >= seed  (got true, want true)
+ok   treasury.floatBalance() > 0  (got true, want true)
+ok   treasury.receivables() == receivables  (got 0xa01E19DFCEcD74B9eCd7DD45D56bc5Bcb79A13b8, want 0xa01E19DFCEcD74B9eCd7DD45D56bc5Bcb79A13b8)
+ok   approver.keyCount() >= critThreshold + 1 (one key may be lost)  (got true, want true)
+ok   price gate set (priceGate().feed == recorded feed)  (got 0x97FE42a7E96640D932bbc0e1580c73E705A8EB73, want 0x97FE42a7E96640D932bbc0e1580c73E705A8EB73)
+ok   price gate ok (priceGateStatus().ok; deviation 0 bps, maxDeviationBps 200, maxStaleness 93600 s)  (got true, want true)
+ok   treasury.controlPlane() == receiver  (got 0x7efAb9c735C28EF63515b50eDcee2F54d4292E24, want 0x7efAb9c735C28EF63515b50eDcee2F54d4292E24)
+ok   receiver.treasury() == treasury  (got 0xDE7E0d7d04655B466FFbfC1F64CBE4B8b133F51D, want 0xDE7E0d7d04655B466FFbfC1F64CBE4B8b133F51D)
+ok   receiver.owner() == approver  (got 0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155, want 0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155)
+ok   receiver.teleporter() == Teleporter  (got 0x253b2784c75e510dD0fF1da844684a1aC0aa5fcf, want 0x253b2784c75e510dD0fF1da844684a1aC0aa5fcf)
+ok   approver.isTargetAllowed(receiver)  (got true, want true)
+ok   L1-demo agent is active (dailyLimit > 0)  (got true, want true)
+ok   receiver.peer() == L1 governor  (got 0xD7EfC0763F70bC2472b591111238c7ed3E75234E, want 0xD7EfC0763F70bC2472b591111238c7ed3E75234E)
+ok   receiver.peerChainId() == L1 blockchainID  (got 0xc15adb659a1a7b92fc9a159d4620865838807d588e11b22ad9aef8701d9b8723, want 0xc15adb659a1a7b92fc9a159d4620865838807d588e11b22ad9aef8701d9b8723)
+ok   treasury.protocol() == approver (fee / term unit = 2 passkeys)  (got 0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155, want 0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155)
+ok   approver.isOperational(treasury, setAgent) == false (limit change = 2 passkey(s))  (got false, want false)
+ok   treasury.feeBps()  (got 30, want 30)
+ok   treasury.feeRecipient()  (got 0xc3deEafb629d3c175dd0994685711549279d6ddC, want 0xc3deEafb629d3c175dd0994685711549279d6ddC)
+ok   treasury.termUnit() (seconds per term day)  (got 60, want 60)
+ok   pool.protocolShareBps()  (got 1000, want 1000)
+ok   pool.feeRecipient()  (got 0xc3deEafb629d3c175dd0994685711549279d6ddC, want 0xc3deEafb629d3c175dd0994685711549279d6ddC)
+  registered approver roles: CEO = device passkey, BACKUP = software, CFO = phone passkey
+
+## Absent software CEO: no-op
+
+APPROVAL 12: replace the software CEO key with the new CEO device passkey (critical: setup + CEO software approvals, 2 transactions)
+  $ node --experimental-strip-types demo/driver.ts --deployment C:\Projeler\avalanche-defi-hack\is-F-52\contracts\deployments\43113-float402.json --rpc http://127.0.0.1:8547 --phases replace-ceo --log C:\Projeler\avalanche-defi-hack\is-F-52\contracts\deployments\43113-float402-demo.json --append-log   (in .\x402)
+Float402 demo driver · chain 43113 · phases: replace-ceo
+  treasury 0xDE7E0d7d04655B466FFbfC1F64CBE4B8b133F51D
+  pool 0x8D33b34e4D02595aD1E5B66bD92D0D27753b6712
+  approver 0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155
+  timelock 0x4770F50795497b119E77e495C7Bdf0878859f241
+  control-plane receiver 0x7efAb9c735C28EF63515b50eDcee2F54d4292E24
+
+== replace-ceo: replace the software CEO key with the new device passkey (critical: two approvals)
+    the software CEO key is not registered: nothing to do
+
+0 transactions recorded.
+step log: C:\Projeler\avalanche-defi-hack\is-F-52\contracts\deployments\43113-float402-demo.json
+  L1 control plane: governor #3 (CFO passkey) 0xD7EfC0763F70bC2472b591111238c7ed3E75234E (.\contracts\deployments\161901-float402-cfo.json)
+  $ node scripts/float402-deployments.mjs 43113 --rpc http://127.0.0.1:8547 --l1 C:\Projeler\avalanche-defi-hack\is-F-52\contracts\deployments\161901-float402-cfo.json
+note: DEMO term unit: one term day = 60 s (label it in the UI and README)
+info: approver keys 3; software setup key still registered: false
+chain 43113: 7 contracts, 38 transactions, 25324230 gas, first block 62129260
+  Float402Treasury         0xDE7E0d7d04655B466FFbfC1F64CBE4B8b133F51D  deployTx 0x513e2a3463d21e706719948449cfea6af583d72a9d357048c5785cfa1571f69b
+  Float402Receivables      0xa01E19DFCEcD74B9eCd7DD45D56bc5Bcb79A13b8  deployTx 0x513e2a3463d21e706719948449cfea6af583d72a9d357048c5785cfa1571f69b
+  VendorTreasury           0x28edd25C1A72785EED27B58e0220ea80B18441Ea  deployTx 0x01e9eaccbf03e81aacf5c989ded6a92210f5ff415dc4e3d9e1449cdd5a0662e6
+  Float402ReceivablePool   0x8D33b34e4D02595aD1E5B66bD92D0D27753b6712  deployTx 0x762b614947d3145a6c5d2f1c08c2b51a846f65e3e774705a5f148d66f55915ab
+  PasskeyApprover          0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155  deployTx 0x208d3d0dd161662445a15d8fe64626b092dcf815cf56d9dabd78f861486e1a22
+  Float402ControlReceiver  0x7efAb9c735C28EF63515b50eDcee2F54d4292E24  deployTx 0xca3938a2842752da5d8f990472976b0115f13deec469c0e8b4b099f40f2fc501
+  TimelockController       0x4770F50795497b119E77e495C7Bdf0878859f241  deployTx 0xc133d209525312d78b3977f64b36593e18fa88059bdb35a8ff3889d8a4a26e88
+steps (gas):
+    6743277  deploy Float402Treasury  0x513e2a3463d21e706719948449cfea6af583d72a9d357048c5785cfa1571f69b
+    6743277  deploy VendorTreasury  0x01e9eaccbf03e81aacf5c989ded6a92210f5ff415dc4e3d9e1449cdd5a0662e6
+    3761985  deploy Float402ReceivablePool  0x762b614947d3145a6c5d2f1c08c2b51a846f65e3e774705a5f148d66f55915ab
+    2203394  deploy PasskeyApprover  0x208d3d0dd161662445a15d8fe64626b092dcf815cf56d9dabd78f861486e1a22
+     793506  deploy Float402ControlReceiver  0xca3938a2842752da5d8f990472976b0115f13deec469c0e8b4b099f40f2fc501
+      70151  Float402Treasury.setRoles  0x2ddd77b47d4459f0eaf96938b3affd7b6077bb950e2243c6221085ae3b758f61
+     164859  Float402Treasury.setAgent  0xa5800b1a9419ee07b0f2d7198848de318f7c434b4fd8017b4553b2fa6ce6ceef
+      47913  Float402Treasury.setVendor  0x62e1b1ac0303730eec91329dc44ab518b93bdd0a9df61a5e59aae117d069444e
+      48771  Float402Treasury.setAgentVendor  0xb264d483372a36e00ed3ad5dd044ead10f897eb783efa945381487e6af529924
+      51804  Float402Treasury.setVendorTerms  0x7413347d29384ec2eb49f83d8de8f24331c58c935e0232895da8f45fd0216a26
+      47913  Float402Treasury.setVendor  0x9104fcf3a4fa22e2883be82b910a2319aa85915aa24df049832ccdcdadc0b0f8
+      48771  Float402Treasury.setAgentVendor  0xf5ddbb04e7b442db95ecd365c81bd068af845acd55ec74f8b1e500858728d63b
+      71740  Float402Treasury.setVendorTerms  0xcaf665616bc99140cdbb9e82a0f2a4edbb426f62d658b5800a00572a2369242b
+      47258  Float402Treasury.setReputationRegistry  0x273f183ea333aa33eb84bf953ce33c6dd7bfc247d2b46661bba886e42039cdb7
+     147723  Float402Treasury.setAgent  0xc5965c2f1258c1e8b98b838ca1fb8e7365d99fdd90f976c7d8c92780a2bc40bb
+      48771  Float402Treasury.setAgentVendor  0xf6741fb5409f66c94136eff328f33e2a5e2878aa135be33f7cc12439c87d7395
+      50934  Float402Treasury.setProtocolFee  0x27aff6e934129bbd0ebb79c519ef3329cf255a8b439ae0dbe4a3ffaa54811026
+      33173  Float402Treasury.setTermUnit  0x617b94a33c62541daacea23c08894db54173ab802f5708cc0a67a210bd0bf052
+      52897  Float402ReceivablePool.setProtocolShare  0xcbf5f9c925ef87895ab57c4a57c418e3d5814517731b486e8c06a399b3790dcc
+      47263  Float402Treasury.setControlPlane  0xfedba6633a62f8477a00c171eb4fd63bc3f9e2408b1f6a4bf52a0e0a28f0842d
+      48521  Float402Treasury.setPriceGate  0xcd5889449655cddc9dae53f9daba6a48bd9948d3709e6a75d416323e0f84163a
+      30055  Float402ReceivablePool.setOperator  0x816bb9945f951fe310099024e228099a0ce2001f73b421470ec8a1e9331b4c68
+      70456  Float402ReceivablePool.setTreasury  0xd57b470abd6bb34ffa83c36a98c11bd4e1d6719459ad88328db9dd4151723523
+      46137  0x4b0a3494dfe605bedd545c5c16e6282ad79e562a.approve  0xf42edf1d318c3b8488d1b3545b5170bfa0e5f6d133f4eb489040c14d5dc23f03
+      66356  Float402Treasury.fund  0x267d9826ab3a55ede84ccaa518fcdceb8671b545404bdd91f6a068b8c869aaf8
+      46137  0x4b0a3494dfe605bedd545c5c16e6282ad79e562a.approve  0x16e7ee104569c6edeb20509b249859a85a0394a5ab542cf4981a4aabf8b954db
+     123617  Float402ReceivablePool.deposit  0x716aadc0b5fda9015884282eb61fabde23c76e9d82059bee835db9512e699669
+      28790  Float402Treasury.transferOwnership  0xd5a72de7a1c07e1e3be567e33b068d9b51cee5ef7d71afd869d8ac6122610d02
+     303530  approver.execute(addKey)  0xd338f5ee3a97a1df597fe756178dec60cc0dc38441d34941b56a920ae7cab33b
+     309384  approver.execute(addKey)  0xf1270c17f4e7aa2cc20b4126c01b3018e9daf634d5ea6a9b9d0edaf310d5d6ea
+     293171  approver.execute(addKey)  0xc1114668092b2daf1355580f0bd71dbef2f1d6f46331c3a220bcb9684c5659d7
+     257761  approver.execute(setOperational)  0xde18947b889cdecaf130db34d9aaa10a0d90c8fadaf24f3145ff59713528e620
+    1609576  deploy TimelockController  0xc133d209525312d78b3977f64b36593e18fa88059bdb35a8ff3889d8a4a26e88
+     273887  approver.execute(setTargetAllowed)  0x3b31a6bb5185915e759e448c4420b891d15859e12eda154cd17290d46e590df5
+     271840  approver.execute(setTargetAllowed)  0xf038e633727de18411ca82234bb5de6cff4d83e2000b12a48ae3b9e92cc6e2e8
+      28733  Float402ReceivablePool.transferOwnership  0x24576e172b99e2bba80d1c01a1a3ca8e73444992eb98684dc17689c9afb7ae06
+     262163  approver.execute(setThresholds)  0xa2812c63dbd80b6ce5f159cdd57f4dc025f93f02b32b63095bed41560f35ae9c
+      28736  Float402Treasury.transferProtocol  0x0792266a497c951f46e517ef652daccb0c485546fd1245b65ef116a1327b7f84
+ok   pool.owner() == timelock  (got 0x4770F50795497b119E77e495C7Bdf0878859f241, want 0x4770F50795497b119E77e495C7Bdf0878859f241)
+ok   treasury.owner() == approver  (got 0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155, want 0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155)
+ok   vendorTreasury.owner() == deployer  (got 0xc3deEafb629d3c175dd0994685711549279d6ddC, want 0xc3deEafb629d3c175dd0994685711549279d6ddC)
+ok   timelock.getMinDelay()  (got 120, want 120)
+ok   approver is PROPOSER  (got true, want true)
+ok   approver is CANCELLER  (got true, want true)
+ok   executor is open (address(0))  (got true, want true)
+ok   deployer is NOT timelock admin  (got false, want false)
+ok   approver is NOT timelock admin  (got false, want false)
+ok   approver.opThreshold()  (got 1, want 1)
+ok   approver.critThreshold()  (got 2, want 2)
+ok   approver.isTargetAllowed(timelock)  (got true, want true)
+ok   treasury.operator() == keeper  (got 0x1df6E8F686a5B66759C655d6824244751F6FF1C6, want 0x1df6E8F686a5B66759C655d6824244751F6FF1C6)
+ok   treasury.sentinel() == sentinel  (got 0x1784B1d6a888965eCC211C0Ec09cD3218E6ae65e, want 0x1784B1d6a888965eCC211C0Ec09cD3218E6ae65e)
+ok   pool.operator() == keeper  (got 0x1df6E8F686a5B66759C655d6824244751F6FF1C6, want 0x1df6E8F686a5B66759C655d6824244751F6FF1C6)
+ok   pool.treasuryAllowed(treasury)  (got true, want true)
+ok   pool seed: totalAssets() >= seed  (got true, want true)
+ok   treasury.floatBalance() > 0  (got true, want true)
+ok   treasury.receivables() == receivables  (got 0xa01E19DFCEcD74B9eCd7DD45D56bc5Bcb79A13b8, want 0xa01E19DFCEcD74B9eCd7DD45D56bc5Bcb79A13b8)
+ok   approver.keyCount() >= critThreshold + 1 (one key may be lost)  (got true, want true)
+ok   price gate set (priceGate().feed == recorded feed)  (got 0x97FE42a7E96640D932bbc0e1580c73E705A8EB73, want 0x97FE42a7E96640D932bbc0e1580c73E705A8EB73)
+ok   price gate ok (priceGateStatus().ok; deviation 0 bps, maxDeviationBps 200, maxStaleness 93600 s)  (got true, want true)
+ok   treasury.controlPlane() == receiver  (got 0x7efAb9c735C28EF63515b50eDcee2F54d4292E24, want 0x7efAb9c735C28EF63515b50eDcee2F54d4292E24)
+ok   receiver.treasury() == treasury  (got 0xDE7E0d7d04655B466FFbfC1F64CBE4B8b133F51D, want 0xDE7E0d7d04655B466FFbfC1F64CBE4B8b133F51D)
+ok   receiver.owner() == approver  (got 0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155, want 0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155)
+ok   receiver.teleporter() == Teleporter  (got 0x253b2784c75e510dD0fF1da844684a1aC0aa5fcf, want 0x253b2784c75e510dD0fF1da844684a1aC0aa5fcf)
+ok   approver.isTargetAllowed(receiver)  (got true, want true)
+ok   L1-demo agent is active (dailyLimit > 0)  (got true, want true)
+ok   receiver.peer() == L1 governor  (got 0xD7EfC0763F70bC2472b591111238c7ed3E75234E, want 0xD7EfC0763F70bC2472b591111238c7ed3E75234E)
+ok   receiver.peerChainId() == L1 blockchainID  (got 0xc15adb659a1a7b92fc9a159d4620865838807d588e11b22ad9aef8701d9b8723, want 0xc15adb659a1a7b92fc9a159d4620865838807d588e11b22ad9aef8701d9b8723)
+ok   treasury.protocol() == approver (fee / term unit = 2 passkeys)  (got 0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155, want 0xE5A7866Ad54Ca3fEA647d2370093E71a149ce155)
+ok   approver.isOperational(treasury, setAgent) == false (limit change = 2 passkey(s))  (got false, want false)
+ok   treasury.feeBps()  (got 30, want 30)
+ok   treasury.feeRecipient()  (got 0xc3deEafb629d3c175dd0994685711549279d6ddC, want 0xc3deEafb629d3c175dd0994685711549279d6ddC)
+ok   treasury.termUnit() (seconds per term day)  (got 60, want 60)
+ok   pool.protocolShareBps()  (got 1000, want 1000)
+ok   pool.feeRecipient()  (got 0xc3deEafb629d3c175dd0994685711549279d6ddC, want 0xc3deEafb629d3c175dd0994685711549279d6ddC)
+  registered approver roles: CEO = device passkey, BACKUP = software, CFO = phone passkey
+
+Deployment JSON files restored byte-for-byte (sandbox fallback).

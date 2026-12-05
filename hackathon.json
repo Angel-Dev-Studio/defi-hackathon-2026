@@ -10,7 +10,7 @@
       "infra"
     ],
     "tagline": "A card network for AI agents, backed by collateral that keeps earning.",
-    "description": "A company's treasury earns yield in ProofVault (ERC-4626 on Morpho Blue) and that money is the collateral. Each AI agent gets an on-chain budget in Float402Treasury: hourly and daily token buckets, a per-receipt cap, a vendor allow-list and a brake that fires in the same transaction when the hourly bucket is short. A vendor can ask for an on-chain reservation (signed by the agent, at most one hour, debited from its buckets) and serves only once the hold is on chain. Administration needs M-of-N passkeys verified with the C-Chain P-256 precompile (one approval for day-to-day actions, two of three for critical ones; a lost key is replaced by the others). Vendors are paid with x402 cumulative receipts and settle a whole batch in one transaction. A vendor on terms receives an ERC-721 receivable that it can sell early into an ERC-4626 LP pool; the pool is owned by a timelock so LPs can exit before any change; collateral in ProofVault is kept at 110% of what it backs and a shortfall is written down pro rata for all LPs. Settlement writes payment-backed history to ERC-8004. Our own permissioned L1 is a control plane whose orders can only tighten C-Chain policy over ICM; money stays on C-Chain.",
+    "description": "A company's treasury sits in ProofVault (ERC-4626 on Morpho Blue), built to earn yield (not shown on Fuji, see mocked), and that money is the collateral. Each AI agent gets an on-chain budget in Float402Treasury: hourly and daily token buckets, a per-receipt cap, a vendor allow-list and a brake that fires in the same transaction when the hourly bucket is short. A vendor can ask for an on-chain reservation (signed by the agent, at most one hour, debited from its buckets) and serves only once the hold is on chain. The C-Chain P-256 precompile verifies admin approvals. Fuji has three keys: the CFO's phone passkey, the CEO's tablet passkey and a software recovery key. Unbrake needs one approval. Critical actions need two, including at least one device passkey. Vendors are paid with x402 cumulative receipts and settle a whole batch in one transaction. A vendor on terms receives an ERC-721 receivable that it can sell early into an ERC-4626 LP pool; the pool is owned by a timelock so LPs can exit before any change; collateral in ProofVault is kept at 110% of what it backs and a shortfall is written down pro rata for all LPs. Settlement writes payment-backed history to ERC-8004. Control orders are passkey-signed and recorded on our own permissioned L1 and can only tighten C-Chain policy. Money stays on C-Chain. End-to-end ICM delivery was shown on a local Avalanche network, chain 161902 → 1337 (L1 order tx 0x13bdb0001f893fecb7e23a39d6495e2d77dd0ebc9f9260f8b4a386969435b56a, C-Chain delivery tx 0x9e4ac039cab530aa0ce197188b9f6eddf0e2a4aadcb67bb68f324769d6d02ab5). Fuji delivery still waits on a signature aggregator that reaches the managed validator.",
     "techStack": [
       "Solidity 0.8, Foundry, OpenZeppelin 5 (ERC-4626, ERC-721, P256, TimelockController)",
       "Avalanche Fuji C-Chain, P-256 precompile (ACP-204)",
@@ -248,11 +248,43 @@
       "address": "0xD7EfC0763F70bC2472b591111238c7ed3E75234E",
       "deployTx": "0xfcb5426a19c7514201f5cb9068e48fafa3e83befd4af13e7c5c41f35eb5b5b2c",
       "verified": false
+    },
+    {
+      "name": "EntryPoint v0.7 (eth-infinitism v0.7.0, unmodified; non-canonical address)",
+      "role": "Our L1: ERC-4337 demo entry point; not at the canonical address because the L1 has no CREATE2 deployer",
+      "chainId": 161901,
+      "address": "0x91fe9d67045abed0d9de8f999c1128e09bfe3fbd",
+      "deployTx": "0x5bea39d02a6f34dcffe97ded28be4ccd0a2130da85b45bba823e3e51784dc206",
+      "verified": false
+    },
+    {
+      "name": "PolicyNoteLog (control-plane audit notes)",
+      "role": "Our L1: append-only audit notes; target of the ERC-4337 demo user operations",
+      "chainId": 161901,
+      "address": "0x66d8f786d876dd7924cbf6b766aa41924da48061",
+      "deployTx": "0x45b9495f9b31bffcb3548e953845f73ab1c115d4e78c437d4a03e55daac8f4b9",
+      "verified": false
+    },
+    {
+      "name": "P256PasskeyAccount (ERC-4337 demo account)",
+      "role": "Our L1: smart account that verifies a WebAuthn-shaped P-256 signature over the userOpHash with the 0x100 precompile; software P-256 key in the demo",
+      "chainId": 161901,
+      "address": "0xce3af65cce2014c7dc94b0a2e0e0d317aace8f23",
+      "deployTx": "0x6ff78870f3f2966d727bd17a234f52c0d5225cd9d07007f875110ee8d5465e14",
+      "verified": false
+    },
+    {
+      "name": "SingleAccountPaymaster (ERC-4337 demo)",
+      "role": "Our L1: paymaster that sponsors only the demo account, with a per-operation cost cap",
+      "chainId": 161901,
+      "address": "0xe9a00df8f5dc957a74b63d03dce9f6a3658177c1",
+      "deployTx": "0x6c7dd04948f2957d980026743fe0d82e7e7c69c626f0af6f820ef270a5bdba54",
+      "verified": false
     }
   ],
   "demoTransactions": [
     {
-      "what": "Historical (governor #2, Float402 v1 receiver): L1 passkey-signed order 'freeze the L1-demo agent' (PasskeyPolicyGovernor.submit, PolicyOrderSent; delivery over ICM not shown, see README section 3.3)",
+      "what": "Historical (governor #2, Float402 v1 receiver): L1 passkey-signed order 'freeze the L1-demo agent' (PasskeyPolicyGovernor.submit, PolicyOrderSent; delivery to Fuji C-Chain over ICM not shown, see README section 3.3)",
       "chainId": 161901,
       "txHash": "0x2887b7dc6bca51abe2fcb783907609daea3edf035840dc7909d41f47739789cb"
     },
@@ -370,19 +402,66 @@
       "what": "L1: 'freeze the L1-demo agent' signed by the CFO's passkey in the browser, relayed gaslessly (PasskeyPolicyGovernor.submit, PolicyOrderSent)",
       "chainId": 161901,
       "txHash": "0x3b38eb33555ffd835de7e02bf77b4fba6841e1bca5cc0a2923187ea9703eae82"
+    },
+    {
+      "what": "L1 ERC-4337: handleOps by our self-bundler, P-256 account userOp #0, gas paid by our paymaster, PolicyNote written (UserOperationEvent success)",
+      "chainId": 161901,
+      "txHash": "0x311aba9f8ba0f617959df4bd89df013be7e6c19fb9b94807749c548add6ae063"
+    },
+    {
+      "what": "L1 ERC-4337: handleOps, userOp #1 (UserOperationEvent success)",
+      "chainId": 161901,
+      "txHash": "0x86ca64630c8e1644adc731401df6ad277649466a27d74f6f9ded70eb5db438d3"
+    },
+    {
+      "what": "Sentinel brakes the L1 demo agent on the v3 treasury (AgentBraked, cause Sentinel)",
+      "chainId": 43113,
+      "txHash": "0x2ed8e188b22ae3f4e6bbbe0522d8abeac059a4d0bc673c1cc355b045c91e2a6b"
+    },
+    {
+      "what": "approver.execute(treasury.unbrake(L1 demo agent)) (CFO phone passkey approval 1/1 in the panel, wallet-less relay, gas paid by the relayer, AgentUnbraked)",
+      "chainId": 43113,
+      "txHash": "0x47d9cadf7a52f104de70d637f2dcd97396070a095352d2f30aba894792dd2b4d"
+    },
+    {
+      "what": "Keeper redeems the x402 receipt on the v3 treasury for one paid call to Boundless glm-5.3-flash (0.005 USDC paid, 0.06 USDC cumulative, 0.004985 USDC to VendorTreasury and 0.000015 USDC protocol fee)",
+      "chainId": 43113,
+      "txHash": "0x8e6478688b9d3e9c0222181e303903e3606fba0714f276b5e41f321f7c55466e"
+    },
+    {
+      "what": "approver.execute(approver.replaceKey(software CEO, device CEO)) (software setup key approval 1/2)",
+      "chainId": 43113,
+      "txHash": "0x8cd07b7509ade72cd1a561851e3f0bff39fdb8326bd42dc2b0af6aedc3970f4d"
+    },
+    {
+      "what": "approver.execute(approver.replaceKey(software CEO, device CEO)) (software CEO key approval 2/2, executed with the CEO tablet passkey registered)",
+      "chainId": 43113,
+      "txHash": "0xfa716a6cb6742b3444aec37e317715d7fef0f12b41e9a1056963411159ce8ac8"
+    },
+    {
+      "what": "approver.execute(approver.removeKey(setup key)) (software setup key approval 1/2)",
+      "chainId": 43113,
+      "txHash": "0xdf812d4f6e9b298fe83fe1b6d7b0504c16d23a0050f75ac67c07bdda9d7daaff"
+    },
+    {
+      "what": "approver.execute(approver.removeKey(setup key)) (software backup key approval 2/2, executed with the setup key removed)",
+      "chainId": 43113,
+      "txHash": "0x3fbbe5aa4b73641d5b86fb84f80411ab55c3c9eac794ba80e8a4f7c26b036856"
     }
   ],
   "mocked": [
-    "Upstream model API behind the two vendor proxies: a local stub returning a canned virtual try-on result (the x402 payment, limits, brake and settlement around it are real on Fuji)",
+    "The local Avalanche ICM rehearsal uses throwaway software P-256 keys and C-Chain test contracts for USDC, ProofVault, and ERC-8004 identity and reputation. The local L1 governor submits through the real Teleporter contracts.",
+    "The website and scripted demo driver use a local model API stub that returns a canned virtual try-on result. The x402 payments, limits, brake and settlement run on Fuji. One separate round called the real Boundless API and its receipt was redeemed on Fuji (tx 0x8e6478688b9d3e9c0222181e303903e3606fba0714f276b5e41f321f7c55466e).",
     "Maturity uses a demo term unit: on Fuji one term day is 60 seconds (30 term days = 30 minutes), set inside the deploy (before the protocol role moved to the passkey approver) and frozen after the first receivable; settlement and the automatic ERC-8004 settled feedback happen on Fuji (v3: txs 0x4c464752ae638aa17fb2e376f6c9c7f1a1415c11d18e51611e4c454ba01e3084 and 0x911d1e46c3261f869309d526b64d06d3b33870207cc489a786e0ee7168e7a527; the v2 run: 0x32c561776786382322be0413d9d8fd302de7c0a9a7d01106caa8d175006b8be3, historical)",
-    "CEO and backup keys of the demo company are software P-256 test keys; only the CFO key is a real passkey; in the scripted Fuji demo the one-approval unbrake is signed by the software setup key (registered at deploy, not yet removed)",
-    "L1 order transaction 0x2887b7dc…89cb was passkey-signed against governor #2 (historical evidence); governor #3 0xD7EfC0763F70bC2472b591111238c7ed3E75234E is keyed to the CFO phone passkey and deployed, the CFO's own L1 order, passkey-signed on a phone and sent through the wallet-less relay, is L1 tx 0x77ec8374103e60d7b173a5a7ea8e29f01e4c6d574bb6c28e6e80ed51b84f79cd (sent while governor #3 was paired with the Float402 v2 receiver; on 5 Dec governor #3 was re-paired with the v3 receiver, L1 tx 0xf84a43530526bf74d2adddab5e6d546de7372232b16e6709b2b576a1c3bcfe06); ICM delivery to C-Chain is not shown",
+    "The morning Fuji demo used software setup and CEO keys. On v3 the setup key was removed and the CEO key was replaced by a tablet passkey (see demoTransactions). The CFO phone and CEO tablet passkeys are registered alongside a single software P-256 recovery key. Critical actions need two approvals, including at least one device passkey. The software recovery key can still approve unbrake on its own.",
+    "L1 order transaction 0x2887b7dc…89cb was passkey-signed against governor #2 (historical evidence); governor #3 0xD7EfC0763F70bC2472b591111238c7ed3E75234E is keyed to the CFO phone passkey and deployed, the CFO's own L1 order, passkey-signed on a phone and sent through the wallet-less relay, is L1 tx 0x77ec8374103e60d7b173a5a7ea8e29f01e4c6d574bb6c28e6e80ed51b84f79cd (sent while governor #3 was paired with the Float402 v2 receiver; on 5 Dec governor #3 was re-paired with the v3 receiver, L1 tx 0xf84a43530526bf74d2adddab5e6d546de7372232b16e6709b2b576a1c3bcfe06); ICM delivery from the managed L1 to Fuji C-Chain is not shown",
     "The L1 has no public block explorer; the L1 explorer link is a read-only viewer on our own site that reads the L1 RPC directly (it also shows a curl command to verify without our site)",
     "USDC is the hackathon test USDC (0x4B0a3494DfE605bEDD545c5c16e6282Ad79e562a), not Circle USDC",
     "The example company shown in the panel ('Drobe') is a demo label, not a customer",
     "Web panel mock dataset exists only in development (npm run dev with ?mock=1) and is labeled 'Mock data, not on chain'; the production build contains none",
     "Collateral tokens and price feeds of the three Morpho Blue demo markets under ProofVault (low / mid / high risk): test contracts, so the demo can move a price and trip the breaker",
-    "Borrowers in the ProofVault demo markets: our own test keys"
+    "Borrowers in the ProofVault demo markets: our own test keys",
+    "ProofVault yield is not shown on Fuji: the three demo markets use a zero interest-rate model (IRM address(0)) and had no supply and no borrowers when checked on 5 Dec 2026; the vault holds its USDC in reserve (share price 1.0)"
   ],
   "aiTools": "Claude Code as lead engineer (catalog, interfaces, task cards, test-first contracts with draft implementations and mutation runs, deploy and demo scripts, README) with the Avalanche MCP server; Claude sub-agents, Codex, Mistral and Gemini (Antigravity) implemented one card each in separate git worktrees, merged only when the card's tests passed unchanged; a GPT model reviewed the product and risk model independently. In the product: AI agents are the paying customers (x402 client), and Jev is an advisory model in the keeper that can only help brake an agent, never loosen a rule or move money."
 }

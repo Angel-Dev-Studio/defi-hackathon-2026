@@ -5,6 +5,7 @@ import type { en } from "./en.ts";
 export const tr: Record<keyof typeof en, string> = {
   "lang.label": "Dil",
   "common.notDeployed": "Henüz dağıtılmadı",
+  "common.loadingChain": "Zincir verisi yükleniyor…",
   "common.agent": "ajan",
   "common.vendor": "satıcı",
   "common.vendorCap": "Satıcı",
@@ -59,6 +60,7 @@ export const tr: Record<keyof typeof en, string> = {
   "land.openPanel": "Paneli aç",
   "land.watch": "2 dakikalık videoyu izle",
   "land.code": "Kodu oku",
+  "land.intro": "Yeni misin? 30 saniyede Float402",
   "land.stageLabel": "{company} şirketinin ajan kartı ve makbuzu, ücretli her API çağrısı için bir satır",
   "land.yourAgent": "ajanın",
   "land.aDay": "günlük",

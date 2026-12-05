@@ -12,6 +12,7 @@ remappings = [
   "@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/",
   "morpho-blue/=lib/morpho-blue/src/",
   "morpho-blue-irm/=lib/morpho-blue-irm/src/",
+  "account-abstraction/=lib/account-abstraction/contracts/",
 ]
 
 [rpc_endpoints]

@@ -1085,3 +1085,17 @@
   .l1rows dd{container-type:inline-size;text-wrap:balance}
   .l1rows .mono{font-size:max(10px,min(.84rem,calc(100cqi / 26.4)));letter-spacing:-.03em;word-break:break-all}
 }
+
+/* F-34: small text link under the hero buttons to the plain-language section (#intro). Not a button: ink text, underline,
+   padded to a 44px touch target. */
+.intro-link{display:inline-flex;align-items:center;min-height:44px;margin-top:.4rem;font-size:1rem;font-weight:600;color:var(--ink);text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:.28em}
+.intro-link:hover{color:var(--ink-2)}
+.intro-link:focus-visible{outline:3px solid var(--ink);outline-offset:2px;border-radius:.25rem}
+.intro-link span{margin-left:.35em;text-decoration:none}
+
+/* F-34: small text link under the hero buttons to the plain-language section (#intro). Not a button: ink text, underline,
+   padded to a 44px touch target. */
+.intro-link{display:inline-flex;align-items:center;min-height:44px;margin-top:.4rem;font-size:1rem;font-weight:600;color:var(--ink);text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:.28em}
+.intro-link:hover{color:var(--ink-2)}
+.intro-link:focus-visible{outline:3px solid var(--ink);outline-offset:2px;border-radius:.25rem}
+.intro-link span{margin-left:.35em;text-decoration:none}

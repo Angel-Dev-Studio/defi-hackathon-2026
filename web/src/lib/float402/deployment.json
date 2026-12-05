@@ -8,6 +8,10 @@
     {
       "address": "0xEa0Ce5397744B26f3c773496eBb087D8674437e6",
       "label": "Drobe try-on agent"
+    },
+    {
+      "address": "0xA3776c6627d141e5E65E346130B2681e85dD820c",
+      "label": "L1 demo agent"
     }
   ],
   "vendors": [

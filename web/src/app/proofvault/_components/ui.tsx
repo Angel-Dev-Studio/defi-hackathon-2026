@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { shortAddress } from "@/lib/format";
+import { readNote } from "@/lib/proofvault/read-note";
 import { explorerAddress, explorerTx, marketLabel, type ContractName } from "@/lib/proofvault/config";
 import type { TxState } from "@/lib/proofvault/wallet";
 import s from "../proofvault.module.css";
@@ -34,7 +35,6 @@ export function TxLine({ state }: { state: TxState }) {
 }
 
 export function readFailed(status: string) {
-  // usePolling stays "waiting" only when its read is null, i.e. the contract has no address.
-  if (status === "waiting") return "Not deployed yet";
-  return status === "error" ? "Read unavailable · retrying" : "Reading chain…";
+  // usePolling stays "waiting" only when its read is null, i.e. the contract has no address (F-45).
+  return readNote(status);
 }

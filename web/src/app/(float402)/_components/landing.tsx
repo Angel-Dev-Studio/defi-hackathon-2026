@@ -18,6 +18,15 @@ import { c, Ext, Mark, Roll, utcTime } from "./ui";
 const PER_REDEEM = redeemCostE8(MEASURED.redeemGasMedian, MEASURED.gasPriceWei, MEASURED.avaxUsdE8);
 type Line = { id: string; time: bigint | null; label: string; amount: bigint };
 
+function goIntro(e: React.MouseEvent<HTMLAnchorElement>) {
+  const el = document.getElementById("intro");
+  if (!el) return;
+  e.preventDefault();
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  el.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+  history.replaceState(null, "", "#intro");
+}
+
 export function Landing() {
   const f = useF402();
   const { t, r } = useI18n();
@@ -85,6 +94,7 @@ export function Landing() {
               <a className={c("btn", "btn-line")} href="#flow">{t("home.navHow")}</a>
               {VIDEO_URL ? <Ext className={c("btn", "btn-line")} href={VIDEO_URL}>{t("land.watch")}</Ext> : <Ext className={c("btn", "btn-line", "cta-code")} href={REPO_URL}>{t("land.code")}</Ext>}
             </div>
+            <a className={c("intro-link")} href="#intro" onClick={goIntro}>{t("land.intro")} <span aria-hidden="true">↓</span></a>
           </div>
 
           <div className={c("stage")} aria-label={t("land.stageLabel", { company: COMPANY })}>

@@ -1,0 +1,109 @@
+# F-37 rehearsal on a local anvil fork of the L1 (anvil --fork-url <L1 RPC>, chain 161901 at block 12, P-256 precompile 0x100 present in anvil). Nothing here touched the real L1.
+# Fork 1: one full run with --go (deploy 4 + deposit + userOp #0)
+F-37 ERC-4337 demo · chain 161901 · LOCAL REHEARSAL http://127.0.0.1:8661 · block 12 · base fee 1000000000 wei · --go
+  state file: /private/tmp/claude-501/s/066365702145/scratchpad/aa/rehearsal-fork.json (new)
+  deployer 0xc3deEafb629d3c175dd0994685711549279d6ddC: 999998.994346912994346913 PVLT, deployer-allowlist n/a, tx-allowlist n/a
+  bundler = L1 relayer 0x3161A5d6877a1d5C98Af4A8D3480b3e40f2b6c58: 0.99963597999963598 PVLT, tx-allowlist n/a, deployer-allowlist n/a
+  account key (software P-256, public): qx 0x3de9923d9d8ab0d1e9e52a8a1886184438b0a3bab8829c940a46068d1436cd4d qy 0x7e198c947b1b9ade70e0b631c4baf62e366e980f7072cf87292ddea1d2dcc5e9
+  canonical EntryPoint v0.7 0x0000000071727De22E5E9d8BAf0edAc6f37da032 code size here: 0 (ours is deployed at a normal CREATE address)
+  governor #3 0xD7EfC0763F70bC2472b591111238c7ed3E75234E: nonce 2 (read only)
+  EntryPoint v0.7 (unmodified): deployed 0x91fe9d67045abed0d9de8f999c1128e09bfe3fbd · tx 0x9a88a576a84c0600f09c80fb674d2e16ace19ff9a4885e98380270761118851e · block 13 · gas 3254341
+  PolicyNoteLog: deployed 0x66d8f786d876dd7924cbf6b766aa41924da48061 · tx 0x411fdcc00509517f09c6ef07bbcab0ea7f5060b388767991259efca221b7ca8e · block 14 · gas 239872
+  P256PasskeyAccount: deployed 0xce3af65cce2014c7dc94b0a2e0e0d317aace8f23 · tx 0x37a7d063ce18059a9ce1cde4fd93f8610a940c228627839e48b094c5ff740a96 · block 15 · gas 1249832
+  SingleAccountPaymaster: deployed 0xe9a00df8f5dc957a74b63d03dce9f6a3658177c1 · tx 0xdcb34385d78265325f49c62400f27cab1a0d76877c5c7deffe79912161c2a107 · block 16 · gas 656710
+  paymaster EntryPoint deposit: 0 PVLT
+  paymaster deposit +0.05 PVLT · tx 0x854975f45577571f1852e0cad09867dff08a10305a3708004cb31497541bf360
+
+  userOp: sender 0xce3af65cce2014c7dc94b0a2e0e0d317aace8f23 nonce 0 · userOpHash 0x9e8e054ed09033a379cc268c76d840bd584bdc41cf0c3e7b06b7b577a11c0a7f (EntryPoint == viem) · signature 512 bytes
+  note: "F-37 audit note: ERC-4337 userOp #0 from a P-256 account, gas sponsored by a paymaster, self-bundled by the L1 relayer; governor #3 nonce 2 observed"
+  P-256 precompile 0x100 on this chain for this signature: valid (0x…01)
+  account 0xce3af65cce2014c7dc94b0a2e0e0d317aace8f23: balance 0 PVLT, EntryPoint deposit 0, tx-allowlist n/a
+  simulation: eth_call handleOps from the relayer OK · estimateGas 239725 -> tx gas 311642
+
+  handleOps tx 0xee9b7bd9ffe693ee3cbb67641c9e9476b4dcfc99679bd45a0449108c037ca9c8 · block 18 · tx gas 190378
+  UserOperationEvent: success true · sender 0xcE3AF65cce2014C7dc94b0A2E0E0D317AacE8F23 · paymaster 0xe9A00dF8f5dc957A74B63D03dCe9f6a3658177C1 · actualGasCost 0.000292515737936761 PVLT · actualGasUsed 200897
+  PolicyNote: id 0 author 0xcE3AF65cce2014C7dc94b0A2E0E0D317AacE8F23 subject 0xD7EfC0763F70bC2472b591111238c7ed3E75234E
+  account balance before/after: 0 / 0 PVLT · paymaster deposit now 0.049707484262063239 · relayer delta 0.000015316172204447 PVLT
+
+# Fork 2: staged runs. Note: run 1 passed '--go --deploy-only' as ONE argument (zsh does not split $args), so it behaved as a dry run; runs 3-4 deployed and bundled userOps #0 and #1.
+################ node scripts/l1-aa-demo.mjs --rpc http://127.0.0.1:8662 --state <scratch> --go --deploy-only
+F-37 ERC-4337 demo · chain 161901 · LOCAL REHEARSAL http://127.0.0.1:8662 · block 12 · base fee 1000000000 wei · DRY RUN (no transaction)
+  state file: /private/tmp/claude-501/s/066365702145/scratchpad/aa/rehearsal-fork2.json (new)
+  deployer 0xc3deEafb629d3c175dd0994685711549279d6ddC: 999998.994346912994346913 PVLT, deployer-allowlist n/a, tx-allowlist n/a
+  bundler = L1 relayer 0x3161A5d6877a1d5C98Af4A8D3480b3e40f2b6c58: 0.99963597999963598 PVLT, tx-allowlist n/a, deployer-allowlist n/a
+  account key (software P-256, public): qx 0x3de9923d9d8ab0d1e9e52a8a1886184438b0a3bab8829c940a46068d1436cd4d qy 0x7e198c947b1b9ade70e0b631c4baf62e366e980f7072cf87292ddea1d2dcc5e9
+  canonical EntryPoint v0.7 0x0000000071727De22E5E9d8BAf0edAc6f37da032 code size here: 0 (ours is deployed at a normal CREATE address)
+  governor #3 0xD7EfC0763F70bC2472b591111238c7ed3E75234E: nonce 2 (read only)
+  EntryPoint v0.7 (unmodified): would deploy at 0x91fE9D67045aBED0D9De8F999c1128e09bfE3FBd (deployer nonce 11), gas 3254341
+  PolicyNoteLog: would deploy at 0x66D8F786D876dd7924cbf6b766Aa41924Da48061 (deployer nonce 12), gas 239872
+  P256PasskeyAccount: would deploy at 0xcE3AF65cce2014C7dc94b0A2E0E0D317AacE8F23 (deployer nonce 13), gas 1249832
+  SingleAccountPaymaster: would deploy at 0xe9A00dF8f5dc957A74B63D03dCe9f6a3658177C1 (deployer nonce 14), gas after the EntryPoint exists
+
+DRY RUN: contracts not deployed yet; run with --go to deploy, fund the paymaster and bundle one userOp.
+exit 0
+################ node scripts/l1-aa-demo.mjs --rpc http://127.0.0.1:8662 --state <scratch> 
+F-37 ERC-4337 demo · chain 161901 · LOCAL REHEARSAL http://127.0.0.1:8662 · block 12 · base fee 1000000000 wei · DRY RUN (no transaction)
+  state file: /private/tmp/claude-501/s/066365702145/scratchpad/aa/rehearsal-fork2.json (new)
+  deployer 0xc3deEafb629d3c175dd0994685711549279d6ddC: 999998.994346912994346913 PVLT, deployer-allowlist n/a, tx-allowlist n/a
+  bundler = L1 relayer 0x3161A5d6877a1d5C98Af4A8D3480b3e40f2b6c58: 0.99963597999963598 PVLT, tx-allowlist n/a, deployer-allowlist n/a
+  account key (software P-256, public): qx 0x3de9923d9d8ab0d1e9e52a8a1886184438b0a3bab8829c940a46068d1436cd4d qy 0x7e198c947b1b9ade70e0b631c4baf62e366e980f7072cf87292ddea1d2dcc5e9
+  canonical EntryPoint v0.7 0x0000000071727De22E5E9d8BAf0edAc6f37da032 code size here: 0 (ours is deployed at a normal CREATE address)
+  governor #3 0xD7EfC0763F70bC2472b591111238c7ed3E75234E: nonce 2 (read only)
+  EntryPoint v0.7 (unmodified): would deploy at 0x91fE9D67045aBED0D9De8F999c1128e09bfE3FBd (deployer nonce 11), gas 3254341
+  PolicyNoteLog: would deploy at 0x66D8F786D876dd7924cbf6b766Aa41924Da48061 (deployer nonce 12), gas 239872
+  P256PasskeyAccount: would deploy at 0xcE3AF65cce2014C7dc94b0A2E0E0D317AacE8F23 (deployer nonce 13), gas 1249832
+  SingleAccountPaymaster: would deploy at 0xe9A00dF8f5dc957A74B63D03dCe9f6a3658177C1 (deployer nonce 14), gas after the EntryPoint exists
+
+DRY RUN: contracts not deployed yet; run with --go to deploy, fund the paymaster and bundle one userOp.
+exit 0
+################ node scripts/l1-aa-demo.mjs --rpc http://127.0.0.1:8662 --state <scratch> --go
+F-37 ERC-4337 demo · chain 161901 · LOCAL REHEARSAL http://127.0.0.1:8662 · block 12 · base fee 1000000000 wei · --go
+  state file: /private/tmp/claude-501/s/066365702145/scratchpad/aa/rehearsal-fork2.json (new)
+  deployer 0xc3deEafb629d3c175dd0994685711549279d6ddC: 999998.994346912994346913 PVLT, deployer-allowlist n/a, tx-allowlist n/a
+  bundler = L1 relayer 0x3161A5d6877a1d5C98Af4A8D3480b3e40f2b6c58: 0.99963597999963598 PVLT, tx-allowlist n/a, deployer-allowlist n/a
+  account key (software P-256, public): qx 0x3de9923d9d8ab0d1e9e52a8a1886184438b0a3bab8829c940a46068d1436cd4d qy 0x7e198c947b1b9ade70e0b631c4baf62e366e980f7072cf87292ddea1d2dcc5e9
+  canonical EntryPoint v0.7 0x0000000071727De22E5E9d8BAf0edAc6f37da032 code size here: 0 (ours is deployed at a normal CREATE address)
+  governor #3 0xD7EfC0763F70bC2472b591111238c7ed3E75234E: nonce 2 (read only)
+  EntryPoint v0.7 (unmodified): deployed 0x91fe9d67045abed0d9de8f999c1128e09bfe3fbd · tx 0x9a88a576a84c0600f09c80fb674d2e16ace19ff9a4885e98380270761118851e · block 13 · gas 3254341
+  PolicyNoteLog: deployed 0x66d8f786d876dd7924cbf6b766aa41924da48061 · tx 0x411fdcc00509517f09c6ef07bbcab0ea7f5060b388767991259efca221b7ca8e · block 14 · gas 239872
+  P256PasskeyAccount: deployed 0xce3af65cce2014c7dc94b0a2e0e0d317aace8f23 · tx 0x37a7d063ce18059a9ce1cde4fd93f8610a940c228627839e48b094c5ff740a96 · block 15 · gas 1249832
+  SingleAccountPaymaster: deployed 0xe9a00df8f5dc957a74b63d03dce9f6a3658177c1 · tx 0x740c4ba8e475fe7df15033cd574e6aabf84c19163c26ce38c2364cb81ca2732a · block 16 · gas 656710
+  paymaster EntryPoint deposit: 0 PVLT
+  paymaster deposit +0.05 PVLT · tx 0x854975f45577571f1852e0cad09867dff08a10305a3708004cb31497541bf360
+
+  userOp: sender 0xce3af65cce2014c7dc94b0a2e0e0d317aace8f23 nonce 0 · userOpHash 0x9e8e054ed09033a379cc268c76d840bd584bdc41cf0c3e7b06b7b577a11c0a7f (EntryPoint == viem) · signature 512 bytes
+  note: "F-37 audit note: ERC-4337 userOp #0 from a P-256 account, gas sponsored by a paymaster, self-bundled by the L1 relayer; governor #3 nonce 2 observed"
+  P-256 precompile 0x100 on this chain for this signature: valid (0x…01)
+  account 0xce3af65cce2014c7dc94b0a2e0e0d317aace8f23: balance 0 PVLT, EntryPoint deposit 0, tx-allowlist n/a
+  simulation: eth_call handleOps from the relayer OK · estimateGas 239725 -> tx gas 311642
+
+  handleOps tx 0xe7d8b1385cf7d9ee80e3c6fb1a1694f8fa96032402f962ae3a79c1efaf301bc7 · block 18 · tx gas 190378
+  UserOperationEvent: success true · sender 0xcE3AF65cce2014C7dc94b0A2E0E0D317AacE8F23 · paymaster 0xe9A00dF8f5dc957A74B63D03dCe9f6a3658177C1 · actualGasCost 0.000292515737936761 PVLT · actualGasUsed 200897
+  PolicyNote: id 0 author 0xcE3AF65cce2014C7dc94b0A2E0E0D317AacE8F23 subject 0xD7EfC0763F70bC2472b591111238c7ed3E75234E
+  account balance before/after: 0 / 0 PVLT · paymaster deposit now 0.049707484262063239 · relayer delta 0.000015316172204447 PVLT
+exit 0
+################ node scripts/l1-aa-demo.mjs --rpc http://127.0.0.1:8662 --state <scratch> --go
+F-37 ERC-4337 demo · chain 161901 · LOCAL REHEARSAL http://127.0.0.1:8662 · block 18 · base fee 456048313 wei · --go
+  state file: /private/tmp/claude-501/s/066365702145/scratchpad/aa/rehearsal-fork2.json
+  deployer 0xc3deEafb629d3c175dd0994685711549279d6ddC: 999998.934591747514768101 PVLT, deployer-allowlist n/a, tx-allowlist n/a
+  bundler = L1 relayer 0x3161A5d6877a1d5C98Af4A8D3480b3e40f2b6c58: 0.999651296171840427 PVLT, tx-allowlist n/a, deployer-allowlist n/a
+  account key (software P-256, public): qx 0x3de9923d9d8ab0d1e9e52a8a1886184438b0a3bab8829c940a46068d1436cd4d qy 0x7e198c947b1b9ade70e0b631c4baf62e366e980f7072cf87292ddea1d2dcc5e9
+  canonical EntryPoint v0.7 0x0000000071727De22E5E9d8BAf0edAc6f37da032 code size here: 0 (ours is deployed at a normal CREATE address)
+  governor #3 0xD7EfC0763F70bC2472b591111238c7ed3E75234E: nonce 2 (read only)
+  EntryPoint v0.7 (unmodified): 0x91fe9d67045abed0d9de8f999c1128e09bfe3fbd (deployed, tx 0x9a88a576a84c0600f09c80fb674d2e16ace19ff9a4885e98380270761118851e)
+  PolicyNoteLog: 0x66d8f786d876dd7924cbf6b766aa41924da48061 (deployed, tx 0x411fdcc00509517f09c6ef07bbcab0ea7f5060b388767991259efca221b7ca8e)
+  P256PasskeyAccount: 0xce3af65cce2014c7dc94b0a2e0e0d317aace8f23 (deployed, tx 0x37a7d063ce18059a9ce1cde4fd93f8610a940c228627839e48b094c5ff740a96)
+  SingleAccountPaymaster: 0xe9a00df8f5dc957a74b63d03dce9f6a3658177c1 (deployed, tx 0x740c4ba8e475fe7df15033cd574e6aabf84c19163c26ce38c2364cb81ca2732a)
+  paymaster EntryPoint deposit: 0.049707484262063239 PVLT
+
+  userOp: sender 0xce3af65cce2014c7dc94b0a2e0e0d317aace8f23 nonce 1 · userOpHash 0x8f6b49e37abe613e80a434b8524ceca3fed132a11fa81ecbd44e0f44d18c4c9b (EntryPoint == viem) · signature 512 bytes
+  note: "F-37 audit note: ERC-4337 userOp #1 from a P-256 account, gas sponsored by a paymaster, self-bundled by the L1 relayer; governor #3 nonce 2 observed"
+  P-256 precompile 0x100 on this chain for this signature: valid (0x…01)
+  account 0xce3af65cce2014c7dc94b0a2e0e0d317aace8f23: balance 0 PVLT, EntryPoint deposit 0, tx-allowlist n/a
+  simulation: eth_call handleOps from the relayer OK · estimateGas 222637 -> tx gas 289428
+
+  handleOps tx 0x0769f8a8afa58790a78d5723d38470ee33f123aadebe9ea23a442763d40b1546 · block 19 · tx gas 121990
+  UserOperationEvent: success true · sender 0xcE3AF65cce2014C7dc94b0A2E0E0D317AacE8F23 · paymaster 0xe9A00dF8f5dc957A74B63D03dCe9f6a3658177C1 · actualGasCost 0.000192575863534656 PVLT · actualGasUsed 137627
+  PolicyNote: id 1 author 0xcE3AF65cce2014C7dc94b0A2E0E0D317AacE8F23 subject 0xD7EfC0763F70bC2472b591111238c7ed3E75234E
+  account balance before/after: 0 / 0 PVLT · paymaster deposit now 0.049514908398528583 · relayer delta 0.000021880218111936 PVLT
+exit 0
