@@ -35,7 +35,7 @@
     "repository": "https://github.com/Angel-Dev-Studio/defi-hackathon-2026",
     "demoVideo": "TODO: public link, 2.5 minutes at most",
     "liveDemo": "https://float402.vercel.app",
-    "pitchDeck": ""
+    "pitchDeck": "https://github.com/Angel-Dev-Studio/defi-hackathon-2026/blob/main/docs/Float402-sunum-TR.pdf"
   },
   "network": "fuji",
   "l1Bonus": true,
