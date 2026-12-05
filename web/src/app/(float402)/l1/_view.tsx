@@ -49,7 +49,16 @@ export function Rows({ rows }: { rows: [string, ReactNode][] }) {
   );
 }
 
-export const Mono = ({ children }: { children: ReactNode }) => <span className={s.mono} style={wrap}>{children}</span>;
+/** A long value keeps its last characters together, so a wrapped hash or data blob never ends on a lone character. */
+export const Mono = ({ children }: { children: ReactNode }) =>
+  typeof children === "string" && children.length > 24 ? (
+    <span className={s.mono} style={wrap}>
+      {children.slice(0, -8)}
+      <span style={{ whiteSpace: "nowrap" }}>{children.slice(-8)}</span>
+    </span>
+  ) : (
+    <span className={s.mono} style={wrap}>{children}</span>
+  );
 
 export function Problem({ title, children }: { title: ReactNode; children?: ReactNode }) {
   return (

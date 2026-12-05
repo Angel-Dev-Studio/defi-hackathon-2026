@@ -1029,10 +1029,11 @@
 /* treasury: the agent-card panel is as tall as its content (no white block under it) */
 .t-cards{align-self:start}
 
-/* payments: the receipt is as tall as its lines (no blank paper above the foot note) */
+/* payments: the receipt is as tall as its lines (no blank paper above the foot note) and every scanned line stays fully
+   readable (no fade; it scrolls if a short desktop column ever squeezes it) */
 .live-rc{flex:0 1 auto}
 .live-rc .paper{flex:0 1 auto}
-.live-rc .rc-lines{flex:0 1 auto;min-height:3.9rem}
+.live-rc .rc-lines{flex:0 1 auto;min-height:3.9rem;overflow-y:auto;-webkit-mask:none;mask:none}
 .rc-route > .xl{flex:none;white-space:nowrap}
 
 /* vendor: live redeem chip and empty states sit at the top, not floating in the middle of a tall panel */
@@ -1052,7 +1053,7 @@
   .alog li{row-gap:0}
   .crow .row1 b{line-height:1.15}
   .crow .row1 b small{display:inline-block}
-  .live-rc .rc-lines{height:auto;max-height:14rem}
+  .live-rc .rc-lines{height:auto;max-height:none}
   .pfoot > div,.pfoot nav{width:100%}
   .pfoot ul{max-width:none;gap:0;margin-top:.7rem}
   .pfoot li{min-height:44px;border-bottom:1.5px solid var(--line)}
@@ -1079,5 +1080,8 @@
   .l1rows dt{margin-top:.75rem}
   .l1rows > div:first-child > dt{margin-top:0}
   .l1rows dd{margin-top:.1rem}
-  .l1rows .mono{font-size:.84rem}
+  /* hex values: sized to the value column so a 42-char address fits one line (390 px, log boxes included); longer hashes
+     wrap into balanced lines, never a lone character */
+  .l1rows dd{container-type:inline-size;text-wrap:balance}
+  .l1rows .mono{font-size:max(10px,min(.84rem,calc(100cqi / 26.4)));letter-spacing:-.03em;word-break:break-all}
 }
