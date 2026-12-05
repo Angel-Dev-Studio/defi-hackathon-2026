@@ -91,9 +91,9 @@
         <h2 id="n107">Tahsilat sıklığı kullanıma göre</h2>
       </header>
       <div class="split" style="--tw:780px">
-<div><ul class="benefits tight sm"><li><span><b>Bugün:</b> sözleşme sınır koyar. Tek tahsilat ajanın makbuz tavanını ve saatlik limitini aşamaz; aşarsa aynı işlemde fren.</span></li><li><span><b>Bugün:</b> satıcı tahsilat zamanını seçer. Tek işlemde ne kadar çok çağrı toplanırsa çağrı başı maliyet düşer; 100 çağrıda 0,0001 $’ın altında.</span></li><li><span><b>Planlanan:</b> şirket kullanım profilini verir; Float402 tavanı ve aralığı önerir, ilk haftadan sonra zincirdeki gerçek kullanıma göre günceller.</span></li></ul></div>
+<div><ul class="benefits tight sm"><li><span><b>Bugün:</b> sözleşme sınır koyar. Tek tahsilat ajanın makbuz tavanını ve saatlik limitini aşamaz; aşarsa aynı işlemde fren.</span></li><li><span><b>Bugün:</b> satıcı tahsilat zamanını seçer. Tek işlemde ne kadar çok çağrı toplanırsa çağrı başı maliyet düşer; 100 çağrıda 0,0001 $’ın altında.</span></li><li><span><b>Panelde:</b> şirket kullanım profilini girer; Float402 saatlik limiti, makbuz tavanını ve tahsilat aralığını önerir. Sonraki adım: zincirdeki gerçek kullanıma göre güncellemek.</span></li></ul></div>
 <section class="card tbl-card">
-  <p class="label">Örnek · çağrı 0,005 USDC, günde 24 saat</p>
+  <p class="label">Panel hesaplayıcısı · çağrı 0,005 USDC, günde 24 saat</p>
   <table class="tbl"><thead><tr><th>Kullanım</th><th>Çağrı</th><th>Tahsilat</th></tr></thead><tbody>
   <tr><td>Düşük</td><td>günde ~10</td><td>günde bir</td></tr>
   <tr><td>Orta</td><td>günde ~1.000</td><td>her 89 çağrıda · ~2 saat</td></tr>
@@ -212,7 +212,7 @@
         </section>
         <section class="note">
           <h3>Güvenlik · Ajan limiti ve zincir üstü fren</h3>
-          <p>781 sözleşme · 74 kasa görevi · 41 x402 · 119 uygulama · 4 aktarım testi<br>38 işlemde Fuji’ye v3 dağıtımı · 1 gerçek Boundless turu</p>
+          <p>781 sözleşme · 74 kasa görevi · 41 x402 · 126 uygulama · 4 aktarım testi<br>38 işlemde Fuji’ye v3 dağıtımı · 1 gerçek Boundless turu</p>
         </section>
       </div>
       <footer>~10 sn · Teknik uygulama ve güvenlik %25 · Proje belgesi §8</footer>
@@ -250,19 +250,9 @@
       </div>
       <footer>~10 sn · İş planı %10 · Proje belgesi §6, §13</footer>
     </article>
-    <article class="slide steps" aria-labelledby="n120">
-      <header>
-        <p class="eyebrow">16 · Ekip ve bu hafta <span class="jq">· Jüri sorusu 7 · Kim yaptı, önce ne vardı</span></p>
-        <h2 id="n120">Neden bu ekip?</h2>
-      </header>
-      <div class="cards c4 teamweek"><section class="card tile person"><div class="avatar" aria-hidden="true">SA</div><h3>Serdar Arif</h3><p class="label">Kurucu</p><p>Angel Dev Studio. Ürün, mimari kararlar ve sunum. GitHub: WalAngeL06</p></section><section class="card tile "><p class="label">Kickoff’tan önce</p><h3>Boş şablon</h3><p>4 Aralık 12:42’ye kadar yalnız hackathon şablonu vardı; kod yoktu.</p></section><section class="card tile "><p class="label">Bu hafta</p><h3>Sıfırdan Float402</h3><p>İlk fikri (LienLink) bıraktık. ProofVault 4 Aralık 16:59’da seçildi; Float402 aynı gece 23:55’ten kuruldu.</p></section><section class="card tile warm"><p class="label">Sonuç</p><h3>Canlı sistem</h3><p>781 sözleşme testi, Fuji’de v3, kendi L1’imiz ve canlı site.</p></section></div>
-      <p class="cost-note"><b>İş kaydı</b> · 50+ görev kartı · 340+ commit · hackathondan sonra haftada 20+ saat</p>
-      <p class="cost-note">Hazır olarak yalnız kütüphaneler: Morpho Blue, OpenZeppelin, forge-std, viem, Next.js, account-abstraction v0.7.0 (değiştirilmeden).</p>
-      <footer>~20 sn · Teknik uygulama ve güvenlik %25 · Proje belgesi §4</footer>
-    </article>
     <article class="slide steps road" aria-labelledby="n117">
       <header>
-        <p class="eyebrow">17 · Yol haritası <span class="jq">· Jüri sorusu 8 ve 9 · Devam ve 3 aylık hedef</span></p>
+        <p class="eyebrow">16 · Yol haritası <span class="jq">· Jüri sorusu 8 ve 9 · Devam ve 3 aylık hedef</span></p>
         <h2 id="n117">Devam ediyoruz: haftada 20+ saat</h2>
       </header>
       <div class="cards c4"><section class="card tile"><p class="label">Şimdi</p><h3>Fuji prototipi</h3><ul class="plain"><li>v3 canlı</li><li>Demo ve paneller</li><li>Dış denetim yok</li></ul></section><section class="card tile warm"><p class="label">Sonraki 3 ay</p><h3>Denetim ve pilot</h3><ul class="plain"><li>Bağımsız güvenlik denetimi</li><li>Bir yapay zekâ şirketiyle pilot</li><li>Team1/ScaleX hibe başvurusu</li></ul></section><section class="card tile"><p class="label">Sonra</p><h3>Güven ve mainnet</h3><ul class="plain"><li>Circle USDC ile sınırlı pilot</li><li>İzinli havuz, lisanslı ortak</li></ul></section><section class="card tile"><p class="label">Daha sonra</p><h3>Ürünleşme</h3><ul class="plain"><li>L1’den Fuji’ye ICM teslimi</li><li>HTTP geçitleri</li><li>Şirket başına kasa</li></ul></section></div>
@@ -271,15 +261,15 @@
     </article>
     <article class="slide steps realdraft" aria-labelledby="n119">
       <header>
-        <p class="eyebrow">18 · Gerçek ve taslak <span class="jq">· Jüri sorusu 1 · Hangisi gerçek sözleşme, hangisi taslak</span></p>
+        <p class="eyebrow">17 · Gerçek ve taslak <span class="jq">· Jüri sorusu 1 ve 7 · Ne gerçek, ne taslak, neden</span></p>
         <h2 id="n119">Gerçek sözleşme ve taslak, açıkça</h2>
       </header>
-      <div class="cards c2"><section class="card tile warm"><p class="label">Gerçek</p><ul class="plain sm"><li>Fuji v3 sözleşmeleri, Routescan’de doğrulandı</li><li>Tahsilat, limit ve fren Fuji’de çalıştı</li><li>CFO telefonuyla fren Fuji’de kaldırıldı</li><li>Bir gerçek Boundless turu Fuji’de tahsil edildi</li><li>Vade ve ERC-8004 geri bildirimi Fuji’de</li><li>Yerel ağda L1’den C-Chain’e ICM teslimi</li><li>Fuji’de Dispatch’ten ICM teslimi ve Morpho Blue faizi</li><li>L1 161901 canlı, passkey emri kayıtlı</li></ul></section><section class="card tile"><p class="label">Taslak</p><ul class="plain sm"><li>Faizin borçlusu bizim demo hesabımız</li><li>Kendi L1’imizden Fuji’ye ICM teslimi bekliyor</li><li>Demo ajanı betik; satıcı hizmeti sabit yanıt veriyor</li><li>Vade günü demoda 60 saniye</li><li>USDC test USDC; Drobe örnek şirket</li><li>Dış denetim yok</li><li>Hazır API’ler makbuzu henüz doğrudan almıyor; satıcı geçidimiz aracı</li></ul></section></div>
+      <div class="cards c2"><section class="card tile warm"><p class="label">Gerçek</p><ul class="plain sm"><li>Kod hackathonda yazıldı: ilk commit 4 Aralık 12:42; hazır yalnız kütüphaneler</li><li>Fuji v3 sözleşmeleri, Routescan’de doğrulandı</li><li>Tahsilat, limit ve fren Fuji’de çalıştı</li><li>CFO telefonuyla fren Fuji’de kaldırıldı</li><li>Bir gerçek Boundless turu Fuji’de tahsil edildi</li><li>Vade ve ERC-8004 geri bildirimi Fuji’de</li><li>Yerel ağda L1’den C-Chain’e ICM teslimi</li><li>Fuji’de Dispatch’ten ICM teslimi ve Morpho Blue faizi</li><li>L1 161901 canlı, passkey emri kayıtlı</li></ul></section><section class="card tile"><p class="label">Taslak · neden</p><ul class="plain sm why-list"><li>Faizin borçlusu demo hesabımız<span class="why">Fuji test ağı; gerçek borçlu yok</span></li><li>Kendi L1’imizden Fuji’ye ICM bekliyor<span class="why">Yönetilen doğrulayıcıya imza toplayıcı ulaşamıyor</span></li><li>Demo ajanı betik, satıcı sabit yanıt<span class="why">Sunumda tekrarlanabilir; 1 gerçek Boundless turu yapıldı</span></li><li>Vade günü demoda 60 saniye<span class="why">30 günlük vade sunumda gösterilemez</span></li><li>Test USDC; Drobe örnek şirket<span class="why">Test ağı; henüz müşteri yok</span></li><li>Dış denetim yok<span class="why">Haftalar sürer; ilk 3 ayın işi</span></li><li>Hazır API’ler makbuzu doğrudan almıyor<span class="why">Yeni standart; satıcı geçidimiz aracı</span></li></ul></section></div>
       <footer>~25 sn · Teknik uygulama ve güvenlik %25 · Proje belgesi §13</footer>
     </article>
     <article class="slide arc demo" aria-labelledby="s9">
       <header>
-        <p class="eyebrow">19 · Canlı demo</p>
+        <p class="eyebrow">18 · Canlı demo</p>
         <h2 id="s9">Şimdi canlı demo</h2>
         <p class="deckline"><a href="https://float402.vercel.app">float402.vercel.app</a></p>
       </header>
