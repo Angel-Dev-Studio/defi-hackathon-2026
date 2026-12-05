@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { initialPollStatus } from "./proofvault/read-note";
 
 export type ReadState<T> = {
   status: "waiting" | "loading" | "success" | "error";
@@ -10,7 +11,7 @@ export type ReadState<T> = {
 
 /** One request at a time; failures clear values, and unmount cancels publication. */
 export function usePolling<T>(read: (() => Promise<T>) | null): ReadState<T> {
-  const [state, setState] = useState<ReadState<T>>({ status: "waiting" });
+  const [state, setState] = useState<ReadState<T>>({ status: initialPollStatus(read) });
   useEffect(() => {
     if (!read) {
       setState({ status: "waiting" });
