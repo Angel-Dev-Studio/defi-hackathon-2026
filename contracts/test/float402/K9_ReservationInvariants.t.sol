@@ -134,7 +134,9 @@ contract K9_ResHandler is Test {
         feed.set(1e8, block.timestamp);
     }
 
-    function brake() external {
+    /// rare on purpose (1 in 5): a braked agent makes most other actions no-ops
+    function brake(uint256 seed) external {
+        if (seed % 5 != 0) return;
         vm.prank(cfo);
         t.brake(agent);
     }
@@ -169,7 +171,7 @@ contract K9_ResHandler is Test {
 
     function ownerWithdraw(uint256 a) external {
         vm.prank(cfo);
-        try t.ownerWithdraw(cfo, bound(a, 0, 200e6)) {} catch {}
+        try t.ownerWithdraw(cfo, bound(a, 0, 20e6)) {} catch {}
     }
 }
 
@@ -240,16 +242,16 @@ contract K9_ReservationInvariantsTest is StdInvariant, Test {
     }
 
     /// cash + vault >= encumbered + held: freeAssets() is a true remainder, never an underflow hidden by the floor
-    /// forge-config: default.invariant.runs = 24
-    /// forge-config: default.invariant.depth = 80
+    /// forge-config: default.invariant.runs = 64
+    /// forge-config: default.invariant.depth = 100
     function invariant_F23_committedMoneyIsCovered() public view {
         assertGe(t.floatBalance() + t.vaultAssets(), t.encumbered() + rv.reservedTotal());
         assertEq(t.freeAssets(), t.floatBalance() + t.vaultAssets() - t.encumbered() - rv.reservedTotal());
     }
 
     /// reservedTotal == sum of every hold remainder; reservedPayNow == the pay-now part of it
-    /// forge-config: default.invariant.runs = 24
-    /// forge-config: default.invariant.depth = 80
+    /// forge-config: default.invariant.runs = 64
+    /// forge-config: default.invariant.depth = 100
     function invariant_F23_reservedTotalEqualsHolds() public view {
         uint256 total;
         uint256 payNow;
@@ -263,23 +265,23 @@ contract K9_ReservationInvariantsTest is StdInvariant, Test {
     }
 
     /// pay-now holds always sit in cash
-    /// forge-config: default.invariant.runs = 24
-    /// forge-config: default.invariant.depth = 80
+    /// forge-config: default.invariant.runs = 64
+    /// forge-config: default.invariant.depth = 100
     function invariant_F23_cashCoversPayNowHolds() public view {
         assertGe(t.floatBalance(), rv.reservedPayNow());
     }
 
     /// a vendor inside its live hold was always paid (no vault loss in this run)
-    /// forge-config: default.invariant.runs = 24
-    /// forge-config: default.invariant.depth = 80
+    /// forge-config: default.invariant.runs = 64
+    /// forge-config: default.invariant.depth = 100
     function invariant_F23_liveHoldsAlwaysRedeemable() public view {
         assertEq(h.holdPayFailures(), 0);
     }
 
     /// no free money and no double debit: everything paid from holds was reserved first, and all budget debits stay inside
     /// the token-bucket envelope (capacity + refill over the elapsed time)
-    /// forge-config: default.invariant.runs = 24
-    /// forge-config: default.invariant.depth = 80
+    /// forge-config: default.invariant.runs = 64
+    /// forge-config: default.invariant.depth = 100
     function invariant_F23_holdsNeverBypassBudgets() public view {
         assertLe(h.coveredTotal() + rv.reservedTotal(), h.reservedEver());
         uint256 elapsed = block.timestamp - h.start();

@@ -70,8 +70,8 @@ interface IFloat402Reservation {
 
     function reservation(address agent, address vendor) external view returns (Hold memory);
     /// @notice Sum of all hold remainders (live and expired-but-not-yet-released).
-    function reservedTotal() external view returns (uint256);
+    function reservedTotal() external view returns (uint128);
     /// @notice The part of reservedTotal held for pay-now vendors (kept in cash).
-    function reservedPayNow() external view returns (uint256);
+    function reservedPayNow() external view returns (uint128);
     function reservationNonceUsed(address agent, uint256 nonce) external view returns (bool);
 }
