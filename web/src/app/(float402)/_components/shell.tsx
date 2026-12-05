@@ -6,7 +6,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { network, poolAddress, treasuryAddress, vendorTreasuryAddress } from "@/lib/float402/config";
 import { COMPANY, REPO_URL } from "@/lib/float402/site";
 import { useF402 } from "./data";
-import { LangToggle, useT } from "./i18n";
+import { LangToggle, useI18n, useT } from "./i18n";
 import { usePendingApprovals } from "./passkey";
 import { Addr, c, Ext, KeyIcon, Mark } from "./ui";
 
@@ -46,7 +46,7 @@ function useApprovalCount(): number {
 }
 
 export function PanelShell({ children }: { children: ReactNode }) {
-  const t = useT();
+  const { t, lang } = useI18n();
   const path = usePathname() ?? "/panel";
   const count = useApprovalCount();
   const tabs = useRef<HTMLElement>(null);
@@ -100,7 +100,7 @@ export function PanelShell({ children }: { children: ReactNode }) {
         </div>
         <nav aria-label={t("shell.links")}>
           <Ext className={c("btn", "btn-line", "btn-sm")} href={REPO_URL}>GitHub</Ext>
-          <Link className={c("btn", "btn-line", "btn-sm")} href="/proofvault">ProofVault</Link>
+          <Link className={c("btn", "btn-line", "btn-sm")} href={lang === "tr" ? "/proofvault?lang=tr" : "/proofvault"}>ProofVault</Link>
           <Link className={c("btn", "btn-line", "btn-sm")} href="/l1">{t("shell.l1viewer")}</Link>
         </nav>
       </footer>
