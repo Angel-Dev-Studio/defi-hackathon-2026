@@ -17,6 +17,14 @@ AI agents spend. Businesses stay in control. Merchants get paid. Liquidity earns
 | keep idle cash for agent spending and earn nothing on it | the money that backs agent spending stays in ProofVault (ERC-4626 on Morpho Blue), built to earn (not on Fuji yet, section 13); every promise to a vendor and every move into the vault or out to the owner must keep vault collateral at 110% (section 6) |
 | (as a vendor on terms) wait until the end of the payment term for the money | the receivable is an ERC-721; the vendor sells it to an ERC-4626 pool and is paid the same minute, LPs earn the discount |
 
+**Example: an AI startup with five API providers**
+
+**Today.** An AI startup prepays for credits at five providers covering a language model, image generation, speech, search and translation.
+At 3 a.m. its translation balance runs out and that feature stops. Say $3,000 sits unused at the search provider and cannot be moved. The cash already paid has left the company's cash balance and earns it nothing.
+
+**With Float402.** If all five providers accept Float402 receipts, the company prepays none of them. Its money stays in one treasury on Avalanche until it is needed. Each agent pays per call with an x402 receipt within its hourly and daily limits. No feature stops because a prepaid balance ran dry.
+Unspent money backs the company's promises in ProofVault, which is built to earn yield and earns 0% on Fuji today. The Fuji demo shows the payment flow with a stub API behind the vendor proxy. [Section 13](#13-what-works-what-does-not).
+
 ---
 
 ## 1. At a glance
@@ -159,6 +167,18 @@ Measured on the L1 on 5 Dec 2026 (read-only calls to the managed RPC):
 **Per-call amounts are too small for per-payment fees.** An API call worth a fraction of a cent cannot carry a fixed card or transaction fee.
 
 **Vendors finance the gap.** A vendor that sells on terms delivers today and is paid at the end of the period; meanwhile the company's cash that will pay it sits idle and earns nothing.
+
+**Everyday scenarios**
+
+| Situation | Without Float402 | With Float402 | Where to see it |
+|---|---|---|---|
+| A support agent loops on a translation API at 3 a.m. | The team sees the extra charges on the next bill. | When an attempted payment exceeds the hourly bucket, the contract refuses it and brakes the agent in the same transaction. Only the company's passkeys can lift the brake. | [Section 3.2](#32-transactions-the-demo-shows), runaway and `AgentBraked` |
+| An agent's key is stolen. | A stolen key can rack up charges wherever it is accepted. | The thief can spend only within that agent's hourly and daily buckets at approved vendors. Withdrawing company funds needs two passkey approvals. | [Section 8.1](#81-security-and-risks), agent and admin key risks |
+| A three-person API company sells on 30-day terms. | It waits 30 days to get paid. | It sells the receivable to the pool and is paid the same minute. Pool investors earn from the discount on collection, a step run only in the local rehearsal. | [Section 3.2](#32-transactions-the-demo-shows), early payment (30-minute terms in the demo) |
+| An image-generation vendor runs a costly job. | It pays for the work before it knows whether the charge is covered. | It waits for a confirmed reservation before starting the job. The reserved amount is held for that vendor while the reservation is active. | [Section 6](#6-solution), step 2 |
+| USDC loses its peg. | Payments can continue in a token worth less than expected. | The price gate automatically pauses new payments when its feed shows USDC outside the allowed range. Anyone can trigger the pause. | [Section 8.1](#81-security-and-risks), oracle and depeg risk |
+| An investor wants yield from real business activity. | The investor has to find and finance invoices separately. | Investors deposit USDC and earn from receivable discounts when collected (collection ran only in the local rehearsal). Pool rule changes wait in a public timelock, giving investors time to withdraw available cash. | [Section 8.1](#81-security-and-risks), pool rules and withdrawal limits |
+| The CFO is away from the office. | The team waits for the CFO to approve the spending change. | The CFO uses a phone passkey to sign a brake or lower-limit order, recorded on our L1, with ICM delivery to C-Chain not live yet. | [Section 3.3](#33-own-avalanche-l1), CFO phone passkey and delivery status |
 
 ## 6. Solution
 
