@@ -221,6 +221,20 @@
       "chainId": 43113,
       "txHash": "0xbef7e5bc84f5b6e5aeff8a4b31cfeb1ae676743e901f5f63ddb279c7450a801f",
       "gasUsed": "404005"
+    },
+    {
+      "step": "price-gate",
+      "what": "approver.execute(treasury.setPriceGate(USDC/USD feed)) (passkey approval 1/2)",
+      "chainId": 43113,
+      "txHash": "0x3d22ef13fa546737c12c9bdacb3ee6c624c4ad6a60bb06d54f69ec1103fe79d3",
+      "gasUsed": "108894"
+    },
+    {
+      "step": "price-gate",
+      "what": "approver.execute(treasury.setPriceGate(USDC/USD feed)) (passkey approval 2/2)",
+      "chainId": 43113,
+      "txHash": "0x9e013749a3b4813b55bd2c51b49d5b2b907f0b7a9906ec16b53679a73c0c03ca",
+      "gasUsed": "386473"
     }
   ]
 }
