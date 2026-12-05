@@ -11,6 +11,7 @@ import { l1State } from "@/lib/float402/l1";
 import { ERC8004_FUJI_REPUTATION, L1_CONTROL_PLANE } from "@/lib/float402/site";
 import { useF402 } from "./data";
 import { entityLabel, useI18n } from "./i18n";
+import { SettlementAdvisor } from "./settlement-advisor";
 import { Addr, c, Ext, Roll, Tx } from "./ui";
 
 const PER_REDEEM = redeemCostE8(MEASURED.redeemGasMedian, MEASURED.gasPriceWei, MEASURED.avaxUsdE8);
@@ -65,7 +66,7 @@ export function CostScreen() {
   const shown = (k: number, of: number) => count >= Math.floor((k / of) * 100);
 
   return (
-    <main className={c("view")} data-screen="cost" aria-labelledby="a-h">
+    <main className={c("view", "view-scroll")} data-screen="cost" aria-labelledby="a-h">
       <div className={c("avg")}>
         <div className={c("av-l")}>
           <h1 id="a-h">{t("cost.h1")}</h1>
@@ -164,6 +165,7 @@ export function CostScreen() {
           </div>
         </div>
       </div>
+      <SettlementAdvisor />
     </main>
   );
 }
