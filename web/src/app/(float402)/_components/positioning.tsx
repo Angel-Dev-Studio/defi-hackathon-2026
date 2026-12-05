@@ -108,7 +108,6 @@ export function Positioning() {
               <details id={`src-${p.id}`} open={!!open[p.id]} onToggle={(e) => { const o = e.currentTarget.open; setOpen((m) => (!!m[p.id] === o ? m : { ...m, [p.id]: o })); }}>
                 <summary className={c("q-src-h")}>
                   <b>{p.name}</b>
-                  <span>{t(Y_KEY[p.y])} · {t(X_KEY[p.x])}</span>
                   {p.verified ? null : <span className={c("chip", "chip-line")}>{t("pos.unverified")}</span>}
                   <i className={c("q-chev")} aria-hidden="true" />
                 </summary>
