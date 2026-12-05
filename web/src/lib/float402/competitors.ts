@@ -133,24 +133,27 @@ export const COMPETITORS: readonly Position[] = [
     y: 1,
     reason: {
       y: {
-        en: "Advertises per-agent spending limits; payments are tokens committed against a Skyfire wallet and settled by Skyfire.",
-        tr: "Ajan başına harcama limiti duyuruyor; ödemeler Skyfire cüzdanına karşı ayrılan token'lardır ve Skyfire tarafından kapatılır.",
+        en: "Advertises per-agent spending limits; agent wallets are managed by Skyfire, and a token created through Skyfire's API must fit the wallet's available balance.",
+        tr: "Ajan başına harcama limiti duyuruyor; ajan cüzdanlarını Skyfire yönetir ve Skyfire API'siyle oluşturulan token cüzdanın kullanılabilir bakiyesine sığmalıdır.",
       },
       x: {
-        en: "Wallets are prefunded by card, ACH/wire or USDC deposit. No yield, credit or early vendor pay seen.",
-        tr: "Cüzdanlar kart, ACH/havale ya da USDC yatırarak önceden doldurulur. Getiri, kredi ya da satıcıya erken ödeme görülmedi.",
+        en: "Wallets are prefunded by card, ACH/wire or USDC deposit; seller settlement can take up to 51 hours. No yield, credit or early vendor pay seen.",
+        tr: "Cüzdanlar kart, ACH/havale ya da USDC yatırarak önceden doldurulur; satıcıya ödeme 51 saate kadar sürebilir. Getiri, kredi ya da satıcıya erken ödeme görülmedi.",
       },
     },
     sources: [
       { url: "https://www.skyfire.xyz/product", quote: "Set spending limits per agent to ensure cost control." },
-      { url: "https://docs.skyfire.xyz/docs/payments-settlement.md", quote: "Skyfire settles the funds from the buyer's wallet to the seller's wallet." },
+      { url: "https://docs.skyfire.xyz/docs/platform-structure.md", quote: "Every agent account comes with a wallet managed by Skyfire." },
+      { url: "https://docs.skyfire.xyz/docs/payments-settlement.md", quote: "token creation requires the amount to be within the buyer's available balance" },
+      { url: "https://web.archive.org/web/20250207110844/https://docs.skyfire.xyz/docs/features", quote: "Payment Rules allow developers to implement granular control over their agent expenditures on the Skyfire platform." },
       { url: "https://docs.skyfire.xyz/docs/wallet-funding.md", quote: "Buyers on Skyfire can fund their agent wallets with USD using a variety of methods." },
+      { url: "https://docs.skyfire.xyz/reference/settlement-of-payments.md", quote: "Settlement of payments can therefore take up to 51 hours." },
     ],
     checked: CHECKED,
     verified: false,
     unverified: {
-      en: "Skyfire's spending-limits docs page returned 404 on 5 Dec 2026 and the product page does not say where limits are enforced; server-side is our reading.",
-      tr: "Skyfire'ın harcama limiti belge sayfası 5 Ara 2026'da 404 verdi ve ürün sayfası limitin nerede uygulandığını söylemiyor; sunucu tarafı bizim okumamız.",
+      en: "Skyfire's pages advertise per-agent limits but none says where they are enforced: the spending-limits docs page is 404 on 5 Dec 2026, with no replacement in the docs index. Server-side is our reading: wallets are Skyfire-managed and no on-chain limit is described.",
+      tr: "Skyfire'ın sayfaları ajan başına limit duyuruyor ama hiçbiri limitin nerede uygulandığını söylemiyor: harcama limiti belge sayfası 5 Ara 2026'da 404 veriyor, belge dizininde yerine geçen sayfa yok. Sunucu tarafı bizim okumamız: cüzdanları Skyfire yönetir, zincirde limit anlatılmıyor.",
     },
   },
   {
