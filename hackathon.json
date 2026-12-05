@@ -422,10 +422,15 @@
       "what": "approver.execute(treasury.unbrake(L1 demo agent)) (CFO phone passkey approval 1/1 in the panel, wallet-less relay, gas paid by the relayer, AgentUnbraked)",
       "chainId": 43113,
       "txHash": "0x47d9cadf7a52f104de70d637f2dcd97396070a095352d2f30aba894792dd2b4d"
+    },
+    {
+      "what": "Keeper redeems the x402 receipt on the v3 treasury for one paid call to Boundless glm-5.3-flash (0.005 USDC paid, 0.06 USDC cumulative, 0.004985 USDC to VendorTreasury and 0.000015 USDC protocol fee)",
+      "chainId": 43113,
+      "txHash": "0x8e6478688b9d3e9c0222181e303903e3606fba0714f276b5e41f321f7c55466e"
     }
   ],
   "mocked": [
-    "Upstream model API behind the two vendor proxies: a local stub returning a canned virtual try-on result (the x402 payment, limits, brake and settlement around it are real on Fuji)",
+    "The website and scripted demo driver use a local model API stub that returns a canned virtual try-on result. The x402 payments, limits, brake and settlement run on Fuji. One separate round called the real Boundless API and its receipt was redeemed on Fuji (tx 0x8e6478688b9d3e9c0222181e303903e3606fba0714f276b5e41f321f7c55466e).",
     "Maturity uses a demo term unit: on Fuji one term day is 60 seconds (30 term days = 30 minutes), set inside the deploy (before the protocol role moved to the passkey approver) and frozen after the first receivable; settlement and the automatic ERC-8004 settled feedback happen on Fuji (v3: txs 0x4c464752ae638aa17fb2e376f6c9c7f1a1415c11d18e51611e4c454ba01e3084 and 0x911d1e46c3261f869309d526b64d06d3b33870207cc489a786e0ee7168e7a527; the v2 run: 0x32c561776786382322be0413d9d8fd302de7c0a9a7d01106caa8d175006b8be3, historical)",
     "Setup, CEO and backup keys of the demo company are software P-256 test keys. The CFO's real phone passkey signed L1 governor #3 orders and approved the v3 treasury unbrake on Fuji (see demoTransactions). Earlier, the setup key signed the scripted Fuji unbrake, and the setup and CEO keys signed the two-approval actions (ERC-8004 rating and receiver re-pairing). The owner has kept the setup key registered (harden has yet to run). Two software keys can still approve a critical action without the phone.",
     "L1 order transaction 0x2887b7dc…89cb was passkey-signed against governor #2 (historical evidence); governor #3 0xD7EfC0763F70bC2472b591111238c7ed3E75234E is keyed to the CFO phone passkey and deployed, the CFO's own L1 order, passkey-signed on a phone and sent through the wallet-less relay, is L1 tx 0x77ec8374103e60d7b173a5a7ea8e29f01e4c6d574bb6c28e6e80ed51b84f79cd (sent while governor #3 was paired with the Float402 v2 receiver; on 5 Dec governor #3 was re-paired with the v3 receiver, L1 tx 0xf84a43530526bf74d2adddab5e6d546de7372232b16e6709b2b576a1c3bcfe06); ICM delivery to C-Chain is not shown",

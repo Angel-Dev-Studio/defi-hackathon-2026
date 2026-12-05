@@ -5,7 +5,7 @@
 **Who pays:** vendors, 0.3% of each payment they collect (live on Fuji); the pool, 10% of its financing profit (set on Fuji); a subscription is planned (section 13).
 **Why Avalanche:** the rules run in C-Chain contracts next to the money. The C-Chain P-256 precompile verifies passkey signatures on chain, including the CFO's phone approval that unbraked an agent on Fuji (section 3.2). A batch of 100 calls settles in one transaction for under $0.0001 per call (section 6, step 4).
 
-> **Live demo:** [float402.vercel.app](https://float402.vercel.app) · **Video:** __VIDEO__ · Avalanche Fuji C-Chain · 781 Foundry tests, 74 keeper tests, 38 x402 tests, 119 web tests, 4 relayer tests (all passing, measured 5 Dec 2026)
+> **Live demo:** [float402.vercel.app](https://float402.vercel.app) · **Video:** __VIDEO__ · Avalanche Fuji C-Chain · 781 Foundry tests, 74 keeper tests, 41 x402 tests, 119 web tests, 4 relayer tests (all passing, measured 5 Dec 2026)
 
 AI agents spend. Businesses stay in control. Merchants get paid. Liquidity earns.
 
@@ -23,7 +23,7 @@ AI agents spend. Businesses stay in control. Merchants get paid. Liquidity earns
 At 3 a.m. its translation balance runs out and that feature stops. Say $3,000 sits unused at the search provider and cannot be moved. The cash already paid has left the company's cash balance and earns it nothing.
 
 **With Float402.** If all five providers accept Float402 receipts, the company prepays none of them. Its money stays in one treasury on Avalanche until it is needed. Each agent pays per call with an x402 receipt within its hourly and daily limits. No feature stops because a prepaid balance ran dry.
-Unspent money backs the company's promises in ProofVault, which is built to earn yield and earns 0% on Fuji today. The Fuji demo shows the payment flow with a stub API behind the vendor proxy. [Section 13](#13-what-works-what-does-not).
+Unspent money backs the company's promises in ProofVault, which is built to earn yield and earns 0% on Fuji today. One x402 round called the real Boundless API through the vendor proxy and settled on Fuji (section 3.2). The website and scripted demo driver still use a local stub API. [Section 13](#13-what-works-what-does-not).
 
 ---
 
@@ -48,7 +48,7 @@ Unspent money backs the company's promises in ProofVault, which is built to earn
 
 **Partner(s) of this event:** Avalanche (main). DT Cloud and Boundless (supporters).
 
-**Did you use the partner's products?** Yes: Avalanche Fuji C-Chain (all money, rules and the pool), the C-Chain P-256 precompile (passkeys), our own Avalanche L1 created with Builder Console (control plane), ICM/Teleporter (control-plane receiver; delivery not shown live), x402 on Fuji, ERC-8004 registries on Fuji, and the Avalanche MCP server while building. Boundless: the vendor proxy is built for an OpenAI-compatible API such as Boundless, but the demo's upstream is a stub (section 13). DT Cloud: not used.
+**Did you use the partner's products?** Yes: Avalanche Fuji C-Chain (all money, rules and the pool), the C-Chain P-256 precompile (passkeys), our own Avalanche L1 created with Builder Console (control plane), ICM/Teleporter (control-plane receiver; delivery not shown live), x402 on Fuji, ERC-8004 registries on Fuji, and the Avalanche MCP server while building. One paid x402 round called the Boundless API through the vendor proxy and settled on Fuji (section 3.2). The website and scripted demo driver still use a local stub API (section 13). DT Cloud: not used.
 
 **What Avalanche does in this product:** every rule that protects money runs in C-Chain contracts next to the money: agent budgets, the brake, the price gate, the collateral rule, receivables, the pool and its timelock. Passkey approvals are verified on chain through the P-256 precompile at `0x…0100` (the precompile call measured on Fuji: about 30.8k gas, 4 Dec 2026). Low C-Chain gas is what makes per-call payments viable when a batch of receipts settles in one transaction (section 6, step 4). On the company's own L1, control orders (freeze an agent, lower limits, revoke a vendor) are signed with a passkey and recorded; they can only tighten C-Chain policy, and their delivery to C-Chain over ICM is built and tested but not shown live (section 3.3).
 
@@ -62,7 +62,7 @@ Unspent money backs the company's promises in ProofVault, which is built to earn
 | Avalanche ecosystem | ERC-8004 Reputation registry on Fuji (`0x8004B663…8713`) | The treasury writes payment-backed feedback when a receivable settles or is disputed | Supporting |
 | Avalanche | Own L1 (Builder Console, chain 161901) | Control plane: passkey-signed orders, signed and recorded on the L1, that can only tighten C-Chain policy | Supporting |
 | Avalanche | ICM / Teleporter | Built to carry control orders to `Float402ControlReceiver` on C-Chain (built and tested with a mock Teleporter; delivery not shown live, section 3.3) | Supporting |
-| Boundless | OpenAI-compatible LLM API | Target upstream of the x402 vendor proxy (stub in the demo) | Minor |
+| Boundless | OpenAI-compatible LLM API | Used: one live paid round through the x402 vendor proxy, settled on Fuji (section 3.2). The website and scripted demo driver use a local stub. | Minor |
 | Avalanche | Avalanche MCP server | Docs and RPC lookups while building | Minor |
 
 **Bonus tasks attempted:** L1 bonus (section 3.3).
@@ -116,6 +116,7 @@ Fuji v3 demo transactions, 5 Dec 2026 (Istanbul time). The scripted demo ran fro
 - Rating: two approvals (the software setup and CEO keys) wrote an ERC-8004 rating of 90 for our vendor agent 376 ([`0xff95f3cb…dcd4`](https://testnet.snowtrace.io/tx/0xff95f3cba3cea73c05926fe2a57f1c2b1cae23dcc21fa27040dd7acc7eb3dcd4), [`0xdc842c45…cae0`](https://testnet.snowtrace.io/tx/0xdc842c4564a408fa67e1ae2f01189f5f012699df286c1a56a74fdf9794cacae0)).
 - Maturity: with the demo term unit (one term day = 60 seconds, 30 term days = 30 minutes) both receivables came due on Fuji itself; at 09:44 the keeper settled receivable #1 (held by the pool, 0.02991 USDC paid to the pool) in [`0x4c464752…3084`](https://testnet.snowtrace.io/tx/0x4c464752ae638aa17fb2e376f6c9c7f1a1415c11d18e51611e4c454ba01e3084) and receivable #2 (held by the term vendor, 0.014955 USDC) in [`0x911d1e46…a527`](https://testnet.snowtrace.io/tx/0x911d1e46c3261f869309d526b64d06d3b33870207cc489a786e0ee7168e7a527); in each the treasury wrote the ERC-8004 "settled" feedback automatically (`ReceivableSettled`, `NewFeedback` on the reputation registry, `ReputationWritten` value 100); then the keeper refilled the cash drawer from ProofVault ([`0x4ff0def0…91c7`](https://testnet.snowtrace.io/tx/0x4ff0def046fc02f62351ccf32bb5d23e8c8ded1bf0793fe3a0f60af989bd91c7)). The pool has not called `collect` for position #1 on Fuji yet (permissionless; the local rehearsal does it).
 - **CFO phone on Fuji** (5 Dec 2026, Istanbul time). The sentinel key braked L1 demo agent `0xA3776c6627d141e5E65E346130B2681e85dD820c` on the v3 treasury ([`0x2ed8e188…2a6b`](https://testnet.snowtrace.io/tx/0x2ed8e188b22ae3f4e6bbbe0522d8abeac059a4d0bc673c1cc355b045c91e2a6b), `AgentBraked`, cause Sentinel). At 13:28:44 the CFO used their phone passkey in the passkey panel to unbrake that agent with one operational approval. Our relay submitted the transaction and paid the gas, so the CFO needed no wallet ([`0x47d9cadf…2b4d`](https://testnet.snowtrace.io/tx/0x47d9cadf7a52f104de70d637f2dcd97396070a095352d2f30aba894792dd2b4d), success, block 62137391). The receipt records approval by the CFO key (`qx` starts `0x82440dc8`), `Executed` at nonce 9 and `AgentUnbraked` by `PasskeyApprover`. [Passkey panel](https://float402.vercel.app/panel/passkey)
+- **Real Boundless call paid with x402.** At 13:32 the vendor proxy forwarded one call to Boundless `glm-5.3-flash` (HTTP 200), and the x402 receipt for 0.005 USDC (0.06 USDC cumulative) was successfully redeemed on Fuji v3 in block 62137534 ([`0x8e647868…466e`](https://testnet.snowtrace.io/tx/0x8e6478688b9d3e9c0222181e303903e3606fba0714f276b5e41f321f7c55466e)).
 
 Earlier run (historical, Fuji v2 treasury `0xcdd6ce42…d1f0`): its matured receivable was settled by the keeper with the ERC-8004 "settled" feedback in [`0x32c56177…8be3`](https://testnet.snowtrace.io/tx/0x32c561776786382322be0413d9d8fd302de7c0a9a7d01106caa8d175006b8be3).
 
@@ -224,7 +225,7 @@ flowchart LR
     subgraph OFF["Off chain"]
         AG["AI agent<br/>signs cumulative receipts"]
         VP["x402 vendor proxy<br/>402, verify, reserve, batch redeem"]
-        UP["Vendor API<br/>(stub in the demo)"]
+        UP["Vendor API<br/>One live Boundless round settled on Fuji (section 3.2)<br/>Local stub for website and scripted demo"]
         KP["Keeper (Python)<br/>sweep, refill, rebalance, settle,<br/>release expired holds"]
         UI["Web panel (Next.js)<br/>passkey approvals"]
     end
@@ -341,7 +342,7 @@ git clone --recursive https://github.com/Angel-Dev-Studio/defi-hackathon-2026.gi
 cd defi-hackathon-2026
 cp .env.example .env                                  # your own Fuji-only keys
 (cd contracts && forge build && forge test)           # 781 tests
-(cd x402 && npm ci && npm test)                       # 38 tests
+(cd x402 && npm ci && npm test)                       # 41 tests
 python -I -B -m unittest discover -s keeper/tests     # 74 tests
 (cd web && npm ci && npm test)                        # 119 tests
 (cd relayer && npm ci && npm test)                    # 4 tests
@@ -360,7 +361,7 @@ Fuji deployment and the live demo follow the runbook `plan/kartlar/F-08.md` (dep
 | `FLOAT402_TREASURY`, `FLOAT402_ASSET`, `FLOAT402_CHAIN_ID`, `FLOAT402_FROM_BLOCK` | For `keeper/` | Treasury, USDC, chain and first block to scan |
 | `PROXY_UPSTREAM_BASE_URL`, `PROXY_UPSTREAM_API_KEY`, `PROXY_PRICE`, `PROXY_VENDOR_PRIVATE_KEY`, `PROXY_PORT`, `PROXY_REDEEM_EVERY`, `PROXY_REDEEM_MAX_AGE_SECONDS` | For the vendor proxy | Upstream API, price per call, vendor key (pays redeem gas), batch thresholds |
 | `PROXY_RESERVATION_AMOUNT`, `PROXY_RESERVATION_TTL_SECONDS` | Optional | Session reservation the proxy asks for in its 402 (USDC units, seconds; needs a v3 treasury); unset = no reservation |
-| `BOUNDLESS_BASE_URL`, `BOUNDLESS_API_KEY`, `BOUNDLESS_MODEL` | Optional | Jev advisor model for the keeper |
+| `BOUNDLESS_BASE_URL`, `BOUNDLESS_API_KEY`, `BOUNDLESS_MODEL` | Optional | Jev advisor model for the keeper and the upstream model for `x402/demo/real-round.ts` |
 | `L1_RPC_URL` | For L1 orders | RPC of the control-plane L1 |
 
 **Tests (measured 5 Dec 2026; the contracts on the build that is deployed as the Fuji v3 stack):**
@@ -372,7 +373,7 @@ Fuji deployment and the live demo follow the runbook `plan/kartlar/F-08.md` (dep
 | of which ProofVault | `forge test --match-path "test/proofvault/*"` | 216 |
 | of which the early LienLink prototype | (rest) | 31 |
 | Keeper | `python -I -B -m unittest discover -s keeper/tests` | 74 |
-| x402 | `cd x402 && npm test` | 38 |
+| x402 | `cd x402 && npm test` | 41 |
 | Web | `cd web && npm test` | 119 |
 | Relayer | `cd relayer && npm test` | 4 |
 
@@ -402,14 +403,14 @@ Fuji deployment and the live demo follow the runbook `plan/kartlar/F-08.md` (dep
 | Part | Status |
 |---|---|
 | Treasury, receivables, pool, passkey approver, timelock, control-plane receiver | Works in tests (781/781 with the L1 ERC-4337 demo) and in the local end-to-end rehearsal; live on Fuji as v3 (section 3.1), demo run in section 3.2 |
-| x402 agent client and vendor proxy | Works (38 tests; live in the demo driver, including the session reservation: reserve before serving, redeem from the hold, release); the upstream API behind the proxy is a stub in the demo |
+| x402 agent client and vendor proxy | Works (41 tests). The scripted demo shows reserving before serving, redeeming from the hold and releasing the rest. The website and driver use a local stub. One round called the real Boundless API and settled on Fuji (section 3.2). `x402/demo/real-round.ts` uses a local stub with `--dry-run`, makes one real call by default and redeems on Fuji with `--redeem`. |
 | Keeper (sweep, refill, rebalance, settle, spike brake, release expired reservations) | Works (74 tests; ran with `--send` on Fuji and in the rehearsal); the sweep keeps reserved pay-now cash and counts holds in the 110% rule |
 | Web panel | Works on live Fuji reads (119 tests). The panel lists the L1 demo agent and the audit log shows reservation events. EN/TR toggle, live wallet-less passkey relay (gas only, passkey verified on chain), and a labeled development-only mock dataset. |
 | ProofVault stack on Fuji | Works: deployed, read back and checked on chain (4 Dec); no yield on Fuji (below) |
 | L1 control plane | Contracts built and tested with a mock Teleporter. Passkey-signed orders were recorded on the L1 through governor #2 and through governor #3 with the CFO's phone. Governor #3 is paired with the v3 receiver. Delivery to C-Chain over ICM is built and tested but has yet to be shown live (section 3.3). |
 
 **What is mocked or simulated (also in `hackathon.json` → `mocked`):**
-- The upstream model API behind the two vendor proxies is a local stub returning a canned virtual try-on result; the x402 payment, limits, brake and settlement around it are real.
+- The website and scripted demo driver use a local stub behind the vendor proxies that returns a canned virtual try-on result. The x402 payments, limits, brake and settlement run on Fuji. One separate round called the real Boundless API and its receipt was redeemed on Fuji (section 3.2).
 - Maturity uses a demo term unit: on Fuji one "term day" is 60 seconds (30 term days = 30 minutes), set inside the deploy (before the `protocol` role moved to the passkey approver) and frozen after the first receivable; settlement and the automatic ERC-8004 "settled" feedback happen on Fuji (v3: txs [`0x4c464752…3084`](https://testnet.snowtrace.io/tx/0x4c464752ae638aa17fb2e376f6c9c7f1a1415c11d18e51611e4c454ba01e3084) and [`0x911d1e46…a527`](https://testnet.snowtrace.io/tx/0x911d1e46c3261f869309d526b64d06d3b33870207cc489a786e0ee7168e7a527); the v2 run: tx `0x32c561776786382322be0413d9d8fd302de7c0a9a7d01106caa8d175006b8be3`, historical).
 - The demo company's setup, CEO and backup keys are software P-256 test keys. The CFO's real phone passkey signed the governor #3 orders on the L1 (section 3.3) and gave its first approval on the money-holding C-Chain contracts by unbraking the L1 demo agent on Fuji (section 3.2). For the earlier Fuji approvals, the setup key signed the scripted unbrake, and the setup and CEO keys signed the two-approval actions (ERC-8004 rating and receiver re-pairing). The owner has kept the setup key registered (`harden`, which removes it, has yet to run). Two software keys can still approve a critical action without the phone.
 - ProofVault's yield is not shown on Fuji: its three Morpho Blue demo markets use a zero interest-rate model (IRM `address(0)`), their collateral tokens and price feeds are our test contracts (so the demo can move a price and trip the breaker), and they had no supply and no borrowers when checked on 5 Dec 2026; the vault holds its USDC in reserve (share price 1.0).
