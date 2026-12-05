@@ -170,7 +170,7 @@
    F-24 HOME (/) after the hero: proof, capability matrix, engines + money flow, controls, Why Avalanche, developers, end.
    One accent: lime, always paired with ink (on ink, or as a fill under ink text). Full-width sections, no idle half-columns.
    ========================================================= */
-.h1b{font-size:min(5.6rem,9.2vh,10.6vw);max-width:11.5em;line-height:.98}
+.display.h1b{font-size:min(5.6rem,9.2vh,10.6vw);max-width:11.5em;line-height:.98}
 .h1b > span{display:block}
 .h1b .earn{background:linear-gradient(var(--lime),var(--lime)) 0 90%/100% .22em no-repeat;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 
@@ -233,10 +233,10 @@
 .q-ax-y::before{top:-3px;left:-5px;border-width:0 6px 9px 6px;border-bottom-color:var(--ink)}
 .q-ax-y::after{bottom:-3px;left:-5px;border-width:9px 6px 0 6px;border-top-color:var(--ink)}
 .q-q{position:absolute;max-width:38%;font-size:.85rem;font-weight:600;line-height:1.2;color:#7C8E95}
-.q-q.tl{left:.5rem;top:.4rem}
-.q-q.tr{right:.5rem;top:.4rem;text-align:right}
-.q-q.bl{left:.5rem;bottom:.4rem}
-.q-q.br{right:.5rem;bottom:.4rem;text-align:right}
+.q-q.q-tl{left:.5rem;top:.4rem}
+.q-q.q-tr{right:.5rem;top:.4rem;text-align:right}
+.q-q.q-bl{left:.5rem;bottom:.4rem}
+.q-q.q-br{right:.5rem;bottom:.4rem;text-align:right}
 .q-pt{--ic:2.4rem;position:absolute;z-index:1;display:flex;flex-direction:column;align-items:center;gap:.12rem;text-align:center;white-space:nowrap;transform:translate(-50%,calc(var(--ic) / -2))}
 .q-pt.flip{flex-direction:column-reverse;transform:translate(-50%,calc(-100% + var(--ic) / 2))}
 .q-ic{display:inline-flex;align-items:center;justify-content:center;width:var(--ic);height:var(--ic);border-radius:50%;background:var(--ink-2);color:#fff;font-family:var(--display);font-weight:800;font-size:.82rem;letter-spacing:-.02em;box-shadow:0 0 0 3px var(--surface)}
@@ -245,7 +245,7 @@
 .q-pt[data-id="nevermined"] .q-ic{background:#56707C}
 .q-pt[data-id="t54"] .q-ic{background:#2B5A55}
 .q-pt[data-id="morpho"] .q-ic{background:#4E5F7A}
-.q-name,.q-score{padding:0 .25rem;border-radius:4px;background:rgba(255,255,255,.88);line-height:1.15}
+.q-name,.q-score{padding:0 .25rem;border-radius:4px;background:var(--surface);line-height:1.15}
 .q-name{font-size:.9rem;font-weight:800;color:var(--ink)}
 .q-score{font-size:.72rem;color:var(--muted)}
 .q-pt.self{--ic:3.3rem;z-index:2}
@@ -273,6 +273,7 @@
 .pos-k{font-weight:700;color:var(--text)}
 .pos-links{display:flex;flex-wrap:wrap;gap:.1rem 1rem}
 .pos-links a{color:var(--ink);text-decoration:underline;text-underline-offset:.18em;overflow-wrap:anywhere}
+@media (min-width:1200px){.q-src ul{grid-template-columns:repeat(4,minmax(0,1fr))}}
 
 /* 04 three engines (ink strip) + one money flow */
 .engines{list-style:none;margin:0;padding:clamp(1.2rem,2.5vw,2rem);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.2rem clamp(1.2rem,3vw,2.6rem);background:var(--ink);color:var(--on-ink);border-radius:var(--r-xl)}
@@ -288,7 +289,7 @@
 
 .flow-card{--flow-cycle:10000ms;margin:1.2rem 0 0;padding:clamp(1.1rem,2.4vw,1.8rem);background:var(--surface);border-radius:var(--r-xl);box-shadow:inset 0 0 0 1.5px var(--line)}
 .flow-h{margin-bottom:1rem;font-family:var(--display);font-weight:800;font-size:1.35rem;letter-spacing:-.02em;color:var(--ink)}
-.flow{--gap:2.6rem;list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem var(--gap);align-items:start}
+.mflow{--gap:2.6rem;list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem var(--gap);align-items:start}
 .fl-step{position:relative;min-width:0;display:flex;flex-direction:column;gap:.7rem}
 .fl-node,.fl-branch{display:flex;align-items:flex-start;gap:.7rem;min-height:7rem;padding:.9rem 1rem;border-radius:var(--r-md);background:var(--well);box-shadow:inset 0 0 0 1.5px var(--line)}
 .fl-node,.fl-pool{animation:f402-lit var(--flow-cycle) ease var(--lit-delay) infinite}
@@ -317,7 +318,7 @@
 @keyframes f402-pkt-y{0%{top:0;opacity:1}8%{opacity:1}9%,100%{top:calc(100% - .8rem);opacity:0}}
 @keyframes f402-pulse{0%,100%{opacity:.35;transform:scale(.8)}50%{opacity:1;transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){
-  .flow .fl-node,.flow .fl-pool,.flow .fl-link i,.flow .fl-ring,.flow-pulse i{animation:none}
+  .mflow .fl-node,.mflow .fl-pool,.mflow .fl-link i,.mflow .fl-ring,.flow-pulse i{animation:none}
 }
 
 /* 05 controls */
@@ -336,10 +337,10 @@
 
 /* 07 developers */
 .sec-dev{background:var(--surface)}
-.code{min-width:0;margin:0;border-radius:var(--r-lg);background:var(--ink);overflow:hidden}
-.code figcaption{padding:.8rem 1.2rem;font-size:.85rem;font-weight:600;color:var(--on-ink);border-bottom:1px solid rgba(195,214,223,.2)}
-.code pre{margin:0;padding:1.1rem 1.2rem 1.3rem;overflow-x:auto;font-family:var(--mono);font-stretch:87.5%;font-size:.82rem;line-height:1.65;color:#fff;white-space:pre;background:none;border:0}
-.code code{font:inherit;color:inherit;background:none;padding:0}
+.dev-code{min-width:0;margin:0;border-radius:var(--r-lg);background:var(--ink);overflow:hidden}
+.dev-code figcaption{padding:.8rem 1.2rem;font-size:.85rem;font-weight:600;color:var(--on-ink);border-bottom:1px solid rgba(195,214,223,.2)}
+.dev-code pre{margin:0;padding:1.1rem 1.2rem 1.3rem;overflow-x:auto;font-family:var(--mono);font-stretch:87.5%;font-size:.82rem;line-height:1.65;color:#fff;white-space:pre;background:none;border:0}
+.dev-code code{font:inherit;color:inherit;background:none;padding:0}
 
 /* 08 end */
 .sec-end{border-top:0;padding-top:0}
@@ -352,11 +353,11 @@
 .root a.btn-on-ink:hover{color:#fff}
 
 @media (max-width:1100px){
-  .flow{--gap:2rem}
+  .mflow{--gap:2rem}
   .ava{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media (max-width:980px){
-  .h1b{font-size:min(3.9rem,11.2vw)}
+  .display.h1b{font-size:min(3.9rem,11.2vw)}
   .proof-top,.sec-split,.end{grid-template-columns:1fr}
   .proof-list ul,.q-src ul{grid-template-columns:repeat(2,minmax(0,1fr))}
   .engines{grid-template-columns:1fr}
@@ -372,7 +373,7 @@
   .q-src ul{grid-template-columns:1fr}
 }
 @media (max-width:860px){
-  .flow{grid-template-columns:1fr;--gap:2.2rem;gap:var(--gap)}
+  .mflow{grid-template-columns:1fr;--gap:2.2rem;gap:var(--gap)}
   .fl-node,.fl-branch{min-height:0}
   .fl-branch{margin-left:1.6rem}
   .fl-link{left:calc(2.2rem - 1px);top:100%;width:2px;height:var(--gap);background:repeating-linear-gradient(180deg,var(--ink) 0 6px,transparent 6px 10px)}

@@ -71,10 +71,10 @@ export function Positioning() {
               <span className={c("q-tint")} aria-hidden="true" />
               <i className={c("q-ax", "q-ax-x")} aria-hidden="true" />
               <i className={c("q-ax", "q-ax-y")} aria-hidden="true" />
-              <span className={c("q-q", "tl")} aria-hidden="true">{t("pos.qTL")}</span>
-              <span className={c("q-q", "tr")} aria-hidden="true">{t("pos.qTR")}</span>
-              <span className={c("q-q", "bl")} aria-hidden="true">{t("pos.qBL")}</span>
-              <span className={c("q-q", "br")} aria-hidden="true">{t("pos.qBR")}</span>
+              <span className={c("q-q", "q-tl")} aria-hidden="true">{t("pos.qTL")}</span>
+              <span className={c("q-q", "q-tr")} aria-hidden="true">{t("pos.qTR")}</span>
+              <span className={c("q-q", "q-bl")} aria-hidden="true">{t("pos.qBL")}</span>
+              <span className={c("q-q", "q-br")} aria-hidden="true">{t("pos.qBR")}</span>
               {placed.map(({ id, left, top, p, flip }) => <Marker key={id} p={p} left={left} top={top} flip={flip} />)}
             </div>
             <span className={c("q-end", "q-right")} aria-hidden="true">{t("pos.endRight")} ▶</span>

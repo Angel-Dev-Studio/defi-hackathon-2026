@@ -90,7 +90,7 @@ export function Engines() {
 
       <figure id="flow" ref={fig} className={c("flow-card", play && "play")} aria-labelledby="flow-title">
         <h3 id="flow-title" className={c("flow-h")}>{t("home.flowTitle")}</h3>
-        <ol className={c("flow")}>
+        <ol className={c("mflow")}>
           {FLOW_STEPS.map((step, i) => {
             const { litDelayMs, linkDelayMs } = flowTiming(i);
             return (

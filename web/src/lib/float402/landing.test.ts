@@ -74,7 +74,7 @@ test("the CSS keyframes and the reduced-motion rule match the flow timing", () =
   assert.match(css, new RegExp(`@keyframes f402-pkt-x\\{0%\\{[^}]*\\}(?:[\\d.]+%\\{[^}]*\\})*${pct(FLOW.linkMs)}%,100%\\{`), "packet stop (row)");
   assert.match(css, new RegExp(`@keyframes f402-pkt-y\\{0%\\{[^}]*\\}(?:[\\d.]+%\\{[^}]*\\})*${pct(FLOW.linkMs)}%,100%\\{`), "packet stop (column)");
   assert.match(css, new RegExp(`--flow-cycle:${FLOW_CYCLE_MS}ms`), "cycle length");
-  assert.match(css, /@media \(prefers-reduced-motion:reduce\)\{[^@]*\.flow[^@]*animation:none/, "reduced motion stops the flow");
+  assert.match(css, /@media \(prefers-reduced-motion:reduce\)\{[^@]*\.mflow [^@]*animation:none/, "reduced motion stops the flow");
 });
 
 test("every contract in deployment.json is linked on the explorer, and the L1 order opens in our viewer", () => {

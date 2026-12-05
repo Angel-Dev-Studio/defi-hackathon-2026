@@ -179,7 +179,7 @@ export function Dev() {
           <Ext className={c("tlink")} href={REPO_URL}>{t("home.devRepo")}</Ext>
         </p>
       </div>
-      <figure className={c("code")}>
+      <figure className={c("dev-code")}>
         <figcaption>{t("home.devCodeLabel")}</figcaption>
         <pre tabIndex={0}><code>{code}</code></pre>
       </figure>
@@ -193,8 +193,10 @@ export function End() {
   return (
     <section id="start" className={c("sec", "sec-end")} aria-labelledby="end-title">
       <div className={c("end")}>
-        <h2 id="end-title">{t("home.endTitle")}</h2>
-        <p>{t("home.endLede")}</p>
+        <div>
+          <h2 id="end-title">{t("home.endTitle")}</h2>
+          <p>{t("home.endLede")}</p>
+        </div>
         <div className={c("cta")}>
           <Link className={c("btn", "btn-lime")} href="/panel">{t("land.openPanel")}</Link>
           {VIDEO_URL ? <Ext className={c("btn", "btn-on-ink")} href={VIDEO_URL}>{t("land.watch")}</Ext> : <Ext className={c("btn", "btn-on-ink")} href={REPO_URL}>{t("land.code")}</Ext>}
