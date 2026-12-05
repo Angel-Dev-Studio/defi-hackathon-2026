@@ -1,14 +1,31 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Address, Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { decodeHeader, encodeHeader, responseDigest, runInChannel } from "./receipt.ts";
-import type { PaymentPayload, PaymentRequired, Receipt } from "./receipt.ts";
-import { applyPayment, buildPaymentRequired, newChannel, shouldRedeem, verifyPayment } from "./vendor.ts";
-import type { ChannelState, VendorDeps } from "./vendor.ts";
+import {
+  decodeHeader,
+  encodeHeader,
+  MAX_RESERVATION_TTL_SECONDS,
+  MIN_RESERVATION_TTL_SECONDS,
+  RESERVATION_MIN_LIFE_SECONDS,
+  responseDigest,
+  runInChannel,
+} from "./receipt.ts";
+import type { PaymentPayload, PaymentRequired, PaymentRequirements, Receipt, Reservation } from "./receipt.ts";
+import { applyPayment, buildPaymentRequired, checkReservation, newChannel, shouldRedeem, verifyPayment } from "./vendor.ts";
+import type { ChannelState, ReservationPolicy, VendorDeps } from "./vendor.ts";
+
+/** IFloat402Reservation.Hold as the proxy needs it: amount = remainder; live while amount > 0 and now <= expiry. */
+export type HoldView = { amount: bigint; expiry: bigint };
 
 export type ProxyDeps = VendorDeps & {
   readBrakeCause?: (agent: Address) => number | bigint | Promise<number | bigint>;
   redeem: (receipt: Receipt, signature: Hex) => Promise<Hex>;
+  /** F-27, required with `reservation`: treasury.reservation(agent, vendor). */
+  readReservation?: (agent: Address, vendor: Address) => HoldView | Promise<HoldView>;
+  /** F-27, required with `reservation`: sends treasury.reserve(r, sig); resolves with the hash once it is mined successfully. */
+  reserve?: (reservation: Reservation, signature: Hex) => Promise<Hex>;
+  /** F-27, required with `reservation`: sends treasury.release(agent, vendor) from the vendor; resolves once mined. */
+  release?: (agent: Address, vendor: Address) => Promise<Hex>;
 };
 
 export type VendorProxyOptions = {
@@ -26,6 +43,12 @@ export type VendorProxyOptions = {
   channels?: Map<string, ChannelState>;
   maxBodyBytes?: number;
   upstreamTimeoutMs?: number;
+  /**
+   * F-27 session reservation: the 402 asks for a hold of `amount` for `ttlSeconds`; before serving an agent that has no
+   * live hold for this vendor, the proxy submits the agent's signed reservation on chain (reserve) and serves only after
+   * it is mined. Unset = today's flow (no reservation, nothing changes).
+   */
+  reservation?: ReservationPolicy;
 };
 
 export type RedeemOutcome = {
@@ -36,10 +59,23 @@ export type RedeemOutcome = {
   error?: string;
 };
 
+/** F-27: what ending a session did: the last receipts redeemed (from the hold first), then the rest released. */
+export type SessionEnd = {
+  agent: Address;
+  redeem?: RedeemOutcome;
+  released: bigint;
+  releaseTx?: Hex;
+  error?: string;
+};
+
 export type VendorProxy = {
   handler(req: IncomingMessage, res: ServerResponse): Promise<void>;
   channels: Map<string, ChannelState>;
   redeemDue(): Promise<RedeemOutcome[]>;
+  /** F-27: redeem what this agent still owes (drawn from its hold first), then release the unused rest of the hold. */
+  endSession(agent: Address): Promise<SessionEnd>;
+  /** F-27: endSession for every hold this proxy placed whose expiry has passed. */
+  endExpiredSessions(): Promise<SessionEnd[]>;
 };
 
 export type ProxyConfig = {
@@ -56,6 +92,8 @@ export type ProxyConfig = {
   port: number;
   thresholds: { maxUnredeemed: bigint; maxAgeSeconds: number };
   pollSeconds: number;
+  /** F-27: set when PROXY_RESERVATION_AMOUNT is set. */
+  reservation?: ReservationPolicy;
 };
 
 const DEFAULT_MAX_BODY_BYTES = 1_048_576;
@@ -106,6 +144,57 @@ export function createVendorProxy(o: VendorProxyOptions): VendorProxy {
   const pending = new Map<string, Promise<void>>();
   const backoffUntil = new Map<string, number>();
   let inFlightRedeem: Promise<RedeemOutcome[]> | undefined;
+  const now = () => (o.deps.now ?? Date.now)();
+  const policy = o.reservation;
+  if (policy) {
+    if (policy.amount <= 0n) throw new Error("reservation.amount must be positive");
+    if (
+      !Number.isSafeInteger(policy.ttlSeconds) ||
+      policy.ttlSeconds < MIN_RESERVATION_TTL_SECONDS ||
+      policy.ttlSeconds > MAX_RESERVATION_TTL_SECONDS
+    ) {
+      throw new Error(`reservation.ttlSeconds must be ${MIN_RESERVATION_TTL_SECONDS}..${MAX_RESERVATION_TTL_SECONDS}`);
+    }
+    if (!o.deps.readReservation || !o.deps.reserve || !o.deps.release) {
+      throw new Error("a reservation policy needs deps.readReservation, deps.reserve and deps.release");
+    }
+  }
+  /** F-27: holds this proxy placed (or found live), per agent key, until the session ends. */
+  const holds = new Map<string, { agent: Address; expiry: bigint }>();
+  // chain writes (redeem passes, session ends) one at a time: never two transactions for the same receipt
+  let chainWork: Promise<unknown> = Promise.resolve();
+  function serialized<T>(work: () => Promise<T>): Promise<T> {
+    const result = chainWork.then(work);
+    chainWork = result.catch(() => {});
+    return result;
+  }
+
+  /**
+   * F-27: an agent without a live hold for this vendor must send a valid signed reservation; the proxy submits it and
+   * waits for it to be mined BEFORE the upstream runs. A live hold (this proxy's or one found on chain) is used as is.
+   */
+  async function ensureHold(
+    payment: PaymentPayload,
+    requirements: PaymentRequirements,
+    key: string,
+  ): Promise<{ ok: true; txHash?: Hex } | { ok: false; reason: string }> {
+    const agent = payment.payload.receipt.agent;
+    const nowMs = now();
+    const hold = await o.deps.readReservation!(agent, o.payTo);
+    if (hold.amount > 0n && hold.expiry >= BigInt(Math.floor(nowMs / 1000))) {
+      if (!holds.has(key)) holds.set(key, { agent, expiry: hold.expiry });
+      return { ok: true };
+    }
+    const check = await checkReservation(payment, requirements, policy!, nowMs);
+    if (!check.ok) return check;
+    try {
+      const txHash = await o.deps.reserve!(check.reservation, check.signature);
+      holds.set(key, { agent, expiry: check.reservation.expiry });
+      return { ok: true, txHash };
+    } catch {
+      return { ok: false, reason: "reservation_failed" };
+    }
+  }
 
   async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
     try {
@@ -138,6 +227,7 @@ export function createVendorProxy(o: VendorProxyOptions): VendorProxy {
         asset: o.asset,
         payTo: o.payTo,
         amount: o.price,
+        ...(policy ? { reservation: policy } : {}),
       });
 
       const sigHeader = req.headers["payment-signature"];
@@ -172,6 +262,16 @@ export function createVendorProxy(o: VendorProxyOptions): VendorProxy {
           }
           sendPaymentRequired(res, required, reason);
           return;
+        }
+
+        let reserveTx: Hex | undefined;
+        if (policy) {
+          const held = await ensureHold(payment, requirements, key);
+          if (!held.ok) {
+            sendPaymentRequired(res, required, held.reason);
+            return;
+          }
+          reserveTx = held.txHash;
         }
 
         let upstreamRes: Response;
@@ -225,6 +325,7 @@ export function createVendorProxy(o: VendorProxyOptions): VendorProxy {
           extra: {
             chargedAmount: requirements.amount,
             cumulative: payment.payload.receipt.cumulative,
+            ...(reserveTx ? { reservationTransaction: reserveTx } : {}),
           },
         });
         const contentType = upstreamRes.headers.get("content-type") ?? "application/json; charset=utf-8";
@@ -250,9 +351,9 @@ export function createVendorProxy(o: VendorProxyOptions): VendorProxy {
     for (const [key, channel] of channels.entries()) {
       const snapshot = channel.latest;
       if (!snapshot) continue;
-      const now = (o.deps.now ?? Date.now)();
+      const nowMs = now();
       const until = backoffUntil.get(key);
-      if (until !== undefined && now < until) continue;
+      if (until !== undefined && nowMs < until) continue;
 
       let before: bigint;
       try {
@@ -260,65 +361,122 @@ export function createVendorProxy(o: VendorProxyOptions): VendorProxy {
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         outcomes.push({ agent: snapshot.receipt.agent, cumulative: snapshot.receipt.cumulative, paid: 0n, error: message });
-        backoffUntil.set(key, now + o.thresholds.maxAgeSeconds * 1000);
+        backoffUntil.set(key, nowMs + o.thresholds.maxAgeSeconds * 1000);
         continue;
       }
 
+      // F-27: a hold this proxy placed is drawn only by a redeem BEFORE its expiry; redeem in time whatever the thresholds
+      const hold = holds.get(key);
+      const holdDue =
+        hold !== undefined &&
+        channel.lastCumulative > before &&
+        nowMs >= Number(hold.expiry - BigInt(RESERVATION_MIN_LIFE_SECONDS)) * 1000;
       if (
+        !holdDue &&
         !shouldRedeem(channel, {
           paidOnchain: before,
           maxUnredeemed: o.thresholds.maxUnredeemed,
           maxAgeSeconds: o.thresholds.maxAgeSeconds,
-          now,
+          now: nowMs,
         })
       ) {
         continue;
       }
 
-      const target = channel.latest ?? snapshot;
-      let txHash: Hex | undefined;
-      try {
-        txHash = await o.deps.redeem(target.receipt, target.signature);
-        const after = await o.deps.readPaid(target.receipt.agent, target.receipt.vendor);
-        const paid = after > before ? after - before : 0n;
-        outcomes.push({
-          agent: target.receipt.agent,
-          cumulative: target.receipt.cumulative,
-          paid,
-          txHash,
-        });
-        const settledAt = (o.deps.now ?? Date.now)();
-        if (after >= target.receipt.cumulative) {
-          backoffUntil.delete(key);
-          channel.firstUnredeemedAt = channel.lastCumulative > after ? settledAt : undefined;
-        } else {
-          backoffUntil.set(key, settledAt + o.thresholds.maxAgeSeconds * 1000);
-        }
-      } catch (err) {
-        const failedAt = (o.deps.now ?? Date.now)();
-        const message = err instanceof Error ? err.message : String(err);
-        outcomes.push({
-          agent: target.receipt.agent,
-          cumulative: target.receipt.cumulative,
-          paid: 0n,
-          ...(txHash ? { txHash } : {}),
-          error: message,
-        });
-        backoffUntil.set(key, failedAt + o.thresholds.maxAgeSeconds * 1000);
-      }
+      outcomes.push(await redeemLatest(key, channel, channel.latest ?? snapshot, before));
     }
     return outcomes;
   }
 
+  async function redeemLatest(
+    key: string,
+    channel: ChannelState,
+    target: NonNullable<ChannelState["latest"]>,
+    before: bigint,
+  ): Promise<RedeemOutcome> {
+    let txHash: Hex | undefined;
+    try {
+      txHash = await o.deps.redeem(target.receipt, target.signature);
+      const after = await o.deps.readPaid(target.receipt.agent, target.receipt.vendor);
+      const paid = after > before ? after - before : 0n;
+      const settledAt = now();
+      if (after >= target.receipt.cumulative) {
+        backoffUntil.delete(key);
+        channel.firstUnredeemedAt = channel.lastCumulative > after ? settledAt : undefined;
+      } else {
+        backoffUntil.set(key, settledAt + o.thresholds.maxAgeSeconds * 1000);
+      }
+      return { agent: target.receipt.agent, cumulative: target.receipt.cumulative, paid, txHash };
+    } catch (err) {
+      const failedAt = now();
+      const message = err instanceof Error ? err.message : String(err);
+      backoffUntil.set(key, failedAt + o.thresholds.maxAgeSeconds * 1000);
+      return {
+        agent: target.receipt.agent,
+        cumulative: target.receipt.cumulative,
+        paid: 0n,
+        ...(txHash ? { txHash } : {}),
+        error: message,
+      };
+    }
+  }
+
   function redeemDue(): Promise<RedeemOutcome[]> {
     if (inFlightRedeem) return inFlightRedeem;
-    inFlightRedeem = runRedeemPass().finally(() => {
+    inFlightRedeem = serialized(runRedeemPass).finally(() => {
       inFlightRedeem = undefined;
     });
     return inFlightRedeem;
   }
 
-  return { handler, channels, redeemDue };
+  /** F-27: redeem what the agent still owes this vendor (the hold pays first), then release the unused rest. */
+  async function closeSession(key: string, agent: Address): Promise<SessionEnd> {
+    const out: SessionEnd = { agent, released: 0n };
+    try {
+      const channel = channels.get(key);
+      const latest = channel?.latest;
+      if (channel && latest) {
+        const before = await o.deps.readPaid(latest.receipt.agent, latest.receipt.vendor);
+        if (latest.receipt.cumulative > before) {
+          out.redeem = await redeemLatest(key, channel, latest, before);
+          if (out.redeem.error) {
+            out.error = out.redeem.error;
+            return out; // keep the hold: what was served must be paid first
+          }
+        }
+      }
+      if (o.deps.readReservation && o.deps.release) {
+        const { amount } = await o.deps.readReservation(agent, o.payTo);
+        if (amount > 0n) {
+          out.releaseTx = await o.deps.release(agent, o.payTo);
+          out.released = amount;
+        }
+      }
+      holds.delete(key);
+    } catch (err) {
+      out.error = err instanceof Error ? err.message : String(err);
+    }
+    return out;
+  }
+
+  function endSession(agent: Address): Promise<SessionEnd> {
+    return serialized(() => closeSession(agent.toLowerCase(), agent));
+  }
+
+  function endExpiredSessions(): Promise<SessionEnd[]> {
+    return serialized(async () => {
+      const ended: SessionEnd[] = [];
+      const nowSeconds = BigInt(Math.floor(now() / 1000));
+      for (const [key, hold] of [...holds.entries()]) {
+        const until = backoffUntil.get(key);
+        if (until !== undefined && now() < until) continue; // a failed redeem waits like in redeemDue
+        if (nowSeconds > hold.expiry) ended.push(await closeSession(key, hold.agent));
+      }
+      return ended;
+    });
+  }
+
+  return { handler, channels, redeemDue, endSession, endExpiredSessions };
 }
 
 function isHttpUrl(value: string, allowWs = false): boolean {
@@ -436,6 +594,24 @@ export function readProxyConfig(env: Record<string, string | undefined>): ProxyC
     else pollSeconds = parsed;
   }
 
+  // F-27: optional session reservation (base units); unset = no reservation, today's flow
+  let reservation: ReservationPolicy | undefined;
+  const reservationRaw = env.PROXY_RESERVATION_AMOUNT?.trim();
+  if (reservationRaw !== undefined && reservationRaw !== "") {
+    let ttlSeconds = 600;
+    const ttlRaw = env.PROXY_RESERVATION_TTL_SECONDS?.trim();
+    if (ttlRaw !== undefined && ttlRaw !== "") {
+      const parsed = parsePositiveSafeInt(ttlRaw);
+      if (parsed === null || parsed < MIN_RESERVATION_TTL_SECONDS || parsed > MAX_RESERVATION_TTL_SECONDS) {
+        invalid.push("PROXY_RESERVATION_TTL_SECONDS");
+      } else {
+        ttlSeconds = parsed;
+      }
+    }
+    if (!/^[1-9]\d*$/.test(reservationRaw)) invalid.push("PROXY_RESERVATION_AMOUNT");
+    else reservation = { amount: BigInt(reservationRaw), ttlSeconds };
+  }
+
   if (missing.length > 0 || invalid.length > 0) {
     const parts: string[] = [];
     if (missing.length > 0) parts.push(`missing: ${missing.join(", ")}`);
@@ -460,5 +636,6 @@ export function readProxyConfig(env: Record<string, string | undefined>): ProxyC
       maxAgeSeconds,
     },
     pollSeconds,
+    ...(reservation ? { reservation } : {}),
   };
 }

@@ -25,8 +25,31 @@ const receiptTypes = {
   ],
 } as const;
 
+// F-27: a session reservation (IFloat402Reservation, treasury v3). Same EIP-712 domain as receipts.
+export const RESERVATION_TYPEHASH = keccak256(
+  stringToBytes("Reservation(address agent,address vendor,uint256 amount,uint64 expiry,uint256 nonce)"),
+);
+/** IFloat402Reservation.MAX_RESERVATION_TTL: the longest a hold may live on chain. */
+export const MAX_RESERVATION_TTL_SECONDS = 3600;
+/** Shortest reservation life a vendor may ask for (ttlSeconds) and the client accepts. */
+export const MIN_RESERVATION_TTL_SECONDS = 300;
+/** A reservation with less life than this left is renewed by the client and never submitted by the proxy. */
+export const RESERVATION_MIN_LIFE_SECONDS = 60;
+
+const reservationTypes = {
+  Reservation: [
+    { name: "agent", type: "address" },
+    { name: "vendor", type: "address" },
+    { name: "amount", type: "uint256" },
+    { name: "expiry", type: "uint64" },
+    { name: "nonce", type: "uint256" },
+  ],
+} as const;
+
 const treasuryAbi = parseAbi([
   "function redeem((address agent, address vendor, uint256 cumulative, bytes32 requestHash, uint64 deadline) receipt, bytes signature) returns (uint256 paid)",
+  "function reserve((address agent, address vendor, uint256 amount, uint64 expiry, uint256 nonce) r, bytes signature)",
+  "function release(address agent, address vendor) returns (uint256 released)",
 ]);
 
 export type Receipt = {
@@ -42,6 +65,23 @@ export type WireReceipt = Omit<Receipt, "cumulative" | "deadline"> & {
   deadline: string;
 };
 
+export type Reservation = {
+  agent: Address;
+  vendor: Address;
+  amount: bigint;
+  expiry: bigint;
+  nonce: bigint;
+};
+
+export type WireReservation = Omit<Reservation, "amount" | "expiry" | "nonce"> & {
+  amount: string;
+  expiry: string;
+  nonce: string;
+};
+
+/** In a 402: the vendor serves only inside an on-chain hold of at least `amount` (base units) for about `ttlSeconds`. */
+export type ReservationRequest = { amount: string; ttlSeconds: number };
+
 export type PaymentRequirements = {
   scheme: string;
   network: string;
@@ -54,6 +94,8 @@ export type PaymentRequirements = {
     name: string;
     version: string;
     receiptTtlSeconds: number;
+    /** F-27, optional: present only when the vendor asks for a session reservation. */
+    reservation?: ReservationRequest;
   };
 };
 
@@ -68,7 +110,12 @@ export type PaymentPayload = {
   x402Version: 2;
   resource: PaymentRequired["resource"];
   accepted: PaymentRequirements;
-  payload: { receipt: WireReceipt; signature: Hex };
+  payload: {
+    receipt: WireReceipt;
+    signature: Hex;
+    /** F-27, optional: the agent's signed reservation, sent along when the vendor asked for one. */
+    reservation?: { reservation: WireReservation; signature: Hex };
+  };
 };
 
 export function receiptTypedData(receipt: Receipt, chainId: number, treasury: Address) {
@@ -94,6 +141,49 @@ export function recoverReceiptSigner(receipt: Receipt, chainId: number, treasury
 
 export function parseReceipt(wire: WireReceipt): Receipt {
   return { ...wire, cumulative: parseAmount(wire.cumulative), deadline: parseAmount(wire.deadline) };
+}
+
+export function reservationTypedData(reservation: Reservation, chainId: number, treasury: Address) {
+  return {
+    domain: { name: "Float402", version: "1", chainId, verifyingContract: treasury },
+    types: reservationTypes,
+    primaryType: "Reservation",
+    message: reservation,
+  } as const;
+}
+
+export function hashReservation(reservation: Reservation, chainId: number, treasury: Address): Hex {
+  return hashTypedData(reservationTypedData(reservation, chainId, treasury));
+}
+
+export function signReservation(privateKey: Hex, reservation: Reservation, chainId: number, treasury: Address): Promise<Hex> {
+  return privateKeyToAccount(privateKey).signTypedData(reservationTypedData(reservation, chainId, treasury));
+}
+
+export function recoverReservationSigner(reservation: Reservation, chainId: number, treasury: Address, signature: Hex): Promise<Address> {
+  return recoverTypedDataAddress({ ...reservationTypedData(reservation, chainId, treasury), signature });
+}
+
+export function parseReservation(wire: WireReservation): Reservation {
+  return {
+    agent: wire.agent,
+    vendor: wire.vendor,
+    amount: parseAmount(wire.amount),
+    expiry: parseAmount(wire.expiry),
+    nonce: parseAmount(wire.nonce),
+  };
+}
+
+export function toWireReservation(r: Reservation): WireReservation {
+  return { ...r, amount: r.amount.toString(), expiry: r.expiry.toString(), nonce: r.nonce.toString() };
+}
+
+export function reserveCalldata(reservation: Reservation, signature: Hex): Hex {
+  return encodeFunctionData({ abi: treasuryAbi, functionName: "reserve", args: [reservation, signature] });
+}
+
+export function releaseCalldata(agent: Address, vendor: Address): Hex {
+  return encodeFunctionData({ abi: treasuryAbi, functionName: "release", args: [agent, vendor] });
 }
 
 export function parseAmount(value: string, errorMessage = "Expected an unsigned decimal string"): bigint {

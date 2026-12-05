@@ -13,7 +13,8 @@
 //   add-cfo     APPROVAL 4: approver.addKey(CFO passkey) with two software approvals:  add-cfo --qx 0x… --qy 0x… --go
 //   l1          APPROVAL 5: L1 governor #2 (L1) -> receiver.setPeer (Fuji, 2 approvals) -> passkey-signed freeze order (L1),
 //               verified by RPC; --deliver also tries the ICM delivery (relayer/relay.mjs; optional, never blocks)
-//   demo        APPROVAL 6: the live demo driver (default phases liquidity,calls,runaway,unbrake,sell,keeper; --phases …)
+//   demo        APPROVAL 6: the live demo driver (default phases liquidity,calls,reserve,runaway,unbrake,sell,keeper; --phases …;
+//               F-27: reserve = the v3 session reservation: Reserved -> 3 calls -> redeem ReservationUsed -> ReservationReleased)
 //   rate        APPROVAL 7: ERC-8004 rating of the pay-now vendor (lands on OUR VENDOR_AGENT_ID)
 //   harden      APPROVAL 8: approver.removeKey(software setup key) with setup + CEO approvals, then `checks`
 //   manifest    build-manifest.mjs (hackathon.json deployments + demoTransactions; --out <path> writes elsewhere)
@@ -778,7 +779,7 @@ async function deliver(j, receiver, l1Agent, outPath = paths.l1Dep) {
 async function demo() {
   const dep = readJson(paths.cDep) ?? die("deploy first");
   requireKeys(["AGENT_PRIVATE_KEY", "KEEPER_PRIVATE_KEY", "TERM_VENDOR_PRIVATE_KEY"]);
-  const phases = opt("--phases", "liquidity,calls,runaway,unbrake,sell,keeper");
+  const phases = opt("--phases", "liquidity,calls,reserve,runaway,unbrake,sell,keeper");
   if (!gate(6, `live demo driver, phases ${phases} (public Fuji transactions${phases.includes("govern") ? "; govern changes a live pool parameter after the 120 s timelock" : ""})`)) return;
   const kd = mkdtempSync(join(tmpdir(), "f402-keeper-"));
   try {

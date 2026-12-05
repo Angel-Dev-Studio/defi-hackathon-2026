@@ -10,6 +10,7 @@ import { decodeFunctionData, type Abi, type AbiEvent, type Address, type Hash, t
 import { deployBlock, logSource, network, poolAddress, treasuryAddress } from "./config";
 import { approverAbi, logClient, poolAbi, publicClient, timelockAbi, treasuryAbi } from "./chain";
 import { fromCacheJson, logWindows, mapLimited, MAX_LOG_RANGE, toCacheJson } from "./logs.ts";
+import { toActivity, TREASURY_EVENT_NAMES, type Activity, type RawLog } from "./activity.ts";
 
 const WIDE_WINDOWS_PER_TICK = 6; // 60,000 blocks per tick on the log RPC
 const NARROW_WINDOWS_PER_TICK = 6; // fallback: 600 blocks per tick on the throttled public RPC
@@ -18,79 +19,16 @@ const FALLBACK_WINDOW = 20_000n;
 const KEEP = 400;
 const CACHE_PREFIX = "float402.logs.v1";
 
-type Base = { id: string; block: bigint; logIndex: number; tx: Hash; time: bigint | null };
-export type Activity = Base & (
-  | { kind: "redeemed"; agent: Address; vendor: Address; cumulative: bigint; amount: bigint; requestHash: Hex }
-  | { kind: "braked"; agent: Address; cause: number; by: Address; attempted: bigint }
-  | { kind: "unbraked"; agent: Address; by: Address }
-  | { kind: "agentSet"; agent: Address; dailyLimit: bigint; hourlyLimit: bigint; perReceiptMax: bigint }
-  | { kind: "vendorSet"; vendor: Address; allowed: boolean }
-  | { kind: "agentVendorSet"; agent: Address; vendor: Address; allowed: boolean }
-  | { kind: "funded"; assets: bigint }
-  | { kind: "swept"; assets: bigint }
-  | { kind: "refilled"; assets: bigint }
-  | { kind: "rebalanced"; assets: bigint }
-  | { kind: "paused"; deviationBps: bigint }
-  | { kind: "resumed" }
-  | { kind: "receivableCreated"; rid: bigint; agent: Address; vendor: Address; amount: bigint; dueAt: bigint }
-  | { kind: "receivableDisputed"; rid: bigint; amount: bigint }
-  | { kind: "receivableSettled"; rid: bigint; holder: Address; paid: bigint }
-  | { kind: "reputation"; vendor: Address; agentId: bigint; value: bigint; ok: boolean }
-  | { kind: "bought"; rid: bigint; seller: Address; face: bigint; entitled: bigint; advance: bigint }
-  | { kind: "collected"; rid: bigint; received: bigint; refund: bigint }
-  | { kind: "executed"; nonce: bigint; target: Address; selector: Hex }
-  | { kind: "approval"; actionHash: Hex; qx: Hex; qy: Hex; count: bigint; required: bigint; critical: boolean }
-  | { kind: "scheduled"; opId: Hex; target: Address; data: Hex; delay: bigint }
-  | { kind: "tlExecuted"; opId: Hex }
-  | { kind: "tlCancelled"; opId: Hex }
-);
+export type { Activity } from "./activity.ts";
 
 function events(abi: readonly unknown[], names: string[]): AbiEvent[] {
   return names.map((n) => (abi as AbiEvent[]).find((x) => x.type === "event" && x.name === n)!).filter(Boolean);
 }
 
-const TREASURY_EVENTS = events(treasuryAbi, [
-  "AgentSet", "VendorSet", "AgentVendorSet", "Funded", "Redeemed", "AgentBraked", "AgentUnbraked", "PaymentsPaused",
-  "PaymentsResumed", "Swept", "Refilled", "Rebalanced", "ReceivableCreated", "ReceivableDisputed", "ReceivableSettled",
-  "ReputationWritten",
-]);
+const TREASURY_EVENTS = events(treasuryAbi, TREASURY_EVENT_NAMES);
 const POOL_EVENTS = events(poolAbi, ["Bought", "Collected"]);
 const APPROVER_EVENTS = events(approverAbi, ["Executed", "ApprovalRecorded"]);
 const TIMELOCK_EVENTS = events(timelockAbi, ["CallScheduled", "CallExecuted", "Cancelled"]);
-
-type RawLog = { eventName: string; args: Record<string, unknown>; blockNumber: bigint; logIndex: number; transactionHash: Hash };
-
-function toActivity(log: RawLog): Activity | null {
-  const base: Base = { id: `${log.transactionHash}-${log.logIndex}`, block: log.blockNumber, logIndex: log.logIndex, tx: log.transactionHash, time: null };
-  const a = log.args;
-  const b = (k: string) => BigInt(a[k] as bigint | number);
-  switch (log.eventName) {
-    case "Redeemed": return { ...base, kind: "redeemed", agent: a.agent as Address, vendor: a.vendor as Address, cumulative: b("cumulative"), amount: b("amount"), requestHash: a.requestHash as Hex };
-    case "AgentBraked": return { ...base, kind: "braked", agent: a.agent as Address, cause: Number(a.cause), by: a.by as Address, attempted: b("attemptedAmount") };
-    case "AgentUnbraked": return { ...base, kind: "unbraked", agent: a.agent as Address, by: a.by as Address };
-    case "AgentSet": return { ...base, kind: "agentSet", agent: a.agent as Address, dailyLimit: b("dailyLimit"), hourlyLimit: b("hourlyLimit"), perReceiptMax: b("perReceiptMax") };
-    case "VendorSet": return { ...base, kind: "vendorSet", vendor: a.vendor as Address, allowed: Boolean(a.allowed) };
-    case "AgentVendorSet": return { ...base, kind: "agentVendorSet", agent: a.agent as Address, vendor: a.vendor as Address, allowed: Boolean(a.allowed) };
-    case "Funded": return { ...base, kind: "funded", assets: b("assets") };
-    case "Swept": return { ...base, kind: "swept", assets: b("assets") };
-    case "Refilled": return { ...base, kind: "refilled", assets: b("assets") };
-    case "Rebalanced": return { ...base, kind: "rebalanced", assets: b("assets") };
-    case "PaymentsPaused": return { ...base, kind: "paused", deviationBps: b("deviationBps") };
-    case "PaymentsResumed": return { ...base, kind: "resumed" };
-    case "ReceivableCreated": return { ...base, kind: "receivableCreated", rid: b("id"), agent: a.agent as Address, vendor: a.vendor as Address, amount: b("amount"), dueAt: b("dueAt") };
-    case "ReceivableDisputed": return { ...base, kind: "receivableDisputed", rid: b("id"), amount: b("amount") };
-    case "ReceivableSettled": return { ...base, kind: "receivableSettled", rid: b("id"), holder: a.holder as Address, paid: b("paid") };
-    case "ReputationWritten": return { ...base, kind: "reputation", vendor: a.vendor as Address, agentId: b("agentId"), value: b("value"), ok: Boolean(a.ok) };
-    case "Bought": return { ...base, kind: "bought", rid: b("id"), seller: a.seller as Address, face: b("face"), entitled: b("entitled"), advance: b("advance") };
-    case "Collected": return { ...base, kind: "collected", rid: b("id"), received: b("received"), refund: b("refund") };
-    case "Executed": return { ...base, kind: "executed", nonce: b("nonce"), target: a.target as Address, selector: a.selector as Hex };
-    case "ApprovalRecorded": return { ...base, kind: "approval", actionHash: a.actionHash as Hex, qx: a.qx as Hex, qy: a.qy as Hex, count: b("count"), required: b("required"), critical: Number(a.class_) === 1 };
-    case "CallScheduled": return { ...base, kind: "scheduled", opId: a.id as Hex, target: a.target as Address, data: a.data as Hex, delay: b("delay") };
-    case "CallExecuted": return { ...base, kind: "tlExecuted", opId: a.id as Hex };
-    case "Cancelled": return { ...base, kind: "tlCancelled", opId: a.id as Hex };
-    default: return null;
-  }
-}
 
 export type ActivityFeed = { status: "waiting" | "loading" | "success" | "error"; items: Activity[]; partialHistory: boolean };
 

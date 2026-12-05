@@ -1,4 +1,4 @@
-"""Run Float402 treasury keeper tasks: Jev-advised velocity brakes, due receivables, and cash band."""
+"""Run Float402 treasury keeper tasks: Jev-advised velocity brakes, expired reservations, due receivables, and cash band."""
 
 from decimal import Decimal, ROUND_DOWN
 import json
@@ -30,6 +30,8 @@ RECEIVABLE_CREATED_TOPIC = jev_keeper.summary_hash("ReceivableCreated(uint256,ad
 RECEIVABLE_SETTLED_TOPIC = jev_keeper.summary_hash("ReceivableSettled(uint256,address,uint256)")
 AGENT_SET_TOPIC = jev_keeper.summary_hash("AgentSet(address,uint128,uint128,uint128,uint256)")
 AGENT_BRAKED_TOPIC = jev_keeper.summary_hash("AgentBraked(address,uint8,address,uint256)")
+# F-27: treasury v3 session reservations (IFloat402Reservation)
+RESERVED_TOPIC = jev_keeper.summary_hash("Reserved(address,address,uint256,uint64,uint256,bool)")
 
 # IFloat402Treasury.BrakeCause (append-only; K-06 added ControlPlane = 4: a tighten-only freeze ordered from the L1).
 BRAKE_CAUSES = {
@@ -95,6 +97,17 @@ def due_receivables(created, settled, now):
         if rid not in settled_ids and due_at <= now and rid not in due_by_id:
             due_by_id[rid] = due_at
     return [rid for rid, _ in sorted(due_by_id.items(), key=lambda pair: (pair[1], pair[0]))]
+
+
+def expired_holds(holds, now):
+    """F-27: holds with a remainder whose expiry has passed (anyone may release them), oldest expiry first.
+
+    A hold is live while block.timestamp <= expiry (IFloat402Reservation); an expired remainder still counts in
+    reservedTotal (and reservedPayNow): it keeps money out of freeAssets and, for a pay-now vendor, cash out of the sweep
+    until someone calls release(agent, vendor).
+    """
+    due = [h for h in holds if h["amount"] > 0 and now > h["expiry"]]
+    return sorted(due, key=lambda h: (h["expiry"], h["agent"], h["vendor"]))
 
 
 def velocity_check(stats, now):
@@ -309,6 +322,20 @@ def decode_log(log):
             "agentId": agent_id,
         }
 
+    if topic0 == RESERVED_TOPIC:
+        if len(topics) != 3:
+            raise ValueError("Reserved topic sayısı geçersiz.")
+        amount, expiry, nonce, pay_now = _data_words(log.get("data"), 4)
+        return {
+            "event": "Reserved",
+            "agent": _topic_address(topics[1]),
+            "vendor": _topic_address(topics[2]),
+            "amount": amount,
+            "expiry": expiry,
+            "nonce": nonce,
+            "payNow": pay_now == 1,
+        }
+
     if topic0 == AGENT_BRAKED_TOPIC:
         if len(topics) != 3:
             raise ValueError("AgentBraked topic sayısı geçersiz.")
@@ -489,6 +516,36 @@ class CastChain:
                 )
         return created, settled
 
+    def reserved_totals(self):
+        """F-27: (reservedTotal, reservedPayNow) of the treasury (v3); (0, 0) on a v1/v2 treasury without reservations."""
+        try:
+            total = self._call_words(self.treasury, "reservedTotal()", 1)[0]
+        except (RuntimeError, ValueError):
+            return 0, 0  # the call reverts on a treasury without the F-23 reservation interface
+        pay_now = self._call_words(self.treasury, "reservedPayNow()", 1)[0]
+        return total, pay_now
+
+    def holds(self):
+        """F-27: the current hold of every (agent, vendor) pair that ever reserved (from Reserved logs)."""
+        seen = []
+        for item in self._logs():
+            if item["event"] == "Reserved":
+                pair = (item["agent"], item["vendor"])
+                if pair not in seen:
+                    seen.append(pair)
+        out = []
+        for agent, vendor in seen:
+            amount, expiry, pay_now = self._call_words(
+                self.treasury, "reservation(address,address)", 3, agent, vendor
+            )
+            out.append({"agent": agent, "vendor": vendor, "amount": amount, "expiry": expiry, "payNow": pay_now == 1})
+        return out
+
+    def release(self, agent, vendor):
+        return jev_keeper.send_transaction(
+            self.config, self.treasury, "release(address,address)", [agent, vendor], self.run
+        )
+
     def settle(self, receivable_id):
         return jev_keeper.send_transaction(
             self.config, self.treasury, "settle(uint256)", [str(receivable_id)], self.run
@@ -536,6 +593,24 @@ def run_float402(chain, *, send=False, advisor=None, buffer_bps=DEFAULT_SWEEP_BU
         except (OSError, ValueError, RuntimeError) as exc:
             actions.append({"kind": "brake", "agent": agent, "reason": reason, "status": "failed", "error": str(exc)})
 
+    # F-27: release expired holds first (anyone may, after expiry): it frees reservedTotal before rebalance and sweep.
+    # A chain object without reservations (treasury v1/v2) has no holds().
+    planned_release, planned_release_pay_now = 0, 0
+    for hold in expired_holds(chain.holds() if hasattr(chain, "holds") else [], now):
+        agent, vendor, amount = hold["agent"], hold["vendor"], hold["amount"]
+        print(f"{mode} release {agent} {vendor} {amount}")
+        item = {"kind": "release", "agent": agent, "vendor": vendor, "assets": amount}
+        if not send:
+            actions.append({**item, "status": "planned"})
+            planned_release += amount
+            planned_release_pay_now += amount if hold.get("payNow") else 0
+            continue
+        try:
+            tx = chain.release(agent, vendor)
+            actions.append({**item, "status": "sent", "tx": tx})
+        except (OSError, ValueError, RuntimeError) as exc:
+            actions.append({**item, "status": "failed", "error": str(exc)})
+
     needed = chain.rebalance_needed()
     pulled_estimate = 0
     if needed > 0:
@@ -564,15 +639,20 @@ def run_float402(chain, *, send=False, advisor=None, buffer_bps=DEFAULT_SWEEP_BU
 
     cash = chain.float_balance()
     vault_value = chain.vault_assets()
-    if not send:  # nothing was really moved: apply the planned rebalance to the numbers
+    # F-27: holds count like receivables in the coverage rule (E = encumbered + reservedTotal) and the treasury keeps
+    # max(floatTarget, reservedPayNow) in cash on a sweep
+    reserved_total, reserved_pay_now = chain.reserved_totals() if hasattr(chain, "reserved_totals") else (0, 0)
+    if not send:  # nothing was really moved: apply the planned rebalance and releases to the numbers
         cash += pulled_estimate
         vault_value -= pulled_estimate
+        reserved_total = max(0, reserved_total - planned_release)
+        reserved_pay_now = max(0, reserved_pay_now - planned_release_pay_now)
     cash_op = float_plan(
         cash,
-        chain.float_target(),
+        max(chain.float_target(), reserved_pay_now),
         chain.vault_withdrawable(),
         buffer_bps=buffer_bps,
-        encumbered=chain.encumbered(),
+        encumbered=chain.encumbered() + reserved_total,
         vault_assets=vault_value,
     )
     if cash_op is not None:
@@ -646,6 +726,8 @@ def main(argv=None):
         if action.get("status") == "failed":
             failed = True
             target = action.get("agent", action.get("id", action.get("assets")))
+            if action["kind"] == "release":
+                target = f"{action['agent']} {action['vendor']}"
             error(f"{action['kind']} {target}: {action.get('error', '')}")
     return int(failed)
 

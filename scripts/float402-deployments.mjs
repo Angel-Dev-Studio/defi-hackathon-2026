@@ -15,7 +15,8 @@
 // the L1 blockchainID) and writes the web fields "Float402ControlReceiver" and "l1" (F-10 reads exactly this shape).
 // The L1 explorer base URL is not known in the repo: L1_EXPLORER_URL env or --l1-explorer, else orderTxUrl is null.
 //
-// K-07: checks the protocol revenue settings and the term unit on chain (treasury.protocol() == deployer, feeBps,
+// F-23 (#16): a v3 deployments JSON records protocol = approver and setAgentOperational = false; both are checked on chain.
+// K-07: checks the protocol revenue settings and the term unit on chain (treasury.protocol() == recorded protocol, feeBps,
 // feeRecipient, termUnit, pool.protocolShareBps / feeRecipient) and writes feeBps, protocolShareBps, termUnit and
 // feeRecipient into the web config (a pre-K-07 deployments JSON has none of them: fee 0, share 0, termUnit 86400, null).
 //
@@ -40,7 +41,8 @@ const rpc = opt("--rpc", process.env.RPC_URL);
 const webPath = opt("--web", null);
 const feedUrl = opt("--feed-url", null);
 const pricePerCall = opt("--price-per-call", "5000");
-const l1Path = opt("--l1", join(root, "contracts", "deployments", "161901-float402.json"));
+// F-23: the Fuji L1 governor JSON is the default only off the local rehearsal (a fresh anvil receiver has no peer)
+const l1Path = opt("--l1", chainId === 31337 ? null : join(root, "contracts", "deployments", "161901-float402.json"));
 const l1Explorer = (opt("--l1-explorer", process.env.L1_EXPLORER_URL) || "").replace(/\/$/, "") || null;
 const L1_CHAIN_ID = 161901;
 const L1_NAME = process.env.L1_NAME || "ProofVault Policy"; // the name registered in Builder Console (Glacier, 5 Dec)
@@ -188,7 +190,13 @@ if (rpc) {
   }
   // K-07 protocol revenue + demo term unit (deployments written by the K-07 deploy script carry termUnit)
   if (dep.termUnit !== undefined) {
-    check("treasury.protocol() == deployer", call(T, "protocol()(address)"), dep.protocol);
+    // F-23 (#16): a v3 deploy hands the protocol role to the approver (dep.protocol = approver); v1/v2 JSONs record the deployer
+    check(`treasury.protocol() == ${eq(String(dep.protocol), A) ? "approver (fee / term unit = 2 passkeys)" : "deployer"}`, call(T, "protocol()(address)"), dep.protocol);
+    if (dep.setAgentOperational !== undefined) {
+      const setAgentSel = cast("sig", "setAgent(address,(uint128,uint128,uint128,uint256))");
+      check(`approver.isOperational(treasury, setAgent) == ${dep.setAgentOperational} (limit change = ${dep.setAgentOperational ? 1 : 2} passkey(s))`,
+        call(A, "isOperational(address,bytes4)(bool)", T, setAgentSel), String(dep.setAgentOperational));
+    }
     check("treasury.feeBps()", call(T, "feeBps()(uint16)"), dep.feeBps);
     if (Number(dep.feeBps) > 0) check("treasury.feeRecipient()", call(T, "feeRecipient()(address)"), dep.feeRecipient);
     check("treasury.termUnit() (seconds per term day)", call(T, "termUnit()(uint32)"), dep.termUnit);

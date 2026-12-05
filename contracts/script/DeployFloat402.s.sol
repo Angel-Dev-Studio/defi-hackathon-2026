@@ -60,6 +60,9 @@ import {MockReputation} from "../test/float402/mocks/ReputationMocks.sol";
 ///                                           buys a receivable that is not due yet): e.g. 30 x 60 s = 30 minutes
 ///         The deployer is the treasuries' protocol role (msg.sender of their constructors). Fuji demo values: 30 / deployer /
 ///         1000 / 60 with TERM_DAYS 30 (a 30-day term that matures in 30 minutes).
+///         F-23 (KARARLASTIRILACAKLAR #16): the last deploy step hands the company treasury's protocol role to the
+///         PasskeyApprover (fee, term unit and the role itself become critical = 2 passkeys), and setAgent is no longer an
+///         operational selector (a limit change is critical = 2 passkeys; only unbrake stays operational = 1 passkey).
 ///         F-25 price gate (set at deploy while the deployer owns the treasury): PRICE_FEED_ADDRESS (default on Fuji: Chainlink
 ///         USDC/USD 0x97FE…EB73; local: none), PRICE_GATE_DEVIATION_BPS (200), PRICE_GATE_STALENESS (93600 s = 24 h heartbeat + 2 h).
 ///         Usage: forge script script/DeployFloat402.s.sol --rpc-url <rpc> --broadcast
@@ -203,17 +206,13 @@ contract DeployFloat402 is Script {
         if (q.cfoX != bytes32(0)) {
             _one(q.setupKey, o.approver, address(o.approver), abi.encodeCall(IPasskeyApprover.addKey, (q.cfoX, q.cfoY)));
         }
+        // F-23 (KARARLASTIRILACAKLAR #16): only unbrake is operational (1 passkey). setAgent is NOT registered as operational any
+        // more: changing an agent's limits is critical (2 passkeys), like every other owner call.
         _one(
             q.setupKey,
             o.approver,
             address(o.approver),
             abi.encodeCall(IPasskeyApprover.setOperational, (address(o.treasury), IFloat402Treasury.unbrake.selector, true))
-        );
-        _one(
-            q.setupKey,
-            o.approver,
-            address(o.approver),
-            abi.encodeCall(IPasskeyApprover.setOperational, (address(o.treasury), IFloat402Treasury.setAgent.selector, true))
         );
 
         // -- 3. timelock: delay, proposers = [approver], executors = [anyone], no admin
@@ -231,6 +230,11 @@ contract DeployFloat402 is Script {
 
         // -- 6. thresholds last: 1 for operational, 2 for critical
         _one(q.setupKey, o.approver, address(o.approver), abi.encodeCall(IPasskeyApprover.setThresholds, (1, 2)));
+
+        // -- 7. F-23 (#16): the deployer hands the company treasury's protocol role (settlement fee, term unit, the role
+        // itself) to the approver, so each of those is a critical call (2 passkeys); the deployer keeps no role there.
+        // The fee and the term unit were already set above (step 0). The vendor treasury keeps the deployer (its own owner).
+        o.treasury.transferProtocol(address(o.approver));
 
         vm.stopBroadcast();
 
@@ -359,6 +363,9 @@ contract DeployFloat402 is Script {
         require(o.approver.keyCount() == (q.cfoX == bytes32(0) ? 3 : 4), "approver key count");
         require(o.approver.opThreshold() == 1 && o.approver.critThreshold() == 2, "thresholds");
         require(o.approver.isTargetAllowed(address(o.timelock)) && o.approver.isTargetAllowed(address(o.treasury)), "targets");
+        // F-23 (#16): unbrake is the only operational (1-passkey) treasury call; a limit change needs 2 passkeys
+        require(o.approver.isOperational(address(o.treasury), IFloat402Treasury.unbrake.selector), "unbrake operational");
+        require(!o.approver.isOperational(address(o.treasury), IFloat402Treasury.setAgent.selector), "setAgent must be critical");
         require(o.pool.totalSupply() > 0 && o.pool.totalAssets() >= q.seed, "pool seed");
         require(o.treasury.floatBalance() == q.fund, "treasury funding");
         require(o.treasury.encumbered() == 0, "encumbered");
@@ -377,8 +384,9 @@ contract DeployFloat402 is Script {
             (bool gateOk,) = o.treasury.priceGateStatus();
             require(gateOk, "priceGateStatus not ok: the feed is stale, broken or off peg");
         }
-        // K-07
-        require(o.treasury.protocol() == q.deployer, "treasury.protocol() != deployer");
+        // K-07; F-23 (#16): the protocol role ends with the approver (fee / term unit / role transfer = 2 passkeys)
+        require(o.treasury.protocol() == address(o.approver), "treasury.protocol() != approver");
+        require(o.vendorTreasury.protocol() == q.deployer, "vendorTreasury.protocol() != deployer");
         require(o.treasury.feeBps() == q.feeBps, "treasury.feeBps");
         require(q.feeBps == 0 || o.treasury.feeRecipient() == q.feeRecipient, "treasury.feeRecipient");
         require(o.treasury.termUnit() == q.termUnit, "treasury.termUnit");
@@ -436,7 +444,9 @@ contract DeployFloat402 is Script {
         vm.serializeUint(k, "termUnit", q.termUnit);
         vm.serializeUint(k, "feeBps", q.feeBps);
         vm.serializeUint(k, "protocolShareBps", q.poolShareBps);
-        vm.serializeAddress(k, "protocol", q.deployer);
+        // F-23 (#16): the company treasury's protocol role is the approver after the deploy; setAgent is critical
+        vm.serializeAddress(k, "protocol", address(o.approver));
+        vm.serializeBool(k, "setAgentOperational", false);
         vm.serializeAddress(k, "feeRecipient", q.feeRecipient);
         vm.serializeUint(k, "vendorAgentId", q.vendorAgentId);
         vm.serializeUint(k, "agentDailyLimit", DAILY_LIMIT);

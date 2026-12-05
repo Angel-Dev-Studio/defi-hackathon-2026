@@ -14,6 +14,7 @@ import {IFloat402Collateral} from "./IFloat402Collateral.sol";
 import {IFloat402ControlPlane} from "./IFloat402ControlPlane.sol";
 import {IFloat402Credit} from "./IFloat402Credit.sol";
 import {IFloat402Receivables} from "./IFloat402Receivables.sol";
+import {IFloat402Reservation} from "./IFloat402Reservation.sol";
 import {IFloat402Revenue} from "./IFloat402Revenue.sol";
 import {IFloat402Settlement} from "./IFloat402Settlement.sol";
 import {IFloat402TokenBucket} from "./IFloat402TokenBucket.sol";
@@ -25,7 +26,7 @@ interface IFloat402PriceFeed {
 }
 
 /// @notice Pays agent receipts in cash or issues transferable claims backed by cash and ERC-4626 shares.
-contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settlement, IFloat402Collateral, IFloat402TokenBucket, IFloat402ControlPlane, IFloat402Revenue, EIP712, ReentrancyGuard {
+contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settlement, IFloat402Collateral, IFloat402TokenBucket, IFloat402ControlPlane, IFloat402Revenue, IFloat402Reservation, EIP712, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     uint256 private constant BPS = 10_000;
@@ -35,6 +36,9 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
     uint32 public constant override MAX_TERM_UNIT = 1 days;
     bytes32 public constant override RECEIPT_TYPEHASH =
         keccak256("Receipt(address agent,address vendor,uint256 cumulative,bytes32 requestHash,uint64 deadline)");
+    bytes32 public constant override RESERVATION_TYPEHASH =
+        keccak256("Reservation(address agent,address vendor,uint256 amount,uint64 expiry,uint256 nonce)");
+    uint64 public constant override MAX_RESERVATION_TTL = 1 hours;
 
     address public immutable override asset;
     address public immutable override vault;
@@ -77,6 +81,11 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
     mapping(address => VendorTerms) private _vendorTerms;
     mapping(address => VendorStats) private _vendorStats;
     mapping(uint256 => uint256) public override settledPaid;
+    // F-23 vendor reservations (IFloat402Reservation). Both totals share one slot: one SLOAD in redeem.
+    uint128 public override reservedTotal;
+    uint128 public override reservedPayNow;
+    mapping(address => mapping(address => Hold)) private _holds;
+    mapping(address => mapping(uint256 => bool)) public override reservationNonceUsed;
 
     constructor(address asset_, address vault_, address owner_) EIP712("Float402", "1") {
         if (owner_ == address(0) || IERC4626(vault_).asset() != asset_) revert InvalidConfig();
@@ -90,19 +99,32 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
         emit ProtocolTransferred(address(0), msg.sender);
     }
 
+    // F-23 (contract size): modifiers call one private check each instead of inlining it at every use
     modifier onlyOwner() {
-        if (msg.sender != owner) revert NotOwner();
+        _onlyOwner();
         _;
+    }
+
+    function _onlyOwner() private view {
+        if (msg.sender != owner) revert NotOwner();
     }
 
     modifier onlyControlPlane() {
-        if (msg.sender != controlPlane) revert NotControlPlane();
+        _onlyControlPlane();
         _;
     }
 
+    function _onlyControlPlane() private view {
+        if (msg.sender != controlPlane) revert NotControlPlane();
+    }
+
     modifier onlyOperator() {
-        if (msg.sender != operator) revert NotOperator();
+        _onlyOperator();
         _;
+    }
+
+    function _onlyOperator() private view {
+        if (msg.sender != operator) revert NotOperator();
     }
 
     function transferOwnership(address newOwner) external override onlyOwner {
@@ -114,8 +136,12 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
     // ---- K-07 protocol revenue (IFloat402Revenue): only the protocol role (the deployer), never the company owner
 
     modifier onlyProtocol() {
-        if (msg.sender != protocol) revert NotProtocol();
+        _onlyProtocol();
         _;
+    }
+
+    function _onlyProtocol() private view {
+        if (msg.sender != protocol) revert NotProtocol();
     }
 
     function setProtocolFee(uint16 feeBps_, address feeRecipient_) external override onlyProtocol {
@@ -150,26 +176,32 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
     ///         deactivates and clears the buckets; the next activation starts full.
     function setAgent(address agent, AgentConfig calldata cfg) external override onlyOwner {
         if (agent == address(0)) revert InvalidConfig();
-        if (cfg.dailyLimit != 0) {
-            if (cfg.perReceiptMax == 0 || cfg.perReceiptMax > cfg.hourlyLimit || cfg.hourlyLimit > cfg.dailyLimit) {
-                revert InvalidConfig();
-            }
-        }
+        if (cfg.dailyLimit != 0 && !_validLimits(cfg.dailyLimit, cfg.hourlyLimit, cfg.perReceiptMax)) revert InvalidConfig();
+        _applyLimits(agent, cfg.dailyLimit, cfg.hourlyLimit, cfg.perReceiptMax, cfg.agentId);
+    }
+
+    function _validLimits(uint128 daily, uint128 hourly, uint128 perReceipt) private pure returns (bool) {
+        return perReceipt != 0 && perReceipt <= hourly && hourly <= daily;
+    }
+
+    /// @dev Shared by setAgent and lowerAgentLimits (F-23: one copy, contract size). K-05 D3/D4: the buckets are refilled
+    ///      to now with the OLD limits, then capped at the new capacity (raising never refills); daily 0 clears them; an
+    ///      inactive agent that is activated starts full.
+    function _applyLimits(address agent, uint128 daily, uint128 hourly, uint128 perReceipt, uint256 agentId) private {
+        uint256 oldDaily = _agents[agent].dailyLimit;
         (uint256 hs, uint256 ds) = _tokens(agent);
-        if (cfg.dailyLimit == 0) {
+        if (daily == 0) {
             delete _bucket[agent];
-        } else if (_agents[agent].dailyLimit == 0) {
-            _bucket[agent] = Bucket(uint256(cfg.hourlyLimit) * 1 hours, uint256(cfg.dailyLimit) * 1 days, uint64(block.timestamp));
+        } else if (oldDaily == 0) {
+            _bucket[agent] = Bucket(uint256(hourly) * 1 hours, uint256(daily) * 1 days, uint64(block.timestamp));
         } else {
             _bucket[agent] = Bucket(
-                Math.min(hs, uint256(cfg.hourlyLimit) * 1 hours),
-                Math.min(ds, uint256(cfg.dailyLimit) * 1 days),
-                uint64(block.timestamp)
+                Math.min(hs, uint256(hourly) * 1 hours), Math.min(ds, uint256(daily) * 1 days), uint64(block.timestamp)
             );
         }
-        floatTarget = floatTarget - _agents[agent].dailyLimit + cfg.dailyLimit;
-        _agents[agent] = cfg;
-        emit AgentSet(agent, cfg.dailyLimit, cfg.hourlyLimit, cfg.perReceiptMax, cfg.agentId);
+        floatTarget = floatTarget - oldDaily + daily;
+        _agents[agent] = AgentConfig(daily, hourly, perReceipt, agentId);
+        emit AgentSet(agent, daily, hourly, perReceipt, agentId);
     }
 
     function setControlPlane(address controlPlane_) external override onlyOwner {
@@ -183,19 +215,14 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
         override
         onlyControlPlane
     {
-        AgentConfig memory cur = _agents[agent];
+        AgentConfig storage cur = _agents[agent];
         if (cur.dailyLimit == 0) revert UnknownAgent();
-        if (perReceiptMax == 0 || perReceiptMax > hourlyLimit || hourlyLimit > dailyLimit) revert InvalidConfig();
+        if (!_validLimits(dailyLimit, hourlyLimit, perReceiptMax)) revert InvalidConfig();
         if (dailyLimit > cur.dailyLimit || hourlyLimit > cur.hourlyLimit || perReceiptMax > cur.perReceiptMax) {
             revert NotLowering();
         }
-        (uint256 hs, uint256 ds) = _tokens(agent);
-        _bucket[agent] = Bucket(
-            Math.min(hs, uint256(hourlyLimit) * 1 hours), Math.min(ds, uint256(dailyLimit) * 1 days), uint64(block.timestamp)
-        );
-        floatTarget = floatTarget - cur.dailyLimit + dailyLimit;
-        _agents[agent] = AgentConfig(dailyLimit, hourlyLimit, perReceiptMax, cur.agentId);
-        emit AgentSet(agent, dailyLimit, hourlyLimit, perReceiptMax, cur.agentId);
+        // active and validated: _applyLimits takes the capping branch, exactly as before
+        _applyLimits(agent, dailyLimit, hourlyLimit, perReceiptMax, cur.agentId);
     }
 
     function revokeAgentVendor(address agent, address vendor) external override onlyControlPlane {
@@ -379,25 +406,51 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
         return limit > used ? limit - used : 0;
     }
 
+    /// @dev F-23: a live hold of this vendor adds to what it may serve (it skips the brake, gate and bucket checks in
+    ///      redeem); the rest is today's cap with held cash excluded. Without reservations: identical to before.
     function available(address agent, address vendor) external view override returns (uint256) {
         AgentConfig storage cfg = _agents[agent];
-        if (
-            cfg.dailyLimit == 0 || !isVendorAllowed(agent, vendor) || brakeCause[agent] != BrakeCause.None
-                || !_paymentsOpen()
-        ) {
-            return 0;
+        if (cfg.dailyLimit == 0 || !isVendorAllowed(agent, vendor)) return 0;
+        uint256 held = _liveHold(agent, vendor);
+        uint256 cap;
+        if (brakeCause[agent] == BrakeCause.None && _paymentsOpen()) {
+            cap = Math.min(
+                Math.min(dailyAvailable(agent), hourlyAvailable(agent)),
+                Math.min(cfg.perReceiptMax, _remaining(floatBalance(), reservedPayNow))
+            );
+            if (encumbered != 0 || reservedTotal != 0) cap = Math.min(cap, freeAssets());
         }
-        uint256 cap = Math.min(Math.min(dailyAvailable(agent), hourlyAvailable(agent)), Math.min(cfg.perReceiptMax, floatBalance()));
-        return encumbered == 0 ? cap : Math.min(cap, freeAssets());
+        return Math.min(cfg.perReceiptMax, held + cap);
+    }
+
+    function _liveHold(address agent, address vendor) private view returns (uint256) {
+        Hold storage h = _holds[agent][vendor];
+        return block.timestamp > h.expiry ? 0 : h.amount;
+    }
+
+    /// @dev agent active (UnknownAgent) and vendor allowed for it (VendorNotAllowed), in that order
+    function _activeFor(address agent, address vendor) private view returns (AgentConfig storage cfg) {
+        cfg = _agents[agent];
+        if (cfg.dailyLimit == 0) revert UnknownAgent();
+        if (!isVendorAllowed(agent, vendor)) revert VendorNotAllowed();
+    }
+
+    /// @dev payments open (PaymentsArePaused) and agent not braked (AgentIsBraked), in that order
+    function _requireOpen(address agent) private view {
+        if (!_paymentsOpen()) revert PaymentsArePaused();
+        BrakeCause cause = brakeCause[agent];
+        if (cause != BrakeCause.None) revert AgentIsBraked(cause);
+    }
+
+    function _checkSigner(bytes32 digest, bytes calldata signature, address expected) private pure {
+        (address signer, ECDSA.RecoverError err,) = ECDSA.tryRecover(digest, signature);
+        if (err != ECDSA.RecoverError.NoError || signer != expected) revert InvalidSignature();
     }
 
     function _receiptIncrement(Receipt calldata r, bytes calldata signature) private view returns (uint256) {
-        (address signer, ECDSA.RecoverError err,) = ECDSA.tryRecover(hashReceipt(r), signature);
-        if (err != ECDSA.RecoverError.NoError || signer != r.agent) revert InvalidSignature();
+        _checkSigner(hashReceipt(r), signature, r.agent);
         if (block.timestamp > r.deadline) revert ReceiptExpired();
-        AgentConfig storage cfg = _agents[r.agent];
-        if (cfg.dailyLimit == 0) revert UnknownAgent();
-        if (!isVendorAllowed(r.agent, r.vendor)) revert VendorNotAllowed();
+        AgentConfig storage cfg = _activeFor(r.agent, r.vendor);
         uint256 previous = paidCumulative[r.agent][r.vendor];
         if (r.cumulative <= previous) revert NothingToPay();
         uint256 increment = r.cumulative - previous;
@@ -412,45 +465,125 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
         returns (uint256 paid)
     {
         paid = _receiptIncrement(r, signature);
-        if (!_paymentsOpen()) revert PaymentsArePaused();
-        BrakeCause cause = brakeCause[r.agent];
-        if (cause != BrakeCause.None) revert AgentIsBraked(cause);
-
-        (uint256 hs, uint256 ds) = _tokens(r.agent);
-        if (paid * 1 days > ds) revert OverDailyLimit();
-        if (paid * 1 hours > hs) {
-            _brake(r.agent, BrakeCause.Velocity, paid);
-            return 0;
+        // F-23: a live hold of this (agent, vendor) pays first; it was already budgeted (buckets) and held (free assets),
+        // and an accepted hold is honoured through a brake or a paused gate. Only the excess runs today's checks.
+        Hold storage h = _holds[r.agent][r.vendor];
+        uint256 covered;
+        if (h.amount != 0) {
+            if (block.timestamp > h.expiry) _release(r.agent, r.vendor, h);
+            else covered = Math.min(paid, h.amount);
+        }
+        uint256 excess = paid - covered;
+        if (excess != 0) {
+            _requireOpen(r.agent);
+            (uint256 hs, uint256 ds) = _tokens(r.agent);
+            if (excess * 1 days > ds) revert OverDailyLimit();
+            if (excess * 1 hours > hs) {
+                _brake(r.agent, BrakeCause.Velocity, paid);
+                return 0;
+            }
+            _bucket[r.agent] = Bucket(hs - excess * 1 hours, ds - excess * 1 days, uint64(block.timestamp));
         }
         VendorTerms storage terms = _vendorTerms[r.vendor];
-        if (terms.termsDays == 0) {
-            if (floatBalance() < paid) revert InsufficientFloat();
-            if (encumbered != 0 && paid > freeAssets()) revert ExceedsFree();
-        } else if (paid > freeAssets()) {
+        bool payNow = terms.termsDays == 0;
+        if (payNow) {
+            // the cash left after paying must still cover every OTHER pay-now hold
+            if (floatBalance() + (h.payNow ? covered : 0) < paid + reservedPayNow) revert InsufficientFloat();
+            if ((encumbered != 0 || reservedTotal != 0) && excess > freeAssets()) revert ExceedsFree();
+        } else if (excess > freeAssets()) {
             revert ExceedsFree();
+        }
+        if (covered != 0) {
+            uint128 used = uint128(covered);
+            h.amount -= used;
+            reservedTotal -= used;
+            if (h.payNow) reservedPayNow -= used;
+            emit ReservationUsed(r.agent, r.vendor, covered, h.amount);
         }
 
         paidCumulative[r.agent][r.vendor] = r.cumulative;
-        _bucket[r.agent] = Bucket(hs - paid * 1 hours, ds - paid * 1 days, uint64(block.timestamp));
         // K-07 D3-D5: the vendor pays the settlement fee out of the gross increment; everything above counted gross.
         uint256 fee = paid * feeBps / BPS;
         uint256 net = paid - fee;
         // The per-receipt limit also bounds each individual payment to uint128.
         _vendorStats[r.vendor].lastProof = r.requestHash;
-        if (terms.termsDays == 0) {
+        if (payNow) {
             _vendorStats[r.vendor].paidVolume += uint128(net);
-            IERC20(asset).safeTransfer(r.vendor, net);
+            _send(r.vendor, net);
         } else {
-            // the fee is never a promise: paid in cash now, the receivable is the vendor's net claim
-            if (fee > floatBalance()) revert InsufficientFloat();
+            // the fee is never a promise: paid in cash now (never from held cash), the receivable is the vendor's net claim
+            if (fee + reservedPayNow > floatBalance()) revert InsufficientFloat();
             _createReceivable(r, uint128(net), terms);
         }
         if (fee != 0) {
-            IERC20(asset).safeTransfer(feeRecipient, fee);
+            _send(feeRecipient, fee);
             emit SettlementFeeCharged(r.vendor, r.agent, paid, fee);
         }
+        // F-23 B: 110% coverage at mint. A draw fully inside a hold leaves CV unchanged, so only new money is checked.
+        if (!payNow && excess != 0 && !_coveredNow()) revert CollateralBuffer();
         emit Redeemed(r.agent, r.vendor, r.cumulative, paid, r.requestHash);
     }
+
+    // ---- F-23 vendor reservations (IFloat402Reservation)
+
+    function hashReservation(Reservation calldata r) public view override returns (bytes32) {
+        return _hashTypedDataV4(keccak256(abi.encode(RESERVATION_TYPEHASH, r.agent, r.vendor, r.amount, r.expiry, r.nonce)));
+    }
+
+    function reserve(Reservation calldata r, bytes calldata signature) external override {
+        _checkSigner(hashReservation(r), signature, r.agent);
+        if (reservationNonceUsed[r.agent][r.nonce]) revert ReservationNonceUsed();
+        if (r.expiry <= block.timestamp || r.expiry > block.timestamp + MAX_RESERVATION_TTL) revert BadReservationExpiry();
+        AgentConfig storage cfg = _activeFor(r.agent, r.vendor);
+        if (r.amount == 0) revert InvalidAmount();
+        if (r.amount > cfg.perReceiptMax) revert OverReceiptMax();
+        _requireOpen(r.agent);
+        Hold storage h = _holds[r.agent][r.vendor];
+        if (h.amount != 0) {
+            if (block.timestamp <= h.expiry) revert ReservationExists();
+            _release(r.agent, r.vendor, h);
+        }
+        (uint256 hs, uint256 ds) = _tokens(r.agent);
+        if (r.amount * 1 days > ds) revert OverDailyLimit();
+        if (r.amount * 1 hours > hs) revert OverHourlyLimit();
+        if (r.amount > freeAssets()) revert ExceedsFree();
+        bool payNow = _vendorTerms[r.vendor].termsDays == 0;
+        if (payNow && floatBalance() < r.amount + reservedPayNow) revert InsufficientFloat();
+
+        reservationNonceUsed[r.agent][r.nonce] = true;
+        _bucket[r.agent] = Bucket(hs - r.amount * 1 hours, ds - r.amount * 1 days, uint64(block.timestamp));
+        uint128 amount = uint128(r.amount);
+        reservedTotal += amount;
+        if (payNow) reservedPayNow += amount;
+        h.amount = amount;
+        h.expiry = r.expiry;
+        h.payNow = payNow;
+        emit Reserved(r.agent, r.vendor, r.amount, r.expiry, r.nonce, payNow);
+        // F-23 B: the hold counts like encumbered in the coverage rule
+        if (!_coveredNow()) revert CollateralBuffer();
+    }
+
+    function release(address agent, address vendor) external override returns (uint256) {
+        Hold storage h = _holds[agent][vendor];
+        if (h.amount == 0) revert NoReservation();
+        if (msg.sender != vendor && block.timestamp <= h.expiry) revert NotReleasable();
+        return _release(agent, vendor, h);
+    }
+
+    /// @dev Frees the remainder. The agent's buckets are not refunded (conservative).
+    function _release(address agent, address vendor, Hold storage h) private returns (uint256 amount) {
+        uint128 a = h.amount;
+        h.amount = 0;
+        reservedTotal -= a;
+        if (h.payNow) reservedPayNow -= a;
+        emit ReservationReleased(agent, vendor, a, msg.sender);
+        return a;
+    }
+
+    function reservation(address agent, address vendor) external view override returns (Hold memory) {
+        return _holds[agent][vendor];
+    }
+
 
     function _createReceivable(Receipt calldata r, uint128 amount, VendorTerms storage terms) private {
         uint64 createdAt = uint64(block.timestamp);
@@ -495,14 +628,16 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
         IFloat402Receivables.Receivable memory claim = token.receivable(id);
         if (block.timestamp < claim.dueAt) revert NotDue();
         paid = claim.amount - claim.disputed;
+        // F-23: cash held for pay-now vendors is not used; the shortfall comes from the vault (reverts if it cannot)
         uint256 cash = floatBalance();
-        if (cash < paid) _refill(paid - cash);
+        uint256 keep = paid + reservedPayNow;
+        if (cash < keep) _refill(keep - cash);
 
         address holder = token.ownerOf(id);
         encumbered -= paid;
         settledPaid[id] = paid;
         token.burn(id);
-        if (paid != 0) IERC20(asset).safeTransfer(holder, paid);
+        if (paid != 0) _send(holder, paid);
         VendorStats storage stats = _vendorStats[claim.vendor];
         stats.settledCount++;
         stats.paidVolume += uint128(paid);
@@ -522,12 +657,27 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
 
         bool ok;
         // Solidity's contract-existence check can fail before control reaches catch.
-        if (registry.code.length != 0) {
-            try IERC8004Reputation(registry).giveFeedback(agentId, value, 0, "float402", tag, "", "", bytes32(id)) {
-                ok = true;
-            } catch {}
-        }
+        if (registry.code.length != 0) ok = _giveFeedback(registry, agentId, value, tag, bytes32(id), false);
         emit ReputationWritten(vendor, agentId, value, ok);
+    }
+
+    /// @dev F-23 (contract size): the one giveFeedback call site. strict = bubble the registry's revert data byte for byte
+    ///      (rateVendor); otherwise swallow it without copying it (automatic writes never block money).
+    function _giveFeedback(address registry, uint256 agentId, int128 value, string memory tag, bytes32 hash, bool strict)
+        private
+        returns (bool ok)
+    {
+        try IERC8004Reputation(registry).giveFeedback(agentId, value, 0, "float402", tag, "", "", hash) {
+            ok = true;
+        } catch {
+            if (strict) {
+                assembly ("memory-safe") {
+                    let p := mload(0x40)
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+        }
     }
 
     function rateVendor(address vendor, int128 value, string calldata tag) external override onlyOwner {
@@ -537,7 +687,7 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
         if (registry == address(0) || agentId == 0) revert InvalidConfig();
         VendorStats storage stats = _vendorStats[vendor];
         if (stats.paidVolume == 0) revert NoPaymentProof();
-        IERC8004Reputation(registry).giveFeedback(agentId, value, 0, "float402", tag, "", "", stats.lastProof);
+        _giveFeedback(registry, agentId, value, tag, stats.lastProof, true);
         emit ReputationWritten(vendor, agentId, value, true);
     }
 
@@ -562,16 +712,18 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
         return floatBalance() + vaultAssets();
     }
 
+    /// @dev F-23: held money (reservations) is not free either.
     function freeAssets() public view override returns (uint256) {
-        return _remaining(totalValue(), encumbered);
+        return _remaining(totalValue(), encumbered + reservedTotal);
     }
 
     function sweep(uint256 assets) external override onlyOperator nonReentrant {
         uint256 cash = floatBalance();
-        if (assets > cash || cash - assets < floatTarget) revert BelowFloatTarget();
+        // F-23: cash held for pay-now vendors stays in the float
+        if (assets > cash || cash - assets < Math.max(floatTarget, reservedPayNow)) revert BelowFloatTarget();
         IERC20(asset).forceApprove(vault, assets);
         uint256 shares = IERC4626(vault).deposit(assets, address(this));
-        if (!_covered(floatBalance(), vaultAssets())) revert CollateralBuffer();
+        if (!_coveredNow()) revert CollateralBuffer();
         emit Swept(assets, shares);
     }
 
@@ -580,27 +732,40 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
     }
 
     function _refill(uint256 assets) private {
-        IERC4626(vault).withdraw(assets, address(this), address(this));
+        _vaultWithdraw(assets);
         emit Refilled(assets);
+    }
+
+    /// @dev F-23 (contract size): the one vault withdraw call site (refill, settle, rebalance)
+    function _vaultWithdraw(uint256 assets) private {
+        IERC4626(vault).withdraw(assets, address(this), address(this));
+    }
+
+    /// @dev F-23 (contract size): the one asset transfer call site (redeem, fee, settle, ownerWithdraw)
+    function _send(address to, uint256 amount) private {
+        IERC20(asset).safeTransfer(to, amount);
     }
 
     function ownerWithdraw(address to, uint256 assets) external override onlyOwner nonReentrant {
         if (assets > freeAssets()) revert ExceedsFree();
-        if (assets > floatBalance()) revert InsufficientFloat();
-        IERC20(asset).safeTransfer(to, assets);
-        if (!_covered(floatBalance(), vaultAssets())) revert CollateralBuffer();
+        // F-23: never the cash held for pay-now vendors
+        if (assets + reservedPayNow > floatBalance()) revert InsufficientFloat();
+        _send(to, assets);
+        if (!_coveredNow()) revert CollateralBuffer();
         emit OwnerWithdrawn(to, assets);
     }
 
     /// @dev Coverage rule (see IFloat402Collateral): healthy when no collateral sits in the vault (E <= cash) or
-    ///      vaultValue * 10_000 >= (E - cash) * MIN_VAULT_COVERAGE_BPS.
-    function _covered(uint256 cash, uint256 vaultValue) private view returns (bool) {
-        uint256 e = encumbered;
-        return e <= cash || vaultValue * BPS >= (e - cash) * MIN_VAULT_COVERAGE_BPS;
+    ///      vaultValue * 10_000 >= (E - cash) * MIN_VAULT_COVERAGE_BPS. F-23: E = encumbered + reservedTotal (holds
+    ///      count like receivables); the vault is only read when E > cash.
+    function _coveredNow() private view returns (bool) {
+        uint256 e = encumbered + reservedTotal;
+        uint256 cash = floatBalance();
+        return e <= cash || vaultAssets() * BPS >= (e - cash) * MIN_VAULT_COVERAGE_BPS;
     }
 
     function collateralInVault() public view override returns (uint256) {
-        return _remaining(encumbered, floatBalance());
+        return _remaining(encumbered + reservedTotal, floatBalance());
     }
 
     function vaultCoverageBps() external view override returns (uint256) {
@@ -623,7 +788,7 @@ contract Float402Treasury is IFloat402Treasury, IFloat402Credit, IFloat402Settle
         if (needed == 0) return 0;
         pulled = Math.min(needed, IERC4626(vault).maxWithdraw(address(this)));
         if (pulled == 0) return 0;
-        IERC4626(vault).withdraw(pulled, address(this), address(this));
+        _vaultWithdraw(pulled);
         emit Rebalanced(msg.sender, pulled);
     }
 }

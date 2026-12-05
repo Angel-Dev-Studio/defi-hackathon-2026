@@ -190,17 +190,19 @@ contract Float402ReceivablePool is ERC4626, ReentrancyGuard, IFloat402Receivable
         if (_openIndexPlusOne[treasury][id] == 0) revert UnknownPosition();
         Position memory pos = _positions[treasury][id];
         address rcvAddr = IFloat402Credit(treasury).receivables();
-        bool stillExists = IFloat402Receivables(rcvAddr).exists(id);
+
+        // F-23 C12: settle FIRST, while the position is still open. settle calls out (the treasury's ERC-8004 registry);
+        // until it returns, totalAssets() keeps counting this position (as a settled one once settledPaid is set), so
+        // nothing read during the call sees a NAV without it. deposit/mint are nonReentrant as well (see _deposit).
+        received = IFloat402Receivables(rcvAddr).exists(id)
+            ? IFloat402Credit(treasury).settle(id)
+            : IFloat402Settlement(treasury).settledPaid(id);
 
         _removePosition(treasury, id);
         exposure[treasury] -= pos.entitled;
 
         uint256 shareBps = positionShareBps[treasury][id];
         if (shareBps != 0) delete positionShareBps[treasury][id];
-
-        received = stillExists
-            ? IFloat402Credit(treasury).settle(id)
-            : IFloat402Settlement(treasury).settledPaid(id);
 
         uint256 refund = received > pos.entitled ? received - pos.entitled : 0;
         if (refund != 0) {
@@ -328,6 +330,16 @@ contract Float402ReceivablePool is ERC4626, ReentrancyGuard, IFloat402Receivable
             _ensureCash(assets);
         }
         super._withdraw(caller, receiver, owner_, assets, shares);
+    }
+
+    /// @dev F-23 C12: deposit and mint take the same lock as withdraw/redeem/sell/collect, so no share can be bought from
+    ///      inside a collect (or any other pool call) while the NAV is between two states.
+    function _deposit(address caller, address receiver, uint256 assets, uint256 shares)
+        internal
+        override
+        nonReentrant
+    {
+        super._deposit(caller, receiver, assets, shares);
     }
 
     function _price(address treasury, IFloat402Receivables.Receivable memory r)

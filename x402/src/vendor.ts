@@ -5,15 +5,22 @@ import {
   decodeHeader,
   encodeHeader,
   FLOAT402_SCHEME,
+  MAX_RESERVATION_TTL_SECONDS,
   nextRequestHash,
   parseAmount,
   parseReceipt,
+  parseReservation,
   recoverReceiptSigner,
+  recoverReservationSigner,
   requestDigest,
+  RESERVATION_MIN_LIFE_SECONDS,
   responseDigest,
   runInChannel,
 } from "./receipt.ts";
-import type { PaymentPayload, PaymentRequired, PaymentRequirements, Receipt } from "./receipt.ts";
+import type { PaymentPayload, PaymentRequired, PaymentRequirements, Receipt, Reservation } from "./receipt.ts";
+
+/** F-27: a vendor that serves only inside an on-chain hold (IFloat402Reservation) asks for `amount` for `ttlSeconds`. */
+export type ReservationPolicy = { amount: bigint; ttlSeconds: number };
 
 export type PaymentRequiredOptions = {
   url: string;
@@ -23,10 +30,11 @@ export type PaymentRequiredOptions = {
   asset: Address;
   payTo: Address;
   amount: bigint;
+  reservation?: ReservationPolicy;
 };
 
 export function buildPaymentRequired(options: PaymentRequiredOptions): PaymentRequired {
-  const { url, description, chainId, treasury, asset, payTo, amount } = options;
+  const { url, description, chainId, treasury, asset, payTo, amount, reservation } = options;
   return {
     x402Version: 2,
     resource: { url, description },
@@ -37,9 +45,54 @@ export function buildPaymentRequired(options: PaymentRequiredOptions): PaymentRe
       asset,
       payTo,
       maxTimeoutSeconds: 300,
-      extra: { treasury, name: "Float402", version: "1", receiptTtlSeconds: 86400 },
+      extra: {
+        treasury,
+        name: "Float402",
+        version: "1",
+        receiptTtlSeconds: 86400,
+        ...(reservation ? { reservation: { amount: reservation.amount.toString(), ttlSeconds: reservation.ttlSeconds } } : {}),
+      },
     }],
   };
+}
+
+export type ReservationCheck =
+  | { ok: true; reservation: Reservation; signature: Hex }
+  | { ok: false; reason: "reservation_required" | "invalid_reservation" };
+
+/**
+ * F-27: off-chain check of the reservation sent with an already verified payment, before the vendor spends gas on
+ * reserve(): signed by the receipt's agent for this vendor and treasury, at least the amount asked for, nonzero, and an
+ * expiry the treasury accepts (now + RESERVATION_MIN_LIFE_SECONDS .. now + MAX_RESERVATION_TTL_SECONDS).
+ */
+export async function checkReservation(
+  payment: PaymentPayload,
+  requirements: PaymentRequirements,
+  policy: ReservationPolicy,
+  nowMs: number,
+): Promise<ReservationCheck> {
+  const attached = payment.payload?.reservation;
+  if (!attached) return { ok: false, reason: "reservation_required" };
+  const chainId = Number(/^eip155:([1-9]\d*)$/.exec(requirements.network)?.[1]);
+  try {
+    const reservation = parseReservation(attached.reservation);
+    const agent = payment.payload.receipt.agent;
+    if (typeof agent !== "string" || reservation.agent.toLowerCase() !== agent.toLowerCase()) throw new Error("agent");
+    if (reservation.vendor.toLowerCase() !== requirements.payTo.toLowerCase()) throw new Error("vendor");
+    if (reservation.amount === 0n || reservation.amount < policy.amount) throw new Error("amount");
+    const nowSeconds = BigInt(Math.floor(nowMs / 1000));
+    if (
+      reservation.expiry < nowSeconds + BigInt(RESERVATION_MIN_LIFE_SECONDS) ||
+      reservation.expiry > nowSeconds + BigInt(MAX_RESERVATION_TTL_SECONDS)
+    ) {
+      throw new Error("expiry");
+    }
+    const signer = await recoverReservationSigner(reservation, chainId, requirements.extra.treasury, attached.signature);
+    if (signer.toLowerCase() !== reservation.agent.toLowerCase()) throw new Error("signature");
+    return { ok: true, reservation, signature: attached.signature };
+  } catch {
+    return { ok: false, reason: "invalid_reservation" };
+  }
 }
 
 export type ChannelState = {
