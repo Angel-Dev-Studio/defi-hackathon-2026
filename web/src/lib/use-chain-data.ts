@@ -1,6 +1,6 @@
 "use client";
 
-import { createPublicClient, http, isAddress, isHex, type Abi, type Address } from "viem";
+import { createPublicClient, isAddress, isHex, type Abi, type Address } from "viem";
 import deployments from "@/config/deployments.json";
 import escrowAbi from "@/abi/LienEscrow.json";
 import bondAbi from "@/abi/PermissionedRWA.json";
@@ -8,6 +8,7 @@ import receiverAbi from "@/abi/LienReceiver.json";
 import oracleAbi from "@/abi/NavGuardOracle.json";
 import morphoAbi from "@/abi/Morpho.json";
 import { usePolling } from "./use-polling";
+import { fujiRpcUrls, transportFor } from "./rpc-transport";
 
 export const config = deployments as {
   l1: NetworkConfig;
@@ -17,6 +18,8 @@ export type NetworkConfig = {
   chainId: number | null;
   name: string;
   rpcUrl: string | null;
+  /** Optional ordered fallback list (F-14). */
+  rpcUrls?: string[];
   explorer: string | null;
   contracts: Record<string, string | null>;
 };
@@ -29,7 +32,8 @@ export function validAddress(value: string | null | undefined): value is Address
 
 function clientFor(network: NetworkConfig) {
   if (!network.rpcUrl) return null;
-  return createPublicClient({ transport: http(network.rpcUrl, { timeout: 3_500, retryCount: 0 }), cacheTime: 0 });
+  const urls = network === config.cChain ? fujiRpcUrls(network, []) : [network.rpcUrl];
+  return createPublicClient({ transport: transportFor(urls, { timeout: 3_500, retryCount: 0 }), cacheTime: 0 });
 }
 
 function readers(network: NetworkConfig) {

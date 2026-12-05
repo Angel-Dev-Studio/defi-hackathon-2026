@@ -1,11 +1,12 @@
 "use client";
 
-import { BaseError, CallExecutionError, ContractFunctionRevertedError, ContractFunctionZeroDataError, createPublicClient, http, type Abi, type Address, type Hex } from "viem";
+import { BaseError, CallExecutionError, ContractFunctionRevertedError, ContractFunctionZeroDataError, createPublicClient, type Abi, type Address, type Hex } from "viem";
 import lensJson from "@/abi/proofvault/ProofVaultLens.json";
 import vaultJson from "@/abi/proofvault/ProofVault.json";
 import registryJson from "@/abi/proofvault/PolicyRegistry.json";
 import breakerJson from "@/abi/proofvault/CircuitBreaker.json";
 import erc20Json from "@/abi/proofvault/IERC20Metadata.json";
+import { transportFor } from "../rpc-transport";
 import { address, chain } from "./config";
 
 export const lensAbi = lensJson as Abi;
@@ -50,7 +51,7 @@ export type Policy = {
   utilizationTripBps: number;
 };
 
-export const publicClient = createPublicClient({ chain, transport: http(chain.rpcUrls.default.http[0], { timeout: 8_000, retryCount: 1 }) });
+export const publicClient = createPublicClient({ chain, transport: transportFor(chain.rpcUrls.default.http, { timeout: 8_000, retryCount: 1 }) });
 
 async function read<T>(target: Address | null, abi: Abi, functionName: string, args: readonly unknown[] = []) {
   if (!target) throw new Error("Not deployed yet");

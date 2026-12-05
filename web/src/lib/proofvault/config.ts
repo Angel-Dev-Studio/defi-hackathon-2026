@@ -3,6 +3,7 @@ import { avalancheFuji } from "viem/chains";
 import chainConfig from "@/config/deployments.json";
 import deployment from "./deployment.json";
 import { jevAddress } from "./jev";
+import { fujiRpcUrls } from "../rpc-transport";
 
 /** The five contracts the ProofVault screens talk to. Every address comes from deployment.json (K10). */
 export const CONTRACT_NAMES = ["ProofVault", "ProofVaultLens", "PolicyRegistry", "CircuitBreaker", "USDC"] as const;
@@ -58,18 +59,23 @@ export const jevSentinelAddress: Address | null = jevAddress(file);
 const LOCAL = file.chainId === 31337;
 
 /** Chain and RPC reuse the existing app config (web/src/config), which this card only reads. */
+const fujiDefault = avalancheFuji.rpcUrls.default.http;
+const rpcUrls: string[] = LOCAL ? ["http://127.0.0.1:8545"]
+  : chainConfig.cChain.chainId === file.chainId ? fujiRpcUrls(chainConfig.cChain, fujiDefault) : [...fujiDefault];
+
 export const network = {
   chainId: file.chainId,
   name: LOCAL ? "Local anvil (rehearsal)" : chainConfig.cChain.name,
-  rpcUrl: LOCAL ? "http://127.0.0.1:8545"
-    : chainConfig.cChain.chainId === file.chainId && chainConfig.cChain.rpcUrl ? chainConfig.cChain.rpcUrl : avalancheFuji.rpcUrls.default.http[0],
+  rpcUrl: rpcUrls[0] ?? fujiDefault[0],
+  /** Ordered Fuji RPCs (F-14); reads fall back to the next one when an endpoint fails. */
+  rpcUrls,
   explorer: (chainConfig.cChain.explorer ?? avalancheFuji.blockExplorers.default.url).replace(/\/$/, ""),
 };
 
 export const chain = {
   ...avalancheFuji,
   id: network.chainId,
-  rpcUrls: { default: { http: [network.rpcUrl] } },
+  rpcUrls: { default: { http: network.rpcUrls } },
 };
 
 /** First block to scan for audit events. Not written by the deploy script; null = scan only a recent window. */

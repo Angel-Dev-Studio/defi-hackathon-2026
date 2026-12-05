@@ -2,14 +2,15 @@
 
 // One viem public client and the typed reads of the Float402 panel (card F-07 §2). Every number a screen shows comes from
 // readSnapshot() (or the event scan in events.ts); a failed read throws, so the screen says "Read unavailable", never stale.
-import { createPublicClient, http, type Abi, type Address, type Hex } from "viem";
+import { createPublicClient, type Abi, type Address, type Hex } from "viem";
 import treasuryJson from "@/abi/float402/Float402Treasury.json";
 import receivablesJson from "@/abi/float402/Float402Receivables.json";
 import approverJson from "@/abi/float402/PasskeyApprover.json";
 import timelockJson from "@/abi/float402/TimelockController.json";
 import poolJson from "@/abi/float402/Float402ReceivablePool.json";
+import { transportFor } from "../rpc-transport";
 import {
-  chain, configAgents, configVendors, isLocal, poolAddress, treasuryAddress, vendorTreasuryAddress,
+  chain, network, configAgents, configVendors, isLocal, poolAddress, treasuryAddress, vendorTreasuryAddress,
   type AgentEntry, type VendorEntry,
 } from "./config";
 
@@ -22,7 +23,7 @@ export const timelockAbi = timelockJson as Abi;
 
 export const publicClient = createPublicClient({
   chain,
-  transport: http(chain.rpcUrls.default.http[0]),
+  transport: transportFor(isLocal ? [network.rpcUrl] : network.rpcUrls, { timeout: 8_000, retryCount: 1 }),
   batch: isLocal ? undefined : { multicall: true },
 });
 

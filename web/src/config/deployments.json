@@ -2,7 +2,12 @@
   "cChain": {
     "chainId": 43113,
     "name": "Avalanche Fuji C-Chain",
-    "rpcUrl": "https://api.avax-test.network/ext/bc/C/rpc",
+    "rpcUrl": "https://avalanche-fuji-c-chain-rpc.publicnode.com",
+    "rpcUrls": [
+      "https://avalanche-fuji-c-chain-rpc.publicnode.com",
+      "https://api.avax-test.network/ext/bc/C/rpc",
+      "https://avalanche-fuji.drpc.org"
+    ],
     "explorer": "https://testnet.snowtrace.io",
     "contracts": {
       "LoanToken": "0x4B0a3494DfE605bEDD545c5c16e6282Ad79e562a",
