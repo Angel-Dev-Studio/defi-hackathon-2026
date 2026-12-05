@@ -17,6 +17,8 @@
 // --readd-setup (fork only, with --mutate): undoes harden, approver.addKey(SETUP) approved by CEO + BACKUP.
 // --drop-backup (fork only, with --mutate): also removes the BACKUP software key (variant "harden+": critical then needs the CFO).
 // Software P-256 scalars come from <env-dir>/.env.float402 (SETUP_P256_KEY, CEO_P256_KEY, BACKUP_P256_KEY) and are never printed.
+// F-52: after replace-ceo and harden, pass the throwaway CEO scalar only via F402_FORK_CEO_P256_KEY to verify the new quorum.
+import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { readFileSync, existsSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
@@ -65,7 +67,14 @@ const rd = (fn, args = [], abi = ap, address = AP) => pub.readContract({ address
 
 const soft = {};
 for (const r of ["SETUP", "CEO", "BACKUP"]) if (f402[`${r}_P256_KEY`]) soft[r] = softPasskey(BigInt(f402[`${r}_P256_KEY`]));
+const forkCeoScalar = process.env.F402_FORK_CEO_P256_KEY;
+if (forkCeoScalar) {
+  if (!/^0x[0-9a-fA-F]{64}$/.test(forkCeoScalar)) throw new Error("invalid F402_FORK_CEO_P256_KEY");
+  if (flag("--readd-setup") || flag("--drop-backup")) throw new Error("the F-52 rehearsal checks the hardened state without changing the key set");
+  soft.CEO_DEVICE = softPasskey(BigInt(forkCeoScalar));
+}
 const role = (qx) => {
+  if (soft.CEO_DEVICE?.qx === qx.toLowerCase()) return "CEO (device passkey stand-in)";
   for (const r of ["SETUP", "CEO", "BACKUP", "CFO"]) if ((f402[`${r}_PASSKEY_X`] || "").toLowerCase() === qx.toLowerCase()) return r === "CFO" ? "CFO (phone passkey)" : `${r} (software)`;
   return "unknown";
 };
@@ -127,11 +136,48 @@ async function twoKeys(label, target, data, a, b) {
 const brakeData = encodeFunctionData({ abi: tr, functionName: "brake", args: [AGENT] });
 const unbrakeData = encodeFunctionData({ abi: tr, functionName: "unbrake", args: [AGENT] });
 
+async function rehearseDeviceCeo() {
+  const isKey = ({ qx, qy }) => rd("isKey", [qx, qy]);
+  const cause = () => rd("brakeCause", [AGENT], tr, T);
+  const cfo = { qx: f402.CFO_PASSKEY_X, qy: f402.CFO_PASSKEY_Y };
+  assert.ok(soft.SETUP && soft.CEO && soft.BACKUP && cfo.qx && cfo.qy, "the original four role keys are required for the F-52 check");
+  assert.equal(await rd("keyCount"), 3n, "expected three approver keys");
+  assert.equal(await rd("critThreshold"), 2n, "expected two critical approvals");
+  assert.equal(await rd("opThreshold"), 1n, "expected one operational approval");
+  assert.equal(await isKey(soft.SETUP), false, "SETUP is still registered");
+  assert.equal(await isKey(soft.CEO), false, "software CEO is still registered");
+  assert.ok(await isKey(soft.BACKUP) && await isKey(cfo) && await isKey(soft.CEO_DEVICE), "BACKUP, CFO and the stand-in CEO must be registered");
+  say("\n-- F-52 fork assertions: 3 keys, critical threshold 2, SETUP and software CEO absent");
+
+  if (await cause() !== 0) await send("clear existing brake", T, unbrakeData, "BACKUP", await deadlineOf());
+  assert.equal(await cause(), 0, "agent must start unbraked");
+  const deadline = await deadlineOf();
+  const nonce = await rd("nonce");
+  const action = await send("CRITICAL treasury.brake(agent)", T, brakeData, "BACKUP", deadline);
+  assert.equal(await rd("approvalCount", [action]), 1n);
+  assert.equal(await rd("nonce"), nonce);
+  assert.equal(await cause(), 0);
+  say("  PASS: BACKUP alone records 1/2 approvals and the agent remains unbraked");
+
+  assert.equal(await send("CRITICAL treasury.brake(agent)", T, brakeData, "CEO_DEVICE", deadline), action);
+  assert.equal(await rd("approvalCount", [action]), 2n);
+  assert.equal(await rd("nonce"), nonce + 1n);
+  assert.equal(await cause(), 3);
+  say("  PASS: CEO device stand-in + BACKUP reaches 2/2 and applies the owner brake");
+
+  const unbrake = await send("OPERATIONAL treasury.unbrake(agent)", T, unbrakeData, "BACKUP", await deadlineOf());
+  assert.equal(await rd("approvalCount", [unbrake]), 1n);
+  assert.equal(await cause(), 0);
+  say("  PASS: unbrake succeeds with one BACKUP approval");
+}
+
 await state("approver on the fork (now)");
 say("\n-- probes (eth_call only)");
 for (const who of Object.keys(soft)) await probe("critical treasury.brake(agent)", T, brakeData, who);
 
-if (flag("--mutate")) {
+if (flag("--mutate") && forkCeoScalar) {
+  await rehearseDeviceCeo();
+} else if (flag("--mutate")) {
   say("\n-- fork transactions");
   const c = await rd("brakeCause", [AGENT], tr, T);
   const live = [];

@@ -17,7 +17,8 @@
 //   demo        APPROVAL 6: the live demo driver (default phases liquidity,calls,reserve,runaway,unbrake,sell,keeper; --phases …;
 //               F-27: reserve = the v3 session reservation: Reserved -> 3 calls -> redeem ReservationUsed -> ReservationReleased)
 //   rate        APPROVAL 7: ERC-8004 rating of the pay-now vendor (lands on OUR VENDOR_AGENT_ID)
-//   harden      APPROVAL 8: approver.removeKey(software setup key) with setup + CEO approvals, then `checks`
+//   harden      APPROVAL 8: approver.removeKey(software setup key) with two registered software approvals, then `checks`
+//   replace-ceo APPROVAL 12: replace the software CEO key with a device passkey (--qx/--qy), then `checks`; run before harden
 //   manifest    build-manifest.mjs (hackathon.json deployments + demoTransactions; --out <path> writes elsewhere)
 //   relayers    F-12: generates RELAYER_PRIVATE_KEY (Fuji) + L1_RELAYER_PRIVATE_KEY into .env.float402 (never printed) and prints
 //               the addresses; --go = APPROVAL 9: the deployer sends the Fuji relayer its gas (F402_RELAYER_AVAX, default 0.1)
@@ -624,8 +625,22 @@ async function checks() {
   if (LOCAL_ICM) args.push("--deployment", paths.cDep, "--broadcast", join(broadcastDir, "DeployFloat402.s.sol", String(FUJI_CHAIN), "run-latest.json"));
   if (!LOCAL_ICM && !flag("--no-web")) args.push("--web", paths.web);
   if (opt("--feed-url")) args.push("--feed-url", opt("--feed-url"));
-  const r = await node(args);
+  // These cast calls read public state. An explicit sender keeps Foundry from looking for a local wallet.
+  const r = await node(args, { env: childEnv({ ETH_FROM: ZERO }) });
   if (r.code !== 0) die("an on-chain check FAILED: do not continue");
+  const dep = readJson(paths.cDep);
+  const ceoDevice = dep.ceoDeviceKey;
+  const roles = [
+    ["SETUP", "software", dep.setupKeyX, dep.setupKeyY],
+    ["CEO", "software", f402.CEO_PASSKEY_X, f402.CEO_PASSKEY_Y],
+    ["CEO", "device passkey", ceoDevice?.qx, ceoDevice?.qy],
+    ["BACKUP", "software", f402.BACKUP_PASSKEY_X, f402.BACKUP_PASSKEY_Y],
+    ["CFO", "phone passkey", f402.CFO_PASSKEY_X, f402.CFO_PASSKEY_Y],
+  ];
+  const registered = await Promise.all(roles.map(async ([role, type, qx, qy]) =>
+    HEX32.test(qx || "") && HEX32.test(qy || "") && await call(fuji(), dep.PasskeyApprover, approverGateAbi, "isKey", [qx, qy])
+      ? `${role} = ${type}` : null));
+  if (registered.some(Boolean)) say(`  registered approver roles: ${registered.filter(Boolean).join(", ")}`);
 }
 
 async function addCfo() {
@@ -935,9 +950,27 @@ async function rate() {
 
 async function harden() {
   readJson(paths.cDep) ?? die("deploy first");
-  if (!gate(8, "remove the software setup key from the approver (critical: setup + CEO approvals); later approvals use CEO + BACKUP or the CFO passkey")) return;
+  if (!gate(8, "remove the software setup key from the approver (critical: setup + CEO software approvals, or setup + backup after replace-ceo; 2 transactions)")) return;
   const r = await driver(["--phases", "harden", "--log", paths.demoLog, "--append-log"]);
   if (r.code !== 0) die("harden failed");
+  await checks();
+}
+
+async function replaceCeo() {
+  const qx = opt("--qx");
+  const qy = opt("--qy");
+  if (!HEX32.test(qx || "") || !HEX32.test(qy || "")) die("replace-ceo --qx 0x<64 hex> --qy 0x<64 hex> (the new CEO passkey public key from /panel/passkey)");
+  try {
+    createPublicKey({ key: { kty: "EC", crv: "P-256", x: b64u(qx), y: b64u(qy) }, format: "jwk" });
+  } catch {
+    die("qx/qy is not a point on P-256");
+  }
+  readJson(paths.cDep) ?? die("deploy first");
+  if (!gate(12, "replace the software CEO key with the new CEO device passkey (critical: setup + CEO software approvals, 2 transactions)")) return;
+  const r = await driver(["--phases", "replace-ceo", "--log", paths.demoLog, "--append-log"], {
+    env: childEnv({ CEO_DEVICE_PASSKEY_X: qx, CEO_DEVICE_PASSKEY_Y: qy }),
+  });
+  if (r.code !== 0) die("replace-ceo failed");
   await checks();
 }
 
@@ -1210,9 +1243,9 @@ async function priceGateCmd() {
   say("price gate: set and ok");
 }
 
-const COMMANDS = { preflight, keys, fund, "agent-id": agentId, dryrun, deploy, checks, "add-cfo": addCfo, l1: l1Step, demo, rate, harden, manifest, relayers, "l1-cfo": l1Cfo, "price-gate": priceGateCmd };
+const COMMANDS = { preflight, keys, fund, "agent-id": agentId, dryrun, deploy, checks, "add-cfo": addCfo, l1: l1Step, demo, rate, harden, "replace-ceo": replaceCeo, manifest, relayers, "l1-cfo": l1Cfo, "price-gate": priceGateCmd };
 if (!COMMANDS[cmd]) {
-  console.log(readFileSync(fileURLToPath(import.meta.url), "utf8").split("\n").slice(1, 30).map((l) => l.replace(/^\/\/ ?/, "")).join("\n"));
+  console.log(readFileSync(fileURLToPath(import.meta.url), "utf8").split("\n").slice(1, 31).map((l) => l.replace(/^\/\/ ?/, "")).join("\n"));
   process.exit(cmd ? 2 : 0);
 }
 Promise.resolve(COMMANDS[cmd]()).catch((e) => {
