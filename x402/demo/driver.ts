@@ -25,12 +25,14 @@
 // Admin phases (F-08b; never part of "all"; each is a CRITICAL approver action = two software approvals):
 //   wire-l1    receiver.setPeer(L1 blockchainID, L1 governor) from --l1-deployment <json> (K-06 control plane)
 //   add-cfo    approver.addKey(CFO_PASSKEY_X, CFO_PASSKEY_Y): the real CFO passkey, created later on the Vercel origin
+//   replace-ceo approver.replaceKey(software CEO, device CEO): pass --qx/--qy or CEO_DEVICE_PASSKEY_X/Y
 //   harden     approver.removeKey(setup key): the software setup key stops being an approver key
 //   price-gate F-25: treasury.setPriceGate(--price-feed, --max-deviation-bps, --max-staleness) (the Chainlink USDC/USD gate)
 // Keys: local (chain 31337) = anvil default accounts; any other chain reads the key from the environment variable NAMES
 // DEPLOYER_PRIVATE_KEY KEEPER_PRIVATE_KEY AGENT_PRIVATE_KEY TERM_VENDOR_PRIVATE_KEY SETUP_P256_KEY CEO_P256_KEY BACKUP_P256_KEY.
 // Approvals use the registered software keys in the order SETUP, CEO, BACKUP (a key removed by `harden` is skipped).
 // The receipt feed (what the web reads as receiptFeedUrl) is served at GET http://127.0.0.1:<feed-port>/receipts.
+import { ECDH } from "node:crypto";
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { spawnSync } from "node:child_process";
@@ -75,7 +77,7 @@ const keep = args.includes("--keep");
 const l1DeploymentPath = arg("--l1-deployment");
 const refillWait = !args.includes("--no-refill-wait");
 const ALL = ["liquidity", "calls", "reserve", "runaway", "unbrake", "sell", "keeper", "govern", "maturity", "rate"];
-const ADMIN = ["wire-l1", "add-cfo", "harden", "price-gate"];
+const ADMIN = ["wire-l1", "add-cfo", "replace-ceo", "harden", "price-gate"];
 const phases = new Set((arg("--phases", "all") === "all" ? ALL : arg("--phases")!.split(",")).map((s) => s.trim()));
 for (const p of phases) if (!ALL.includes(p) && !ADMIN.includes(p)) throw new Error(`unknown phase ${p}`);
 const adminOnly = [...phases].every((p) => ADMIN.includes(p));
@@ -111,7 +113,7 @@ function account(index: number, envName: string) {
   return privateKeyToAccount(v as Hex);
 }
 const deployer = account(0, "DEPLOYER_PRIVATE_KEY"); // also the LP
-// admin-only runs (wire-l1, add-cfo, harden) need only the deployer (it relays the approvals) and the software P-256 keys
+// Admin-only runs need only the deployer (it relays the approvals) and the software P-256 keys.
 const keeper = adminOnly ? deployer : account(1, "KEEPER_PRIVATE_KEY"); // operator, and relayer of the pay-now vendor's redeems
 const termVendor = adminOnly ? deployer : account(4, "TERM_VENDOR_PRIVATE_KEY");
 const agent = adminOnly ? deployer : account(5, "AGENT_PRIVATE_KEY");
@@ -198,6 +200,7 @@ const approverAbi = parseAbi([
   "function keyCount() view returns (uint256)",
   "function critThreshold() view returns (uint256)",
   "function addKey(bytes32 qx, bytes32 qy)",
+  "function replaceKey(bytes32 oldQx, bytes32 oldQy, bytes32 newQx, bytes32 newQy)",
   "function removeKey(bytes32 qx, bytes32 qy)",
   "function setPriceGate(address feed, uint16 maxDeviationBps, uint32 maxStaleness)",
   "event ApprovalRecorded(bytes32 indexed actionHash, bytes32 qx, bytes32 qy, uint256 count, uint256 required, uint8 class_)",
@@ -607,6 +610,40 @@ async function admin() {
     if (!st[0]) throw new Error("price gate set but priceGateStatus() is NOT ok: payments are paused (fail-closed); see the numbers above");
   });
 
+  await phase("replace-ceo", "replace the software CEO key with the new device passkey (critical: two approvals)", async () => {
+    const qx = arg("--qx", process.env.CEO_DEVICE_PASSKEY_X) as Hex | undefined;
+    const qy = arg("--qy", process.env.CEO_DEVICE_PASSKEY_Y) as Hex | undefined;
+    const hex32 = /^0x[0-9a-fA-F]{64}$/;
+    if (!qx || !qy || !hex32.test(qx) || !hex32.test(qy)) throw new Error("replace-ceo needs 32-byte hex coordinates (--qx/--qy or CEO_DEVICE_PASSKEY_X/Y)");
+    try {
+      ECDH.convertKey(Buffer.from(`04${qx.slice(2)}${qy.slice(2)}`, "hex"), "prime256v1");
+    } catch {
+      throw new Error("qx/qy is not a point on P-256");
+    }
+    const device = { qx, qy };
+    if (await isKey(device)) {
+      say("    the supplied key is already registered: nothing to do");
+      return;
+    }
+    if (!ceoKey) throw new Error("CEO_P256_KEY is required (the key to replace)");
+    if (!(await isKey(ceoKey))) {
+      say("    the software CEO key is not registered: nothing to do");
+      return;
+    }
+    if (!setupKey || setupKey.qx === ceoKey.qx && setupKey.qy === ceoKey.qy || !(await isKey(setupKey))) {
+      throw new Error("replace-ceo needs the registered software SETUP and CEO keys; run it before harden");
+    }
+    const crit = await pub.readContract({ address: AP, abi: approverAbi, functionName: "critThreshold" });
+    if (crit !== 2n) throw new Error(`replace-ceo expects a critical threshold of 2; found ${crit}`);
+    const data = encodeFunctionData({ abi: approverAbi, functionName: "replaceKey", args: [ceoKey.qx, ceoKey.qy, qx, qy] });
+    say("    approvals by: setup + CEO (software P-256 keys)");
+    await viaApprover("approver.execute(approver.replaceKey(software CEO, device CEO))", AP, data, [setupKey, ceoKey]);
+    if (await isKey(ceoKey) || !(await isKey(device))) throw new Error("CEO key replacement was not confirmed on chain");
+    const current = JSON.parse(readFileSync(deploymentPath, "utf8"));
+    writeFileSync(deploymentPath, JSON.stringify({ ...current, ceoDeviceKey: device }, null, 2) + "\n");
+    say(`    CEO = device passkey; software CEO removed; approver keys: ${await keyCount()}`);
+  });
+
   await phase("harden", "remove the software setup key from the approver (critical: two approvals)", async () => {
     if (!setupKey) throw new Error("SETUP_P256_KEY is required (the key to remove)");
     if (!(await isKey(setupKey))) {
@@ -619,7 +656,7 @@ async function admin() {
     const rc = await viaApprover("approver.execute(approver.removeKey(setup key))", AP, data, await signers(2, "removeKey"));
     for (const e of events(rc)) if (e.eventName === "KeyRemoved") say("      KeyRemoved: the software setup key is no longer an approver key");
     if (await isKey(setupKey)) throw new Error("setup key still registered");
-    say(`    approver keys: ${await keyCount()} (critical threshold ${crit}); later approvals use CEO + backup (software) or the CFO passkey`);
+    say(`    approver keys: ${await keyCount()} (critical threshold ${crit})`);
   });
 }
 

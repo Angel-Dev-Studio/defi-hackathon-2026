@@ -592,5 +592,9 @@
       "want": "0xc3deEafb629d3c175dd0994685711549279d6ddC",
       "ok": true
     }
-  ]
+  ],
+  "ceoDeviceKey": {
+    "qx": "0x9cc2b6caa7a32efe6f402b9055bbc129b6110ceebb18af9df761d31185e82a15",
+    "qy": "0xda9fb48055687eca6abceadd7349b3a986853aa66bad3cfd0cca0e65a0e6d9ff"
+  }
 }
