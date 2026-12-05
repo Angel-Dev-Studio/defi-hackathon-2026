@@ -33,8 +33,8 @@
     "chainId": 161901,
     "name": "ProofVault Policy",
     "governor": "0xD7EfC0763F70bC2472b591111238c7ed3E75234E",
-    "orderTx": null,
-    "orderTxUrl": null,
+    "orderTx": "0x77ec8374103e60d7b173a5a7ea8e29f01e4c6d574bb6c28e6e80ed51b84f79cd",
+    "orderTxUrl": "https://float402.vercel.app/l1/tx/0x77ec8374103e60d7b173a5a7ea8e29f01e4c6d574bb6c28e6e80ed51b84f79cd",
     "deliveryTx": null
   }
 }

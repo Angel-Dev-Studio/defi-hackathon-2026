@@ -15,5 +15,13 @@
   "peerSetTx": "0x36694435f563939f9dd38ad18dc969e51c311b7ab49056af09597bf8f20239db",
   "relayerAllowTx": "0x475a9ec940cb2b85528c0c742bde958c91b5f6947b994d7e9f1692b57ed4a75e",
   "relayerFundTx": "0xe5d53f865b8ab83faf64892a52b6dd7329f81a79f223e7190221ab5071473615",
-  "relayer": "0x3161A5d6877a1d5C98Af4A8D3480b3e40f2b6c58"
+  "relayer": "0x3161A5d6877a1d5C98Af4A8D3480b3e40f2b6c58",
+  "orderTx": "0x77ec8374103e60d7b173a5a7ea8e29f01e4c6d574bb6c28e6e80ed51b84f79cd",
+  "orderNonce": 0,
+  "orderMessageId": "0x9a22f3c252dc3e1ff977cc8892d4e054a9209d5e0c8b62336398e9dac32b34a9",
+  "orderAgent": "0xA3776c6627d141e5E65E346130B2681e85dD820c",
+  "orderBlock": 10,
+  "orderRelayer": "0x3161a5d6877a1d5c98af4a8d3480b3e40f2b6c58",
+  "orderSignedBy": "CFO passkey in the browser (WebAuthn), relayed by the L1 relayer",
+  "deliveryTx": null
 }
