@@ -1,0 +1,33 @@
+// F-42: what a screen may say before the client has read the chain. The server render (and the first client paint) has no
+// data mode and no snapshot yet, so it must never claim "Not deployed yet" for something the deployment config names.
+export const LOADING_NOTE = "Loading on-chain data…";
+
+export type ReadStateInput = {
+  mode: "live" | "mock" | null;
+  /** the treasury address is present in deployment.json */
+  deployed: boolean;
+  snapStatus: string;
+};
+
+/** One line for a live read state, or null when there is nothing to say (mock, or data is there). */
+export function readNoteFor({ mode, deployed, snapStatus }: ReadStateInput): string | null {
+  if (mode === "mock") return null;
+  if (!deployed) return "Not deployed yet";
+  if (mode === null) return LOADING_NOTE;
+  if (snapStatus === "error") return "Read unavailable · retrying";
+  if (snapStatus !== "success") return "Reading Fuji…";
+  return null;
+}
+
+export type AddressSlot = "address" | "loading" | "not-deployed";
+
+/**
+ * A contract address shown in the UI. `fromConfig` addresses come from deployment.json (absent = truly not deployed);
+ * chain-derived ones (approver, timelock) are unknown until the first snapshot lands, which is "loading", not "not deployed".
+ */
+export function addressSlot(address: string | null | undefined, opts: { fromConfig: boolean; deployed: boolean; snapLoaded: boolean }): AddressSlot {
+  if (address) return "address";
+  if (opts.fromConfig) return "not-deployed";
+  if (!opts.deployed) return "not-deployed";
+  return opts.snapLoaded ? "not-deployed" : "loading";
+}

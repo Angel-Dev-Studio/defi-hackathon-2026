@@ -5,6 +5,7 @@ import type { en } from "./en.ts";
 export const tr: Record<keyof typeof en, string> = {
   "lang.label": "Dil",
   "common.notDeployed": "Henüz dağıtılmadı",
+  "common.loadingChain": "Zincir verisi yükleniyor…",
   "common.agent": "ajan",
   "common.vendor": "satıcı",
   "common.vendorCap": "Satıcı",
