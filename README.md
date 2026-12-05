@@ -7,7 +7,7 @@
 **Who pays:** vendors, 0.3% of each payment they collect (live on Fuji); the pool, 10% of its financing profit (set on Fuji); a subscription is planned (section 13).
 **Why Avalanche:** the rules run in C-Chain contracts next to the money. The C-Chain P-256 precompile verifies admin approvals on chain, including the CFO's phone approval that unbraked an agent on Fuji. Critical admin actions on Fuji now require two approvals, including at least one device passkey (section 3.2). A batch of 100 calls settles in one transaction for under $0.0001 per call (section 6, step 4).
 
-> **Live demo:** [float402.vercel.app](https://float402.vercel.app) · **Video:** __VIDEO__ · Avalanche Fuji C-Chain · 781 Foundry tests, 74 keeper tests, 41 x402 tests, 126 web tests, 4 relayer tests (all passing, measured 5 Dec 2026)
+> **Live demo:** [float402.vercel.app](https://float402.vercel.app) · **Video:** [Float402 demo, 2:21, Turkish narration](https://github.com/Angel-Dev-Studio/defi-hackathon-2026/blob/gelistirme/docs/Float402-demo.mp4) · Avalanche Fuji C-Chain · 781 Foundry tests, 74 keeper tests, 41 x402 tests, 126 web tests, 4 relayer tests (all passing, measured 5 Dec 2026)
 
 AI agents spend. Businesses stay in control. Merchants get paid. Liquidity earns.
 
@@ -38,7 +38,7 @@ Unspent money backs the company's promises in ProofVault, which has earned real 
 | **Short description** | Collateral-backed company cards for AI agents. Each agent has an on-chain budget (hourly and daily token buckets, per-receipt cap, vendor allow-list) and is braked in the same transaction when it goes over. Vendors collect x402 cumulative receipts in one batch transaction; a vendor on terms can sell its ERC-721 receivable early to an ERC-4626 LP pool behind a timelock. The treasury, held in ProofVault, is the collateral. Fuji's three admin keys are the CFO's phone passkey, the CEO's tablet passkey and a software recovery key. Unbrake needs one approval. Critical actions need two, including at least one device passkey. Control orders are signed and recorded on our own L1 (tighten-only); ICM delivery to C-Chain was shown end to end on a local Avalanche network. Fuji delivery still waits on a signature aggregator that reaches the managed validator. Reservations, ERC-8004 history and key recovery: sections 6 and 8. |
 | **Repository** | https://github.com/Angel-Dev-Studio/defi-hackathon-2026 |
 | **Live demo** | [float402.vercel.app](https://float402.vercel.app) |
-| **Demo video** | __VIDEO__ |
+| **Demo video** | [docs/Float402-demo.mp4](https://github.com/Angel-Dev-Studio/defi-hackathon-2026/blob/gelistirme/docs/Float402-demo.mp4) (2:21, Turkish narration, the 20-slide deck and the live site) |
 | **Pitch deck** | [docs/Float402-sunum-TR.pdf](docs/Float402-sunum-TR.pdf) (20 slides, Turkish, in the organizer's template; slide PNGs in `docs/sunum/`, generator `scripts/sunum-sablon.mjs`) |
 | **Network** | Avalanche Fuji C-Chain (43113); own permissioned L1 "ProofVault Policy" (chain ID 161901) as the control plane |
 | **L1 bonus claimed** | Yes: real passkey-signed orders signed and recorded on our own L1, chain 161901, plus an ERC-4337 demo there (section 3.3). ICM delivery to C-Chain was shown end to end on a local Avalanche network. On 5 Dec orders from Dispatch (Avalanche's public test L1) were delivered to Fuji over ICM (section 3.3); delivery from our own L1 to Fuji still waits on a signature aggregator that reaches the managed validator. On Fuji C-Chain the passkey owner can apply the same freeze directly. |
