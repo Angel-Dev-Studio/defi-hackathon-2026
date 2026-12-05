@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { AbiEvent, Address, Hash, Hex } from "viem";
+import { createPublicClient, http, type AbiEvent, type Address, type Hash, type Hex } from "viem";
 import jevSentinelJson from "@/abi/proofvault/JevSentinel.json";
-import { address, deployBlock, jevSentinelAddress } from "./config";
+import { address, deployBlock, jevSentinelAddress, network } from "./config";
 import { breakerAbi, publicClient, registryAbi, vaultAbi } from "./chain";
 
 /** One row of the audit trail (K07/K11): money moves, policy changes, breaker trips and Jev decisions. */
@@ -22,9 +22,13 @@ export type AuditFeed = {
   partialHistory: boolean;
 };
 
-/** Public Fuji RPC caps eth_getLogs at 2,048 blocks per call. */
-const CHUNK = 2_000n;
-const CHUNKS_PER_TICK = 10;
+/** F-12: the public Fuji RPC caps eth_getLogs at 100 blocks per call and throttles bursts (measured 5 Dec 2026: 101 is refused
+ *  with -32602; about 9 getLogs, then HTTP 429 without CORS for 20-60 s). Logs are read from publicnode's Fuji RPC (50,000-block
+ *  ranges, CORS *, measured the same day) in 10,000-block chunks; other chains use 100-block chunks on the main RPC. */
+const WIDE_LOGS = network.chainId === 43113 ? "https://avalanche-fuji-c-chain-rpc.publicnode.com" : null;
+const logClient = WIDE_LOGS ? createPublicClient({ transport: http(WIDE_LOGS) }) : publicClient;
+const CHUNK = WIDE_LOGS ? 10_000n : 100n;
+const CHUNKS_PER_TICK = 6;
 /** Without a deployBlock, look back this many blocks (~11 h on Fuji). */
 const FALLBACK_WINDOW = 20_000n;
 const KEEP = 250;
@@ -91,7 +95,7 @@ export function useAuditFeed(): AuditFeed {
         }
         for (let i = 0; i < CHUNKS_PER_TICK && cursor <= latest && !stopped; i++) {
           const to: bigint = cursor + CHUNK - 1n < latest ? cursor + CHUNK - 1n : latest;
-          const logs = await publicClient.getLogs({ address: addresses, events, fromBlock: cursor, toBlock: to });
+          const logs = await logClient.getLogs({ address: addresses, events, fromBlock: cursor, toBlock: to });
           const fresh = logs.map((log) => toEntry(log as never)).filter((item): item is AuditEntry => item !== null);
           entries = [...fresh, ...entries]
             .sort((x, y) => x.blockNumber === y.blockNumber ? y.logIndex - x.logIndex : x.blockNumber > y.blockNumber ? -1 : 1)

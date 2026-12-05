@@ -2,16 +2,35 @@
 
 import { useEffect, useState } from "react";
 import type { Address, Hex } from "viem";
+import { shortAddress } from "@/lib/format";
 import type { Activity } from "@/lib/float402/events";
+import { configAgents, controlReceiverAddress, l1Deployment } from "@/lib/float402/config";
 import { creationOptions, spkiToXY } from "@/lib/float402/passkey";
 import { brakeCauseLabel, usdc } from "@/lib/float402/format";
-import { COMPANY } from "@/lib/float402/site";
+import { useRelayStatus, type RelayResponse } from "@/lib/float402/relay-client";
+import { COMPANY, L1_CONTROL_PLANE } from "@/lib/float402/site";
 import { readNote, useF402 } from "./data";
 import {
-  approveWithPasskey, bytesToB64url, describeAction, keyLabel, Sheet, unbrakeData, useLocalKey, usePendingApprovals,
+  approveWithPasskey, bytesToB64url, describeAction, freezeFromL1, keyLabel, Sheet, unbrakeData, useLocalKey, usePendingApprovals,
   type SheetSigner,
 } from "./passkey";
 import { Addr, c, CheckIcon, FingerprintPaths, KeyIcon, Tx, utcDate, utcTime } from "./ui";
+
+/** F-12: agents the L1 may freeze = active agents on the treasury (AgentSet, newest first) that are not the demo's main agents
+ *  from deployment.json; on the live deployment that is the dedicated L1-demo agent (F-08b decision 3). */
+function l1Agents(items: Activity[]): { address: Address; dailyLimit: bigint }[] {
+  const main = new Set(configAgents.map((a) => a.address.toLowerCase()));
+  const seen = new Set<string>();
+  const out: { address: Address; dailyLimit: bigint }[] = [];
+  for (const x of items) {
+    if (x.kind !== "agentSet" || seen.has(x.agent.toLowerCase())) continue;
+    seen.add(x.agent.toLowerCase());
+    if (x.dailyLimit > 0n && !main.has(x.agent.toLowerCase())) out.push({ address: x.agent, dailyLimit: x.dailyLimit });
+  }
+  return out;
+}
+
+const L1_KEY = "l1-freeze";
 
 const SELECTOR_NAMES: Record<string, string> = { "0x61f658b5": "Unbrake an agent", "0x9a32bbc0": "Change agent limits" };
 
@@ -135,7 +154,15 @@ export function ApprovalsScreen() {
     : (f.live ? f.activity.items : []).filter((x): x is Extract<Activity, { kind: "executed" }> => x.kind === "executed").slice(0, 2)
       .map((x) => ({ id: x.id, title: SELECTOR_NAMES[x.selector] ?? `Owner action ${x.selector}`, line: `nonce ${String(x.nonce)} · ${utcTime(x.time, false)} UTC`, tx: x.tx as string }));
 
-  const current = sel === "setup" ? null : items.find((i) => i.key === sel) ?? items[0] ?? null;
+  // F-12: the L1 freeze order (live only; needs the governor and the receiver in deployment.json)
+  const l1Ready = f.live && !!l1Deployment.governor && !!controlReceiverAddress;
+  const l1Status = useRelayStatus("l1", l1Ready);
+  const l1Agent = l1Ready ? l1Agents(f.activity.items)[0] ?? null : null;
+  const [l1Result, setL1Result] = useState<(RelayResponse & { nonce: bigint }) | null>(null);
+  const l1KeyMatch = !l1Status?.qx || !localKey ? null : l1Status.qx.toLowerCase() === localKey.qx.toLowerCase();
+  const l1Name = l1Deployment.name ?? L1_CONTROL_PLANE.label;
+
+  const current = sel === "setup" || sel === L1_KEY ? null : items.find((i) => i.key === sel) ?? items[0] ?? null;
   const critical = items.filter((i) => i.critical);
   const operational = items.filter((i) => !i.critical);
   const names = mock?.KEY_NAMES;
@@ -173,6 +200,16 @@ export function ApprovalsScreen() {
                   <b>{i.title}</b><span>{i.line}</span><span className={c("chip", "chip-line")}>{String(i.count)} of {String(i.required)}</span>
                 </button>
               )) : <p className={c("qnone")}>Nothing waiting</p>}
+              {l1Ready ? (
+                <>
+                  <p className={c("qh")}>Our L1 · tighten only</p>
+                  {l1Agent ? (
+                    <button className={c("qi")} type="button" aria-pressed={sel === L1_KEY} onClick={() => setSel(L1_KEY)}>
+                      <b>Freeze agent from our L1</b><span>L1-demo agent {shortAddress(l1Agent.address)} · order on chain {l1Deployment.chainId ?? "–"}</span><span className={c("chip", "chip-line")}>1 passkey</span>
+                    </button>
+                  ) : <p className={c("qnone")}>{f.activity.status === "success" ? "No dedicated L1-demo agent on this treasury" : "Reading agents…"}</p>}
+                </>
+              ) : null}
               <p className={c("qh")}>Done</p>
               {done.length ? done.map((d) => (
                 <div key={d.id} className={c("qi", "done")}><b>{d.title}</b><span>{d.line} · <Tx hash={d.tx} live={f.live} /></span><span className={c("chip", "chip-lime")}>Executed</span></div>
@@ -188,20 +225,49 @@ export function ApprovalsScreen() {
 
         <section className={c("ap-d")} data-beat-key="passkey" aria-label="Approval detail">
           <div className={c("sheet")}>
-            {current ? (
+            {sel === L1_KEY && l1Agent && l1Deployment.governor && controlReceiverAddress ? (
+              <Sheet
+                key={L1_KEY}
+                idPrefix="l1" critical={false} required={1n} count={0n} live={f.live} signers={null}
+                relay={{ kind: "l1", only: true }} network="our L1" tags={["L1 order", "Needs 1 passkey"]}
+                title="Freeze agent from our L1"
+                sub="A passkey-signed order on our Avalanche L1. It can only tighten C-Chain (brake this agent), never loosen it or move money."
+                facts={[
+                  ["Order", "Brake (freeze) one agent"],
+                  ["Agent", <>L1-demo agent <Addr key="a" value={l1Agent.address} live /></>],
+                  ["Our L1", `${l1Name} · chain ${l1Deployment.chainId ?? "–"}`],
+                  ["Governor", <span key="g" className={c("mono")}>{shortAddress(l1Deployment.governor)}{l1Status?.nonce ? ` · next order #${l1Status.nonce}` : ""}</span>],
+                  ["Governor key", l1KeyMatch === null ? "Checked on the L1 when you sign" : l1KeyMatch ? "This device's passkey" : "Another passkey: this device cannot sign it"],
+                  ["Reaches C-Chain", "Over ICM once delivered; until then C-Chain is unchanged"],
+                ]}
+                note={l1Status && !l1Status.enabled ? <>L1 relay not ready: {l1Status.reason ?? "off"}.</> : null}
+                doneTitle="Freeze order recorded on our L1."
+                renderDone={(hash) => (
+                  <>Signed on this device · L1 tx <span className={c("mono")}>{shortAddress(hash)}</span>
+                    {l1Result?.order ? <> · order #{l1Result.order.nonce} (PolicyOrderSent)</> : l1Result?.status === "pending" ? " · waiting for the L1 block" : null}
+                    {" "}· gas paid by the Float402 relay</>
+                )}
+                onDecline={() => setSel(null)}
+                onApprove={async (onStep) => {
+                  const r = await freezeFromL1({ agent: l1Agent.address, credentialId: localKey?.credentialId ?? null, onStep });
+                  setL1Result(r);
+                  return { hash: r.hash, executed: true };
+                }}
+              />
+            ) : current ? (
               <Sheet
                 key={current.key}
                 idPrefix="ap" critical={current.critical} required={current.required} count={current.count} live={f.live}
                 title={current.title} sub={current.sub} facts={current.facts} signers={signers}
                 doneTitle={current.critical ? `${String(current.required)} of ${ap?.keys.length ?? 3} approved. Executed.` : "Done. Executed."}
                 onDecline={() => setSel("setup")}
-                onApprove={async (onStep, account) => {
+                onApprove={async (onStep, account, via) => {
                   if (mock) {
                     await new Promise((r) => setTimeout(r, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 300 : 1700));
                     return { hash: null, executed: current.count + 1n >= current.required };
                   }
                   if (!ap || !current.target || !current.data) throw new Error("The treasury owner is not a passkey approver yet.");
-                  const r = await approveWithPasskey({ approver: ap, target: current.target, data: current.data, deadline: current.deadline, account: account!, credentialId: localKey?.credentialId ?? null, onStep });
+                  const r = await approveWithPasskey({ approver: ap, target: current.target, data: current.data, deadline: current.deadline, account, via, credentialId: localKey?.credentialId ?? null, onStep });
                   f.refresh();
                   return r;
                 }}

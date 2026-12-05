@@ -724,3 +724,8 @@
 .l1 .nm .l1note{display:block;white-space:normal;max-width:min(30rem,calc(100vw - 5rem));margin-top:.35rem;font-family:var(--sans);font-size:.875rem;font-weight:600;letter-spacing:0;color:#fff}
 .l1 .nm a{color:#fff;text-decoration:underline;text-underline-offset:.2em}
 .causeNote{display:block;margin-top:.2rem;font-size:.8rem;font-weight:700;color:var(--brake)}
+/* F-12: who sends the approval (wallet or gasless relay), and the L1 order note */
+.via{display:block;width:100%;min-height:44px;margin-top:.4rem;padding:.4rem .2rem;border:0;background:transparent;color:var(--ink);font:inherit;font-size:.92rem;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.via:disabled{opacity:.5;cursor:default}
+.sheetNote{margin-top:.6rem;font-size:.9rem;color:var(--text-2)}
+.relayed{font-size:.86rem;color:var(--muted)}

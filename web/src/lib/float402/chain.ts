@@ -2,7 +2,7 @@
 
 // One viem public client and the typed reads of the Float402 panel (card F-07 §2). Every number a screen shows comes from
 // readSnapshot() (or the event scan in events.ts); a failed read throws, so the screen says "Read unavailable", never stale.
-import { createPublicClient, type Abi, type Address, type Hex } from "viem";
+import { createPublicClient, http, type Abi, type Address, type Hex } from "viem";
 import treasuryJson from "@/abi/float402/Float402Treasury.json";
 import receivablesJson from "@/abi/float402/Float402Receivables.json";
 import approverJson from "@/abi/float402/PasskeyApprover.json";
@@ -10,7 +10,7 @@ import timelockJson from "@/abi/float402/TimelockController.json";
 import poolJson from "@/abi/float402/Float402ReceivablePool.json";
 import { transportFor } from "../rpc-transport";
 import {
-  chain, network, configAgents, configVendors, isLocal, poolAddress, treasuryAddress, vendorTreasuryAddress,
+  chain, network, configAgents, configVendors, isLocal, logSource, poolAddress, treasuryAddress, vendorTreasuryAddress,
   type AgentEntry, type VendorEntry,
 } from "./config";
 
@@ -21,11 +21,16 @@ export const poolAbi = poolJson as Abi;
 /** OpenZeppelin TimelockController (K-04: the pool owner), the compiled ABI from contracts/out (scripts/export-abi.mjs). */
 export const timelockAbi = timelockJson as Abi;
 
+// F-14 (merged with F-12): reads use the ordered Fuji RPC list (publicnode first) with fallback; a throttled endpoint's HTTP 429
+// has no CORS header (a failed fetch), so the next endpoint answers.
 export const publicClient = createPublicClient({
   chain,
   transport: transportFor(isLocal ? [network.rpcUrl] : network.rpcUrls, { timeout: 8_000, retryCount: 1 }),
   batch: isLocal ? undefined : { multicall: true },
 });
+
+/** Event logs (F-12): wide eth_getLogs ranges on logSource (config.ts); events.ts falls back to 100-block windows on publicClient. */
+export const logClient = createPublicClient({ chain, transport: http(logSource.url) });
 
 export type AgentView = AgentEntry & {
   dailyLimit: bigint;
