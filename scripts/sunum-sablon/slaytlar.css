@@ -401,3 +401,7 @@ footer {
 .teamweek .person .avatar { width: 84px; height: 84px; font-size: 32px; margin-bottom: 14px; }
 .teamweek .person h3 { color: var(--pink); }
 .why-list .why { display: block; font-size: 22px; opacity: .72; margin-top: 2px; }
+/* Serdar 16:09: iki renk — madde metni beyaz, açıklama ve vurgu eflatun */
+.plain li { color: var(--ink); }
+.plain li::before { background: var(--pink); }
+.why-list .why { color: var(--pink); opacity: 1; }
