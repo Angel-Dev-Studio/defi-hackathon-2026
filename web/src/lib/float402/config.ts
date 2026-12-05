@@ -2,6 +2,8 @@ import { getAddress, isAddress, type Address } from "viem";
 import { avalancheFuji } from "viem/chains";
 import chainConfig from "@/config/deployments.json";
 import deployment from "./deployment.json";
+import { cleanTx, cleanUrl, l1State, type L1State } from "./l1.ts";
+import { L1_CONTROL_PLANE } from "./site.ts";
 
 /** Same shape F-08's deploy step writes (card F-07 §2). Everything else is read from the chain. */
 type DeploymentFile = {
@@ -13,6 +15,16 @@ type DeploymentFile = {
   agents?: { address?: string; label?: string }[];
   vendors?: { address?: string; label?: string; pricePerCall?: string }[];
   receiptFeedUrl?: string | null;
+  /** F-10 (F-08b writes it after the Fuji deploy). Both keys are optional; a missing key is null. */
+  Float402ControlReceiver?: string | null;
+  l1?: {
+    chainId?: number | null;
+    name?: string | null;
+    governor?: string | null;
+    orderTx?: string | null;
+    orderTxUrl?: string | null;
+    deliveryTx?: string | null;
+  } | null;
 };
 
 const file = deployment as DeploymentFile;
@@ -28,6 +40,7 @@ function addr(value: unknown): Address | null {
 export const treasuryAddress = addr(file.Float402Treasury);
 export const poolAddress = addr(file.Float402ReceivablePool);
 export const vendorTreasuryAddress = addr(file.VendorTreasury);
+export const controlReceiverAddress = addr(file.Float402ControlReceiver);
 export const isDeployed = treasuryAddress !== null;
 
 export type AgentEntry = { address: Address; label: string };
@@ -47,6 +60,25 @@ export const configVendors: VendorEntry[] = (file.vendors ?? [])
 
 export const receiptFeedUrl: string | null =
   typeof file.receiptFeedUrl === "string" && /^https?:\/\//.test(file.receiptFeedUrl) ? file.receiptFeedUrl : null;
+
+/** The L1 control plane (K-06) as deployment.json records it; every field null when absent. */
+const l1File = file.l1 ?? {};
+export const l1Deployment = {
+  chainId: typeof l1File.chainId === "number" ? l1File.chainId : null,
+  name: typeof l1File.name === "string" && l1File.name.trim() ? l1File.name.trim() : null,
+  governor: addr(l1File.governor),
+  orderTx: cleanTx(l1File.orderTx),
+  orderTxUrl: cleanUrl(l1File.orderTxUrl),
+  deliveryTx: cleanTx(l1File.deliveryTx),
+};
+
+/** Plate state from deployment.json first, then the site.ts constant for the order link. */
+export const l1Plate: L1State = l1State({
+  orderTx: l1Deployment.orderTx,
+  orderTxUrl: l1Deployment.orderTxUrl,
+  deliveryTx: l1Deployment.deliveryTx,
+  fallbackUrl: L1_CONTROL_PLANE.txUrl,
+});
 
 /** First block to scan for events; null = only the last 20,000 blocks. */
 export const deployBlock: bigint | null =

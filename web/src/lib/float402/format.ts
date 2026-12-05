@@ -30,12 +30,26 @@ export function pct(bps: bigint): string {
   return `${fixed(bps, 2, 2)}%`;
 }
 
-const CAUSES = ["none", "velocity", "sentinel", "owner"] as const;
+const CAUSES = ["none", "velocity", "sentinel", "owner", "controlPlane"] as const;
 export type BrakeCauseName = (typeof CAUSES)[number] | "unknown";
 
-/** IFloat402Treasury.BrakeCause {None, Velocity, Sentinel, Owner}. */
+/** IFloat402Treasury.BrakeCause {None, Velocity, Sentinel, Owner, ControlPlane} (append-only; K-06 added ControlPlane = 4). */
 export function brakeCauseName(n: number): BrakeCauseName {
   return Number.isInteger(n) && n >= 0 && n < CAUSES.length ? CAUSES[n] : "unknown";
+}
+
+const CAUSE_LABELS: Record<BrakeCauseName, string> = {
+  none: "Active",
+  velocity: "Braked by the velocity rule",
+  sentinel: "Braked by the sentinel",
+  owner: "Braked by the owner",
+  controlPlane: "Frozen by the L1 control plane",
+  unknown: "Braked on-chain",
+};
+
+/** The human label of a brake cause, wherever the panel shows one. An unknown (newer) cause degrades to "Braked on-chain". */
+export function brakeCauseLabel(n: number): string {
+  return CAUSE_LABELS[brakeCauseName(n)];
 }
 
 /** x402/src/receipt.ts Receipt (bigints, checksummed addresses). */

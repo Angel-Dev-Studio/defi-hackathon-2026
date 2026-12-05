@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { Address, Hex } from "viem";
 import type { Activity } from "@/lib/float402/events";
 import { creationOptions, spkiToXY } from "@/lib/float402/passkey";
-import { usdc } from "@/lib/float402/format";
+import { brakeCauseLabel, usdc } from "@/lib/float402/format";
 import { COMPANY } from "@/lib/float402/site";
 import { readNote, useF402 } from "./data";
 import {
@@ -124,8 +124,8 @@ export function ApprovalsScreen() {
       const required = ap.unbrakeOperational ? ap.opThreshold : ap.critThreshold;
       items.push({
         key: `unbrake-${a.address}`, critical: !ap.unbrakeOperational, title: `Unbrake ${a.label}`, sub: "Lift the brake. Limits stay as they are.", count: 0n, required, approvedQx: [],
-        line: `Braked · hourly limit ${usdc(a.hourlyLimit)}`,
-        facts: [["Change", "Lift brake"], ["Agent", <>{a.label} <Addr value={a.address} live /></>], ["Hourly limit", `${usdc(a.hourlyLimit)} USDC, unchanged`], ["Available now", `${usdc(a.hourlyAvailable)} USDC`]],
+        line: `${brakeCauseLabel(a.brakeCause)} · hourly limit ${usdc(a.hourlyLimit)}`,
+        facts: [["Change", "Lift brake"], ["Agent", <>{a.label} <Addr value={a.address} live /></>], ["Brake cause", brakeCauseLabel(a.brakeCause)], ["Hourly limit", `${usdc(a.hourlyLimit)} USDC, unchanged`], ["Available now", `${usdc(a.hourlyAvailable)} USDC`]],
         target: snap.treasury.address, data: unbrakeData(a.address),
       });
     }

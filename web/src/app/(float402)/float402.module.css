@@ -720,3 +720,7 @@
 /* the brake plate drops like a shutter (clip, not translate): it stays inside the frame for the beat check */
 .plate{transform:none;clip-path:inset(0 0 100% 0);transition:clip-path .75s var(--ease-settle)}
 .hm.braked .plate{clip-path:inset(0 0 0 0)}
+/* F-10: honest L1 plate states and the control-plane row */
+.l1 .nm .l1note{display:block;white-space:normal;max-width:min(30rem,calc(100vw - 5rem));margin-top:.35rem;font-family:var(--sans);font-size:.875rem;font-weight:600;letter-spacing:0;color:#fff}
+.l1 .nm a{color:#fff;text-decoration:underline;text-underline-offset:.2em}
+.causeNote{display:block;margin-top:.2rem;font-size:.8rem;font-weight:700;color:var(--brake)}

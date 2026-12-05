@@ -2,10 +2,11 @@
 
 // One viem public client and the typed reads of the Float402 panel (card F-07 §2). Every number a screen shows comes from
 // readSnapshot() (or the event scan in events.ts); a failed read throws, so the screen says "Read unavailable", never stale.
-import { createPublicClient, http, parseAbi, type Abi, type Address, type Hex } from "viem";
+import { createPublicClient, http, type Abi, type Address, type Hex } from "viem";
 import treasuryJson from "@/abi/float402/Float402Treasury.json";
 import receivablesJson from "@/abi/float402/Float402Receivables.json";
 import approverJson from "@/abi/float402/PasskeyApprover.json";
+import timelockJson from "@/abi/float402/TimelockController.json";
 import poolJson from "@/abi/float402/Float402ReceivablePool.json";
 import {
   chain, configAgents, configVendors, isLocal, poolAddress, treasuryAddress, vendorTreasuryAddress,
@@ -16,14 +17,8 @@ export const treasuryAbi = treasuryJson as Abi;
 export const receivablesAbi = receivablesJson as Abi;
 export const approverAbi = approverJson as Abi;
 export const poolAbi = poolJson as Abi;
-/** OpenZeppelin TimelockController (K-04: the pool owner), only what the panel reads. */
-export const timelockAbi = parseAbi([
-  "function getMinDelay() view returns (uint256)",
-  "function getTimestamp(bytes32 id) view returns (uint256)",
-  "event CallScheduled(bytes32 indexed id, uint256 indexed index, address target, uint256 value, bytes data, bytes32 predecessor, uint256 delay)",
-  "event CallExecuted(bytes32 indexed id, uint256 indexed index, address target, uint256 value, bytes data)",
-  "event Cancelled(bytes32 indexed id)",
-]);
+/** OpenZeppelin TimelockController (K-04: the pool owner), the compiled ABI from contracts/out (scripts/export-abi.mjs). */
+export const timelockAbi = timelockJson as Abi;
 
 export const publicClient = createPublicClient({
   chain,
@@ -71,6 +66,8 @@ export type TreasuryView = {
   gateOk: boolean;
   deviationBps: bigint;
   paymentsPaused: boolean;
+  /** K-06: the single address allowed to tighten (the C-Chain control receiver); null when unset or on a treasury before K-06. */
+  controlPlane: Address | null;
 };
 
 export type PoolView = {
@@ -236,7 +233,7 @@ export async function readSnapshot(): Promise<Snapshot> {
   if (!t) throw new Error("not deployed");
   const block = await publicClient.getBlock();
   const [owner, receivables, reputationRegistry, totalValue, floatBalance, floatTarget, vaultAssets, vaultShares, encumbered, freeAssets,
-    collateralInVault, vaultCoverageBps, rebalanceNeeded, gate, paymentsPaused] = await Promise.all([
+    collateralInVault, vaultCoverageBps, rebalanceNeeded, gate, paymentsPaused, controlPlane] = await Promise.all([
     read(t, treasuryAbi, "owner") as Promise<Address>,
     opt<Address>(read(t, treasuryAbi, "receivables")),
     opt<Address>(read(t, treasuryAbi, "reputationRegistry")),
@@ -252,6 +249,7 @@ export async function readSnapshot(): Promise<Snapshot> {
     opt<bigint>(read(t, treasuryAbi, "rebalanceNeeded")),
     read(t, treasuryAbi, "priceGateStatus") as Promise<readonly [boolean, bigint]>,
     read(t, treasuryAbi, "paymentsPaused") as Promise<boolean>,
+    opt<Address>(read(t, treasuryAbi, "controlPlane")),
   ]);
   const vendorEntries: VendorEntry[] = configVendors.length
     ? configVendors
@@ -281,7 +279,7 @@ export async function readSnapshot(): Promise<Snapshot> {
       address: t, owner, receivables: zero(receivables), reputationRegistry: zero(reputationRegistry),
       totalValue, floatBalance, floatTarget, vaultAssets, vaultShares, encumbered, freeAssets,
       collateralInVault, vaultCoverageBps, rebalanceNeeded,
-      gateOk: gate[0], deviationBps: gate[1], paymentsPaused,
+      gateOk: gate[0], deviationBps: gate[1], paymentsPaused, controlPlane: zero(controlPlane),
     },
     agents,
     vendors,

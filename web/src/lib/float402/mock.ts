@@ -30,6 +30,7 @@ export const ADDR = {
   searchApi: fake(0x5e1),
   dataApi: fake(0xda7a),
   operating: fake(0x3c1f),
+  controlReceiver: fake(0xc7a1),
 };
 
 const KEYS = {
@@ -65,7 +66,7 @@ export function snapshot(): Snapshot {
       totalValue: u("25,000.00"), floatBalance: u("2,380.00"), floatTarget: u("650.00"), vaultAssets: u("22,620.00"), vaultShares: u("22,410.00"),
       encumbered: RECEIVABLE_7.amount, freeAssets: u("25,000.00") - RECEIVABLE_7.amount,
       collateralInVault: 0n, vaultCoverageBps: 2n ** 256n - 1n, rebalanceNeeded: 0n,
-      gateOk: true, deviationBps: 4n, paymentsPaused: false,
+      gateOk: true, deviationBps: 4n, paymentsPaused: false, controlPlane: ADDR.controlReceiver,
     },
     agents: [
       { address: ADDR.tryOnAgent, label: "try-on-agent", dailyLimit: u("400"), hourlyLimit: u("40"), perReceiptMax: u("2"), agentId: 0n,
@@ -73,7 +74,7 @@ export function snapshot(): Snapshot {
       { address: ADDR.researchAgent, label: "research-agent", dailyLimit: u("150"), hourlyLimit: u("15"), perReceiptMax: u("1"), agentId: 0n,
         dailyAvailable: u("150") - u("41.85"), hourlyAvailable: u("15") - u("3.10"), brakeCause: 0, allowedVendors: [ADDR.searchApi] },
       { address: ADDR.catalogAgent, label: "catalog-agent", dailyLimit: u("100"), hourlyLimit: u("10"), perReceiptMax: u("5"), agentId: 0n,
-        dailyAvailable: u("100"), hourlyAvailable: u("10"), brakeCause: 0, allowedVendors: [ADDR.dataApi] },
+        dailyAvailable: u("100"), hourlyAvailable: u("10"), brakeCause: 4, allowedVendors: [ADDR.dataApi] },
     ],
     vendors: [
       { address: ADDR.tryOnApi, label: "Try-on API", pricePerCall: u("0.20"), termsDays: 0, holdbackBps: 0, agentId: 0n, settledCount: 0n, disputedCount: 0n, paidVolume: u("1,004.48") },
@@ -90,6 +91,14 @@ export function snapshot(): Snapshot {
   };
 }
 
+/** L1 control plane (K-06). Default: a freeze order is signed and recorded on the L1, not yet delivered (fake hash, no link).
+ *  `?mock=1&l1=none` shows the preview chip, `&l1=delivered` the delivered state (to look at all three plates). */
+export function l1Input(search: string) {
+  const mode = new URLSearchParams(search).get("l1");
+  if (mode === "none") return { orderTx: null, orderTxUrl: null, deliveryTx: null, fallbackUrl: null };
+  return { orderTx: ftx(0x11a), orderTxUrl: null, deliveryTx: mode === "delivered" ? ftx(0x11b) : null, fallbackUrl: null };
+}
+
 /** Treasury beat: the keeper sweeps 220.00 above what the drawer needs back into ProofVault. */
 export const sweep = {
   amount: u("220.00"),
@@ -100,6 +109,7 @@ export const sweep = {
 export function auditLog(): Activity[] {
   return [
     act(at(14, 30), { kind: "swept", assets: sweep.amount }),
+    act(at(13, 41), { kind: "braked", agent: ADDR.catalogAgent, cause: 4, by: ADDR.controlReceiver, attempted: 0n }),
     act(at(11, 5), { kind: "receivableCreated", rid: 7n, agent: ADDR.catalogAgent, vendor: ADDR.dataApi, amount: RECEIVABLE_7.amount, dueAt: RECEIVABLE_7.dueAt }),
     act(at(9, 12), { kind: "agentSet", agent: ADDR.researchAgent, dailyLimit: u("150"), hourlyLimit: u("15"), perReceiptMax: u("1") }),
     act(at(8, 2), { kind: "funded", assets: u("5,000.00") }),

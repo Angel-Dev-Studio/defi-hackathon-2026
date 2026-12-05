@@ -11,7 +11,7 @@ import { readNote, useF402 } from "./data";
 import { approveWithPasskey, keyLabel, Sheet, unbrakeData, useLocalKey, type SheetSigner } from "./passkey";
 import { Addr, BrakeIcon, c, Empty, KeyIcon, Meter, Roll, Stat, Tx, utcTime } from "./ui";
 
-type Row = { id: string; time: bigint | null; who: string; kind: "ok" | "redeemed" | "brake" | "refused"; no?: number; amount: bigint; tx?: Hash };
+type Row = { id: string; time: bigint | null; who: string; kind: "ok" | "redeemed" | "brake" | "refused"; no?: number; amount: bigint; tx?: Hash; cause?: number };
 type Line = { id: string; time: bigint | null; label: string; amount: bigint };
 type Pipe = { on: [boolean, boolean, boolean, boolean]; bad: boolean; tok: number; n1: React.ReactNode; n2: string; n3: string };
 
@@ -27,7 +27,7 @@ function pickAgent(snap: Snapshot): { agent: AgentView; vendor: VendorView | nul
 
 function rowFlow(r: Row) {
   if (r.kind === "brake" || r.kind === "refused") {
-    return <span className={c("flow")}><em className={c("c402")}>402</em><i className={c("ar")} /><em className={c("no")}>{r.kind === "brake" ? "Over the hourly limit, braked" : "Refused on-chain, agent braked"}</em></span>;
+    return <span className={c("flow")}><em className={c("c402")}>402</em><i className={c("ar")} /><em className={c("no")}>{r.kind === "brake" ? (r.cause === 4 ? "Frozen by the L1 control plane" : "Over the hourly limit, braked") : "Refused on-chain, agent braked"}</em></span>;
   }
   return (
     <span className={c("flow")}>
@@ -161,13 +161,13 @@ export function PaymentsScreen() {
     } else {
       rows = mine.filter((x) => x.kind !== "unbraked").slice(0, 12).map((x) => (x.kind === "redeemed"
         ? { id: x.id, time: x.time, who: agent.label, kind: "redeemed" as const, amount: x.amount, tx: x.tx }
-        : { id: x.id, time: x.time, who: agent.label, kind: "brake" as const, amount: 0n, tx: x.tx }));
+        : { id: x.id, time: x.time, who: agent.label, kind: "brake" as const, amount: 0n, tx: x.tx, cause: x.kind === "braked" ? x.cause : undefined }));
       lines = redeems.slice(0, 14).map((x) => ({ id: x.id, time: x.time, label: vendor?.pricePerCall ? `${String(x.amount / vendor.pricePerCall)} calls` : "redeem", amount: x.amount }));
     }
     const last = mine[0];
     if (braked) {
       pipe = { on: [true, true, false, false], bad: true, tok: 37.5, n1: <><span className={c("code")}>402</span> agent braked</>, n2: "not signed", n3: "no response" };
-      pipeK = ["Braked on-chain", "bad"];
+      pipeK = [agent.brakeCause === 4 ? "Frozen by the L1 control plane" : "Braked on-chain", "bad"];
     } else if (last?.kind === "redeemed") {
       pipe = { on: [true, true, true, true], bad: false, tok: 87.5, n1: <><span className={c("code")}>402</span> pay {usdc(last.amount)} USDC</>, n2: `total ${usdc(last.cumulative)}`, n3: "200 OK" };
     }
@@ -178,6 +178,7 @@ export function PaymentsScreen() {
     meta = [`#${m.no.toLocaleString("en-US")}`, `EIP-712 sig ${mock.channel.sig}`];
     brakeAt = m.brakeAt; brakeTx = mock.payments.brakeTx;
   }
+  const byControlPlane = !mock && braked && agent?.brakeCause === 4;
   const limit = agent?.hourlyLimit ?? 0n;
   const tone = braked ? "bad" : limit > 0n && used * 100n >= limit * 95n ? "warn" : undefined;
   const others = snap?.agents.filter((a) => a.address !== agent?.address).slice(0, 2) ?? [];
@@ -212,9 +213,11 @@ export function PaymentsScreen() {
             )}
             <div className={c("plate")} data-beat-key="brake" inert={!braked}>
               <div>
-                <div className={c("pt")}><BrakeIcon />Braked on-chain.</div>
+                <div className={c("pt")}><BrakeIcon />{byControlPlane ? "Frozen by the L1 control plane." : "Braked on-chain."}</div>
                 <div className={c("ps")}>
-                  Hourly limit {usdc(limit)} reached{brakeAt ? ` at ${utcTime(brakeAt)}` : ""}. New spend is refused on-chain.{" "}
+                  {byControlPlane
+                    ? <>A passkey-signed order from our L1 froze this agent{brakeAt ? ` at ${utcTime(brakeAt)}` : ""}. New spend is refused on-chain.</>
+                    : <>Hourly limit {usdc(limit)} reached{brakeAt ? ` at ${utcTime(brakeAt)}` : ""}. New spend is refused on-chain.</>}{" "}
                   {brakeTx ? <Tx hash={brakeTx} live={f.live} /> : null}
                 </div>
               </div>

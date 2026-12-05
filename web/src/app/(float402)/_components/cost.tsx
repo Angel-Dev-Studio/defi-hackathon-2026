@@ -5,7 +5,9 @@ import type { Hash } from "viem";
 import { readGasUsed } from "@/lib/float402/chain";
 import { MEASURED, redeemCostE8, usdSig } from "@/lib/float402/cost";
 import type { Activity } from "@/lib/float402/events";
+import { explorerTx, l1Plate } from "@/lib/float402/config";
 import { callsIn, usdc } from "@/lib/float402/format";
+import { L1_NOTE, l1State } from "@/lib/float402/l1";
 import { ERC8004_FUJI_REPUTATION, L1_CONTROL_PLANE } from "@/lib/float402/site";
 import { useF402 } from "./data";
 import { Addr, c, Ext, Roll, Tx } from "./ui";
@@ -49,6 +51,10 @@ export function CostScreen() {
   const rep = (f.live ? f.activity.items : []).find((x): x is Extract<Activity, { kind: "reputation" }> => x.kind === "reputation");
   const registry = snap?.treasury.reputationRegistry ?? ERC8004_FUJI_REPUTATION;
 
+  // L1 plate: only claims what deployment.json (or the mock) has evidence for (card F-10)
+  const plate = mock ? l1State(mock.l1Input(window.location.search)) : l1Plate;
+  const deliveryUrl = !mock && plate.state === "delivered" ? explorerTx(plate.deliveryTx) : null;
+
   const folded = phase !== "start";
   const scored = phase === "scored" || phase === "done";
   const end = phase === "done";
@@ -77,8 +83,16 @@ export function CostScreen() {
         <div className={c("av-r", folded && "folded", scored && "scored")} aria-label="One receipt's path: signed through x402, redeemed in one C-Chain transaction, written to ERC-8004">
           <div className={c("l1")}>
             <div className={c("nm")}>
-              {L1_CONTROL_PLANE.txUrl ? <Ext href={L1_CONTROL_PLANE.txUrl}>{L1_CONTROL_PLANE.label}</Ext> : <>{L1_CONTROL_PLANE.label}<span className={c("pv")}>preview</span></>}
+              {plate.state === "preview" ? <>{L1_CONTROL_PLANE.label}<span className={c("pv")}>preview</span></> : plate.orderUrl ? <Ext href={plate.orderUrl}>{L1_CONTROL_PLANE.label}</Ext> : L1_CONTROL_PLANE.label}
               <span>Control layer, our Avalanche L1</span>
+              {plate.state === "ordered" ? (
+                <span className={c("l1note")}>
+                  {plate.orderUrl ? <Ext href={plate.orderUrl}>{L1_NOTE.ordered}</Ext> : L1_NOTE.ordered}. {L1_NOTE.orderedTail}
+                </span>
+              ) : null}
+              {plate.state === "delivered" ? (
+                <span className={c("l1note")}>{deliveryUrl ? <Ext href={deliveryUrl}>{L1_NOTE.delivered}</Ext> : L1_NOTE.delivered}.</span>
+              ) : null}
             </div>
             <ul><li>Policies</li><li>Passkey approvals</li><li>Audit log</li></ul>
           </div>
