@@ -47,12 +47,16 @@
 }
 .root :where(h1,h2,h3,h4,p,ul,ol,dl,dd,figure){margin:0}
 .root :where(h1,h2,h3,h4){font-size:inherit;font-weight:inherit;letter-spacing:inherit;line-height:inherit}
+.root :where(h1 span,h2 span){color:inherit}
 .root :where(main){max-width:none;margin:0;padding:0}
 .root :where(footer){display:block;padding:0;font-size:inherit;color:inherit;gap:0}
 .root :where(footer nav){gap:0}
-.root a{color:inherit;text-decoration:none}
+.root :where(a){color:inherit;text-decoration:none}
+.root :where(button,input){font:inherit;color:inherit}
+/* globals.css paints a:hover in its accent: keep Float402 colors on hover */
 .root a:hover{color:inherit}
-.root button,.root input{font:inherit;color:inherit}
+.root a.btn-ink:hover,.root a.cfo:hover{color:#fff}
+.root a.btn-line:hover,.root a.btn-lime:hover,.root .tabs a:hover,.root .nav-links a:hover{color:var(--ink)}
 .root :focus-visible,.root a:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:var(--r-sm)}
 .vhOnly{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .mono{font-family:var(--mono);font-stretch:87.5%;letter-spacing:-.01em}
@@ -671,8 +675,9 @@
 /* =========================================================
    F-07 additions (live data states, mock badge, footer, passkey setup)
    ========================================================= */
-.mockBadge{position:fixed;left:1rem;bottom:1rem;z-index:70;display:inline-flex;align-items:center;gap:.5rem;height:2.4rem;padding:0 1rem;border-radius:var(--r-pill);background:var(--ink);color:#fff;font-weight:700;font-size:.92rem;box-shadow:0 0 0 3px var(--lime)}
-.mockBadge i{width:.6rem;height:.6rem;border-radius:50%;background:var(--lime)}
+/* mock badge: lives in the header (panel bar, landing nav), so it is in every frame and covers nothing */
+.mockBadge{display:inline-flex;align-items:center;gap:.5rem;height:2.4rem;padding:0 1rem;border-radius:var(--r-pill);background:var(--lime);color:var(--ink);font-weight:700;font-size:.92rem;white-space:nowrap;box-shadow:inset 0 0 0 2px var(--ink)}
+.mockBadge i{width:.6rem;height:.6rem;border-radius:50%;background:var(--ink)}
 .net.off i{background:var(--muted)}
 .net.warn i{background:var(--warn)}
 .empty{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:.45rem;color:var(--text-2);padding:.6rem 0}
@@ -681,7 +686,7 @@
 .readErr{font-size:.9rem;font-weight:600;color:var(--warn)}
 .dash{color:var(--muted)}
 .xl{display:inline-flex;align-items:center;gap:.25rem}
-.pv{display:inline-flex;align-items:center;height:1.6rem;padding:0 .6rem;border-radius:var(--r-pill);background:var(--lime);color:var(--ink);font-family:var(--sans);font-size:.78rem;font-weight:700;letter-spacing:0;vertical-align:middle;margin-left:.6rem}
+.l1 .nm .pv,.pv{display:inline-flex;width:auto;align-items:center;height:1.6rem;padding:0 .6rem;border-radius:var(--r-pill);background:var(--lime);color:var(--ink);font-family:var(--sans);font-size:.78rem;font-weight:700;letter-spacing:0;vertical-align:middle;margin-left:.6rem}
 .covline{display:flex;flex-wrap:wrap;gap:.3rem 1.2rem;margin-top:.7rem;font-size:.92rem;color:var(--text-2)}
 .covline b{color:var(--ink)}
 .tl{margin-top:.6rem;padding-top:.5rem;border-top:1.5px solid var(--line);font-size:.86rem;color:var(--text-2)}
@@ -705,8 +710,11 @@
 
 @media (max-width:980px){
   .btn{min-height:44px}
+  .cfo{min-height:44px}
+  .xl{min-height:44px}
   .pfoot nav .btn,.foot nav .btn{height:44px}
-  .mockBadge{left:.6rem;bottom:.6rem}
+  .mockBadge{height:44px;padding:0 .8rem}
+  .mockBadge .long{display:none}
 }
 
 /* the brake plate drops like a shutter (clip, not translate): it stays inside the frame for the beat check */

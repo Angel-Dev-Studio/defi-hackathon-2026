@@ -21,12 +21,12 @@ const TABS = [
 export function MockBadge() {
   const f = useF402();
   if (f.mode !== "mock") return null;
-  return <span className={c("mockBadge")} data-mock="true" role="status"><i />Mock data · not on chain</span>;
+  return <span className={c("mockBadge")} data-mock="true" role="status"><i />Mock data<span className={c("long")}> · not on chain</span></span>;
 }
 
 export function NetChip() {
   const f = useF402();
-  if (f.status === "mock") return <span className={c("net", "warn")}><i />Mock data</span>;
+  if (f.status === "mock") return <MockBadge />;
   if (f.status === "live") return <span className={c("net")}><i />Fuji testnet · live contracts</span>;
   if (f.status === "local") return <span className={c("net", "warn")}><i />Local rehearsal</span>;
   if (f.status === "not-deployed") return <span className={c("net", "off")}><i />Not deployed yet</span>;
@@ -98,7 +98,6 @@ export function PanelShell({ children }: { children: ReactNode }) {
           <Link className={c("btn", "btn-line", "btn-sm")} href="/proofvault">ProofVault</Link>
         </nav>
       </footer>
-      <MockBadge />
     </>
   );
 }

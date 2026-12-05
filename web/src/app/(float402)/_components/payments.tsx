@@ -62,7 +62,7 @@ export function PaymentsScreen() {
       used: P.hourStartUsed, cum: ch.startCumulative, no: ch.startNo, sec: P.startTime, braked: false, brakeAt: null as bigint | null, fresh: null as string | null,
       rows: [
         { id: "r4", time: ch.rows[0].time, who: "try-on-agent", kind: "ok", no: ch.rows[0].no, amount: ch.rows[0].amount },
-        { id: "r3", time: ch.rows[0].time - 4n, who: "research-agent", kind: "ok", no: 911, amount: 50_000n },
+        { id: "r3", time: ch.rows[0].time - 1n, who: "research-agent", kind: "ok", no: 911, amount: 50_000n },
         { id: "r2", time: ch.rows[1].time, who: "try-on-agent", kind: "ok", no: ch.rows[1].no, amount: ch.rows[1].amount },
         { id: "r1", time: ch.rows[3].time, who: "try-on-agent", kind: "ok", no: ch.rows[3].no, amount: ch.rows[3].amount },
       ] as Row[],
@@ -144,7 +144,7 @@ export function PaymentsScreen() {
   let lines: Line[] = [];
   let cum: bigint | null = redeems[0]?.cumulative ?? null;
   let pipe = IDLE_PIPE;
-  let pipeK: [string, string] = ["Live on Fuji", ""];
+  let pipeK: [string, string] = [note ?? "Live on Fuji", ""];
   let meta: [string, string] = [redeems.length ? `${redeems.length} redeems scanned` : "no redeem yet", redeems[0] ? `req ${redeems[0].requestHash.slice(0, 6)}…${redeems[0].requestHash.slice(-4)}` : ""];
   let brakeAt: bigint | null = lastBrake?.time ?? null;
   let brakeTx: string | null = lastBrake?.tx ?? null;

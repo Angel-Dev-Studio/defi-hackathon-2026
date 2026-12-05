@@ -56,6 +56,7 @@ export function Landing() {
             <Link href="/panel/cost">Why Avalanche</Link>
             <Ext href={REPO_URL}>GitHub</Ext>
             {VIDEO_URL ? <Ext href={VIDEO_URL}>Video</Ext> : null}
+            <MockBadge />
             <Link className={c("btn", "btn-ink", "btn-sm")} href="/panel">Open panel</Link>
           </nav>
         </header>
@@ -120,7 +121,6 @@ export function Landing() {
           <Link className={c("btn", "btn-ink", "btn-sm")} href="/panel">Open panel</Link>
         </nav>
       </footer>
-      <MockBadge />
     </div>
   );
 }

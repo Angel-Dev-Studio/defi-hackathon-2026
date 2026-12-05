@@ -37,7 +37,7 @@ export const money = (v: bigint) => usdc(v);
 export function Addr({ value, live, label }: { value: string; live: boolean; label?: string }) {
   const href = live ? explorerAddress(value) : null;
   const text = <span className={c("mono")}>{label ?? shortAddress(value)}</span>;
-  return href ? <a href={href} target="_blank" rel="noopener noreferrer" title={value}>{text} ↗</a> : text;
+  return href ? <a className={c("xl")} href={href} target="_blank" rel="noopener noreferrer" title={value}>{text} ↗</a> : text;
 }
 
 /** Short tx hash; live: explorer link; mock: "not sent". */
@@ -45,7 +45,7 @@ export function Tx({ hash, live, prefix = "tx " }: { hash: string; live: boolean
   const href = live ? explorerTx(hash) : null;
   const text = <span className={c("mono")}>{prefix}{shortAddress(hash)}</span>;
   if (!live) return <span title="Mock · not sent">{text}</span>;
-  return href ? <a href={href} target="_blank" rel="noopener noreferrer" title={hash}>{text} ↗</a> : text;
+  return href ? <a className={c("xl")} href={href} target="_blank" rel="noopener noreferrer" title={hash}>{text} ↗</a> : text;
 }
 
 export function Ext({ href, children, className }: { href: string; children: ReactNode; className?: string }) {
