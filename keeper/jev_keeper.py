@@ -249,9 +249,31 @@ def run_command(args, *, timeout, env=None):
     except subprocess.TimeoutExpired as exc:
         raise RuntimeError(f"Komut {timeout} saniyede tamamlanmadı.") from exc
     if result.returncode:
-        detail = result.stderr.strip() or f"çıkış kodu {result.returncode}"
+        detail = result.stderr.strip()
+        if not detail:
+            # K-07: cast --json prints its failure as a JSON envelope on STDOUT and leaves stderr empty
+            # ({"success": false, "errors": [{"message": ...}]}); without this the operator only saw the exit code.
+            reason = cast_error_text(result.stdout)
+            detail = f"çıkış kodu {result.returncode}" + (f": {reason}" if reason else "")
         raise RuntimeError(detail)
     return result.stdout
+
+
+def cast_error_text(stdout, limit=1000):
+    """The readable error of a failed command's stdout: the messages of cast's --json error envelope, else the raw text."""
+    text = (stdout or "").strip()
+    if not text:
+        return ""
+    try:
+        payload = json.loads(text)
+    except ValueError:
+        return text[:limit]
+    if isinstance(payload, dict) and isinstance(payload.get("errors"), list):
+        messages = [str(e.get("message", "")).strip() for e in payload["errors"] if isinstance(e, dict)]
+        messages = [m for m in messages if m]
+        if messages:
+            return " | ".join(messages)[:limit]
+    return text[:limit]
 
 
 def read_markets(config, run):
