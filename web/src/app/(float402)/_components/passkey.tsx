@@ -17,7 +17,12 @@ import { freezeOrderData, governorActionHash, submitCalldata } from "@/lib/float
 import { relaySend, relayStatus, useRelayStatus, type RelayKind, type RelayResponse } from "@/lib/float402/relay-client";
 import { KEY_LABELS } from "@/lib/float402/site";
 import { send, txError } from "@/lib/float402/tx";
+import { translate, type PluralBase, type TKey, type TParams } from "@/lib/i18n";
+import { useI18n } from "./i18n";
 import { c, CheckIcon, FingerprintPaths, KeyIcon, Tx } from "./ui";
+
+type T = (key: TKey | PluralBase, params?: TParams) => string;
+const enT: T = (key, params) => translate("en", key, params);
 
 export type Via = "wallet" | "relay";
 
@@ -51,9 +56,9 @@ export function bytesToB64url(b: ArrayBuffer | Uint8Array): string {
   return btoa(String.fromCharCode(...u)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-export function keyLabel(qx: string, index: number, local: LocalKey | null, mockNames?: { qx: string; label: string }[]): string {
-  const named = (mockNames ?? KEY_LABELS).find((k) => k.qx.toLowerCase() === qx.toLowerCase())?.label ?? `Key ${index + 1}`;
-  return local && local.qx.toLowerCase() === qx.toLowerCase() ? `${named} · you` : named;
+export function keyLabel(qx: string, index: number, local: LocalKey | null, mockNames?: { qx: string; label: string }[], t: T = enT): string {
+  const named = (mockNames ?? KEY_LABELS).find((k) => k.qx.toLowerCase() === qx.toLowerCase())?.label ?? t("sheet.key", { n: index + 1 });
+  return local && local.qx.toLowerCase() === qx.toLowerCase() ? `${named} · ${t("sheet.you")}` : named;
 }
 
 /* ---------- pending approvals (K-03): from ApprovalRecorded, still valid at the current nonce ---------- */
@@ -106,20 +111,20 @@ export function usePendingApprovals(snap: Snapshot | undefined, items: Activity[
 }
 
 /** Plain-English title of a treasury action from its calldata. */
-export function describeAction(target: Address, data: Hex, snap: Snapshot): { title: string; sub: string } {
+export function describeAction(target: Address, data: Hex, snap: Snapshot, t: T = enT): { title: string; sub: string } {
   try {
-    if (target.toLowerCase() !== snap.treasury.address.toLowerCase()) return { title: `Call ${target.slice(0, 8)}…`, sub: "Owner action on another contract." };
+    if (target.toLowerCase() !== snap.treasury.address.toLowerCase()) return { title: t("act.call", { to: `${target.slice(0, 8)}…` }), sub: t("act.other") };
     const d = decodeFunctionData({ abi: treasuryAbi as Abi, data });
     const name = (a: unknown) => snap.agents.find((x) => x.address.toLowerCase() === String(a).toLowerCase())?.label ?? String(a).slice(0, 10);
     switch (d.functionName) {
-      case "unbrake": return { title: `Unbrake ${name(d.args?.[0])}`, sub: "Lift the brake. Limits stay as they are." };
-      case "ownerWithdraw": return { title: `Withdraw ${fmt(d.args?.[1])} USDC`, sub: "Takes cash out of the treasury." };
-      case "setAgent": return { title: `Change ${name(d.args?.[0])} limits`, sub: "New daily, hourly and per-receipt limits." };
-      case "setVendor": return { title: "Change a vendor's access", sub: "Allow-list change for every agent." };
-      default: return { title: d.functionName, sub: "Treasury owner action." };
+      case "unbrake": return { title: t("sheet.unbrake", { agent: name(d.args?.[0]) }), sub: t("sheet.unbrakeSub") };
+      case "ownerWithdraw": return { title: t("act.withdraw", { v: fmt(d.args?.[1]) }), sub: t("act.withdrawSub") };
+      case "setAgent": return { title: t("act.setAgent", { agent: name(d.args?.[0]) }), sub: t("act.setAgentSub") };
+      case "setVendor": return { title: t("act.setVendor"), sub: t("act.setVendorSub") };
+      default: return { title: d.functionName, sub: t("act.default") };
     }
   } catch {
-    return { title: "Owner action", sub: "Calldata could not be decoded." };
+    return { title: t("act.owner"), sub: t("act.undecoded") };
   }
 }
 function fmt(v: unknown) {
@@ -134,13 +139,14 @@ export type FlowState =
 
 export async function approveWithPasskey(o: {
   approver: ApproverView; target: Address; data: Hex; deadline?: bigint; account: Address | null; credentialId: string | null;
-  via: Via; onStep: (s: FlowState) => void;
+  via: Via; onStep: (s: FlowState) => void; t?: T;
 }): Promise<{ hash: Hash; executed: boolean }> {
+  const t = o.t ?? enT;
   if (typeof window === "undefined" || !window.PublicKeyCredential || !navigator.credentials) {
-    throw new Error("This browser has no passkey (WebAuthn) support.");
+    throw new Error(t("sheet.noWebauthn"));
   }
   const code = await publicClient.getCode({ address: o.approver.address });
-  if (!code || code === "0x") throw new Error("The treasury owner is not a passkey approver yet.");
+  if (!code || code === "0x") throw new Error(t("sheet.notApprover"));
   const [nonce, block] = await Promise.all([
     publicClient.readContract({ address: o.approver.address, abi: approverAbi, functionName: "nonce" }) as Promise<bigint>,
     publicClient.getBlock(),
@@ -150,11 +156,11 @@ export async function approveWithPasskey(o: {
   const onchain = (await publicClient.readContract({
     address: o.approver.address, abi: approverAbi, functionName: "actionHash", args: [o.target, o.data, deadline, nonce],
   })) as Hex;
-  if (onchain.toLowerCase() !== local.toLowerCase()) throw new Error("Action hash mismatch: wrong chain or approver.");
+  if (onchain.toLowerCase() !== local.toLowerCase()) throw new Error(t("sheet.hashMismatch"));
   o.onStep({ step: "waiting" });
   const ids = o.credentialId ? [b64urlToBytes(o.credentialId)] : [];
   const cred = (await navigator.credentials.get({ publicKey: requestOptions(local, ids) })) as PublicKeyCredential | null;
-  if (!cred) throw new Error("No passkey was used.");
+  if (!cred) throw new Error(t("sheet.noPasskeyUsed"));
   const r = cred.response as AuthenticatorAssertionResponse;
   const auth = toWebAuthnAuth({ authenticatorData: r.authenticatorData, clientDataJSON: r.clientDataJSON, signature: r.signature }, local);
   o.onStep({ step: "signed" });
@@ -165,9 +171,9 @@ export async function approveWithPasskey(o: {
     const calldata = encodeFunctionData({ abi: approverAbi, functionName: "execute", args: [o.target, o.data, deadline, auth] });
     hash = (await relaySend("fuji", o.approver.address, calldata)).hash;
     const rc = await publicClient.waitForTransactionReceipt({ hash });
-    if (rc.status !== "success") throw new Error("Relayed transaction reverted.");
+    if (rc.status !== "success") throw new Error(t("sheet.relayReverted"));
   } else {
-    if (!o.account) throw new Error("Connect a wallet first.");
+    if (!o.account) throw new Error(t("sheet.connectFirst"));
     hash = await send(o.account, { address: o.approver.address, abi: approverAbi, functionName: "execute", args: [o.target, o.data, deadline, auth] });
   }
   const receipt = await publicClient.getTransactionReceipt({ hash });
@@ -179,10 +185,11 @@ export async function approveWithPasskey(o: {
  *  Built exactly like contracts/script/Float402L1.s.sol freezeCalldata(): target = the control receiver, data =
  *  abi.encode(uint8(1), abi.encode(agent)), challenge = governor.actionHash(target, data, nonce) on the L1 chain id. */
 export async function freezeFromL1(o: {
-  agent: Address; credentialId: string | null; onStep: (s: FlowState) => void;
+  agent: Address; credentialId: string | null; onStep: (s: FlowState) => void; t?: T;
 }): Promise<RelayResponse & { nonce: bigint }> {
+  const t = o.t ?? enT;
   if (typeof window === "undefined" || !window.PublicKeyCredential || !navigator.credentials) {
-    throw new Error("This browser has no passkey (WebAuthn) support.");
+    throw new Error(t("sheet.noWebauthn"));
   }
   const st = await relayStatus("l1", true); // fresh: the order is signed over the governor's current nonce
   if (!st.enabled) throw new Error(`L1 relay: ${st.reason ?? "off"}`);
@@ -193,13 +200,13 @@ export async function freezeFromL1(o: {
   o.onStep({ step: "waiting" });
   const ids = o.credentialId ? [b64urlToBytes(o.credentialId)] : [];
   const cred = (await navigator.credentials.get({ publicKey: requestOptions(hash, ids) })) as PublicKeyCredential | null;
-  if (!cred) throw new Error("No passkey was used.");
+  if (!cred) throw new Error(t("sheet.noPasskeyUsed"));
   const r = cred.response as AuthenticatorAssertionResponse;
   const auth = toWebAuthnAuth({ authenticatorData: r.authenticatorData, clientDataJSON: r.clientDataJSON, signature: r.signature }, hash);
   o.onStep({ step: "signed" });
   o.onStep({ step: "sending" });
   const res = await relaySend("l1", st.governor, submitCalldata(st.receiver, data, auth));
-  if (res.status === "reverted") throw new Error("The L1 order reverted.");
+  if (res.status === "reverted") throw new Error(t("sheet.l1Reverted"));
   void relayStatus("l1", true); // refresh the cached nonce for the next order
   return { ...res, nonce };
 }
@@ -238,6 +245,7 @@ export type SheetProps = {
 };
 
 export function Sheet(p: SheetProps) {
+  const { t } = useI18n();
   const [st, setSt] = useState<FlowState>({ step: "idle" });
   const [doneHash, setDoneHash] = useState<Hash | null>(null);
   const [doneVia, setDoneVia] = useState<Via>("wallet");
@@ -260,7 +268,7 @@ export function Sheet(p: SheetProps) {
   async function go() {
     if (via === "checking") return;
     if (via === "none") {
-      setSt({ step: "failed", message: relayOnly ? `The ${network} relay is not ready: ${rs?.reason ?? "off"}.` : `No browser wallet and the gasless relay is off${rs?.reason ? ` (${rs.reason})` : ""}.` });
+      setSt({ step: "failed", message: relayOnly ? t("sheet.relayNotReady", { network, reason: rs?.reason ?? "off" }) : t(rs?.reason ? "sheet.noWalletReason" : "sheet.noWallet", { reason: rs?.reason ?? "" }) });
       return;
     }
     if (p.live && via === "wallet" && !account) {
@@ -278,18 +286,18 @@ export function Sheet(p: SheetProps) {
     }
   }
 
-  const goLabel = via === "checking" ? "Checking the relay…"
-    : p.live && via === "wallet" && !account ? "Connect wallet to relay"
-      : st.step === "waiting" ? "Waiting for fingerprint or face"
-        : st.step === "signed" || st.step === "sending" ? `Sending to ${network}…`
-          : done ? "Done" : "Approve with passkey";
+  const goLabel = via === "checking" ? t("sheet.checking")
+    : p.live && via === "wallet" && !account ? t("sheet.connect")
+      : st.step === "waiting" ? t("sheet.waitingFp")
+        : st.step === "signed" || st.step === "sending" ? t("sheet.sending", { network })
+          : done ? t("sheet.done") : t("sheet.approve");
   const canSwitch = p.live && !relayOnly && !done && hasProvider && rs?.enabled === true;
 
   const signers = useMemo(() => {
     if (!p.signers) return null;
     if (!done) return p.signers;
-    return p.signers.map((s) => (s.state === "turn" ? { ...s, state: "signed" as const, note: "Approved now" } : s.state === "" && executed ? { ...s, note: "Not needed" } : s));
-  }, [p.signers, done, executed]);
+    return p.signers.map((s) => (s.state === "turn" ? { ...s, state: "signed" as const, note: t("sheet.approvedNow") } : s.state === "" && executed ? { ...s, note: t("sheet.notNeeded") } : s));
+  }, [p.signers, done, executed, t]);
 
   return (
     <>
@@ -300,15 +308,15 @@ export function Sheet(p: SheetProps) {
         <span className={c("ok")}><CheckIcon /></span>
       </div>
       <div className={c("tagrow")}>
-        <span className={c("chip", p.critical ? "chip-ink" : "chip-line")}>{p.tags?.[0] ?? (p.critical ? "Critical" : "Operational")}</span>
-        <span className={c("chip", "chip-line")}>{p.tags?.[1] ?? (p.critical ? `Needs ${p.required} of ${p.signers?.length ?? p.required}` : `Needs ${p.required}${p.required === 1n ? ": CFO" : ""}`)}</span>
+        <span className={c("chip", p.critical ? "chip-ink" : "chip-line")}>{p.tags?.[0] ?? (p.critical ? t("sheet.critical") : t("sheet.operational"))}</span>
+        <span className={c("chip", "chip-line")}>{p.tags?.[1] ?? (p.critical ? t("sheet.needsOf", { n: String(p.required), of: p.signers?.length ?? String(p.required) }) : t(p.required === 1n ? "sheet.needsCfo" : "sheet.needs", { n: String(p.required) }))}</span>
       </div>
-      <h3 id={`${p.idPrefix}-h`}>{done ? (executed ? p.doneTitle : `${count} of ${p.required} approvals collected`) : p.title}</h3>
+      <h3 id={`${p.idPrefix}-h`}>{done ? (executed ? p.doneTitle : t("sheet.collected", { n: String(count), of: String(p.required) })) : p.title}</h3>
       <p className={c("sub")}>
-        {st.step === "waiting" ? "Touch the sensor or look at the camera."
-          : done ? (!p.live ? <>Signed on this device · Mock · not sent</>
+        {st.step === "waiting" ? t("sheet.touch")
+          : done ? (!p.live ? <>{t("sheet.signedMock")}</>
             : p.renderDone ? p.renderDone(doneHash ?? "0x", doneVia)
-              : <>Signed on this device · <Tx hash={doneHash ?? "0x"} live /> on Fuji{doneVia === "relay" ? " · gas paid by the Float402 relay" : ""}</>)
+              : <>{t("sheet.signedOn")} · <Tx hash={doneHash ?? "0x"} live /> {t("sheet.onFuji")}{doneVia === "relay" ? ` · ${t("sheet.gasRelay")}` : ""}</>)
             : p.sub}
       </p>
       {signers ? (
@@ -320,30 +328,30 @@ export function Sheet(p: SheetProps) {
               </div>
             ))}
           </div>
-          <p className={c("need")}><span className={c("hero-n")}>{String(count)}</span><span>of {String(p.required)} approvals collected</span></p>
+          <p className={c("need")}><span className={c("hero-n")}>{String(count)}</span><span>{t("sheet.ofCollected", { of: String(p.required) })}</span></p>
         </>
       ) : null}
       <div className={c("facts")}>
         {p.facts.map(([k, v]) => <div key={k}><span>{k}</span><span>{v}</span></div>)}
       </div>
       <div className={c("acts")}>
-        {!done ? <button className={c("btn", "btn-line")} type="button" onClick={p.onDecline} disabled={busy}>Decline</button> : null}
+        {!done ? <button className={c("btn", "btn-line")} type="button" onClick={p.onDecline} disabled={busy}>{t("sheet.decline")}</button> : null}
         <button className={c("btn", "btn-ink", done && "done")} type="button" onClick={go} disabled={busy || done || via === "checking" || (relayOnly && via === "none")} autoFocus={p.autoFocus}>
           {done ? null : <KeyIcon />}{goLabel}
         </button>
       </div>
       {canSwitch ? (
         <button className={c("via")} type="button" onClick={() => setPreferRelay((x) => !x)} disabled={busy}>
-          {via === "relay" ? "Send with my wallet instead" : "Send without a wallet (gasless relay)"}
+          {via === "relay" ? t("sheet.useWallet") : t("sheet.useRelay")}
         </button>
       ) : null}
       {p.note && !done ? <p className={c("sheetNote")}>{p.note}</p> : null}
       {st.step === "failed" ? <p className={c("sheetErr")} role="alert">{st.message}</p> : null}
       <p className={c("fine")}>
-        Passkey: cryptographic approval on this device. No password, no private key in the page.
+        {t("sheet.fine")}
         {!p.live ? "" : via === "relay" || (done && doneVia === "relay")
-          ? ` Float402's relayer sends it and pays the gas; the passkey signature is checked on-chain, so the relayer cannot change it.`
-          : via === "wallet" ? " Your wallet relays it and pays the gas." : ""}
+          ? ` ${t("sheet.fineRelay")}`
+          : via === "wallet" ? ` ${t("sheet.fineWallet")}` : ""}
       </p>
     </>
   );

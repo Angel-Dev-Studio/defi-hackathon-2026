@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import deployment from "@/lib/float402/deployment.json";
 import { L1_CHAIN_ID, L1_GAS_TOKEN, L1_NAME, L1_RPC_URL, isTxHash, loadLatestBlock, parseL1Query } from "@/lib/float402/l1-rpc";
+import { Tr } from "../_components/i18n";
 import s from "../float402.module.css";
 import { Card, L1Page, Mono, Problem, Rows, Search, serverFetch } from "./_view";
 
@@ -33,27 +34,27 @@ export default async function Page({ searchParams }: Props) {
   }
 
   return (
-    <L1Page title="Float402 L1 viewer">
-      <p className={s.k} style={{ margin: 0, maxWidth: "46rem" }}>Read live from the L1&apos;s public RPC; this L1 has no public block explorer yet.</p>
+    <L1Page title={<Tr k="l1.title" />}>
+      <p className={s.k} style={{ margin: 0, maxWidth: "46rem" }}><Tr k="l1.intro" /></p>
       <Search defaultValue={q} />
-      {badQuery ? <Problem title="That is not a transaction hash or a block number.">Paste a 0x-prefixed 32-byte hash (66 characters) or a block number such as 5.</Problem> : null}
-      {error ? <Problem title="The L1 RPC did not answer.">{error}. Reload in a few seconds.</Problem> : null}
-      <Card title="Chain">
+      {badQuery ? <Problem title={<Tr k="l1.badQuery" />}><Tr k="l1.badQueryBody" /></Problem> : null}
+      {error ? <Problem title={<Tr k="l1.rpcDown" />}>{error}. <Tr k="l1.reload" /></Problem> : null}
+      <Card title={<Tr k="l1.chain" />}>
         <Rows rows={[
-          ["Name", L1_NAME],
-          ["Chain ID", String(L1_CHAIN_ID)],
-          ["Gas token", L1_GAS_TOKEN],
-          ["Latest block", latest !== null ? (
+          ["l1.name", L1_NAME],
+          ["l1.chainId", String(L1_CHAIN_ID)],
+          ["l1.gasToken", L1_GAS_TOKEN],
+          ["l1.latest", latest !== null ? (
             <Link key="b" href={`/l1/block/${latest}`}>{latest.toString()}</Link>
-          ) : "unavailable"],
-          ["Governor", l1.governor ? <Mono key="g">{l1.governor}</Mono> : "not recorded yet"],
-          ["Public RPC", <Mono key="r">{L1_RPC_URL}</Mono>],
+          ) : <Tr key="u" k="l1.unavailable" />],
+          ["l1.governor", l1.governor ? <Mono key="g">{l1.governor}</Mono> : <Tr key="n" k="l1.notRecorded" />],
+          ["l1.publicRpc", <Mono key="r">{L1_RPC_URL}</Mono>],
         ]} />
       </Card>
       {orderTx ? (
-        <Card title="Order transaction">
-          <p className={s.k} style={{ margin: "0 0 .6rem" }}>The control order the L1 governor recorded and sent to Fuji over Avalanche Warp messaging.</p>
-          <Link className={`${s.btn} ${s["btn-lime"]}`} href={`/l1/tx/${orderTx}`}>Open the order transaction</Link>
+        <Card title={<Tr k="l1.orderTx" />}>
+          <p className={s.k} style={{ margin: "0 0 .6rem" }}><Tr k="l1.orderTxBody" /></p>
+          <Link className={`${s.btn} ${s["btn-lime"]}`} href={`/l1/tx/${orderTx}`}><Tr k="l1.openOrder" /></Link>
         </Card>
       ) : null}
     </L1Page>

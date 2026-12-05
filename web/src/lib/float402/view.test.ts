@@ -181,3 +181,18 @@ test("deployment.json carries the F-10 keys with null-or-valid values (pre- and 
   assert.ok(nullOr(l1.orderTxUrl, (x) => /^https?:\/\/\S+$/.test(x)));
   assert.ok(nullOr(l1.name, (x) => x.length > 0));
 });
+
+// F-17 B1: amounts below 1 USDC keep their decimals (a 0.005 payment was shown as "0.00", a 0.02991 receivable as "0.02").
+test("usdc: below 1 USDC every non-zero decimal shows (up to 6); from 1 USDC on it stays 2 places", () => {
+  assert.equal(usdc(5_000n), "0.005");
+  assert.equal(usdc(29_910n), "0.02991");
+  assert.equal(usdc(20_000n), "0.02");
+  assert.equal(usdc(500_000n), "0.50");
+  assert.equal(usdc(999_999n), "0.999999", "truncated, never rounded up");
+  assert.equal(usdc(1n), "0.000001");
+  assert.equal(usdc(0n), "0.00");
+  assert.equal(usdc(1_000_000n), "1.00");
+  assert.equal(usdc(1_234_567n), "1.23");
+  assert.equal(usdc(-5_000n), "-0.005");
+  assert.equal(usdc(5_000n, 4), "0.0050", "an explicit places argument is honored");
+});

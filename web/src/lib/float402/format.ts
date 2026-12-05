@@ -2,11 +2,16 @@
 import { getAddress, isAddress } from "viem";
 import type { Address, Hex } from "viem";
 import { fixed } from "../format.ts";
+import type { PluralBase, TKey, TParams } from "../i18n/index.ts";
 
 export const DECIMALS = 6;
 
-/** 1,234.56 (truncated, never rounded up: a balance must not look bigger than it is). */
+const ONE = 10n ** BigInt(DECIMALS);
+
+/** 1,234.56 (truncated, never rounded up: a balance must not look bigger than it is).
+ *  Below 1 USDC (default places) every non-zero decimal shows, up to 6: 0.005 stays 0.005, 0.02991 stays 0.02991, never "0.00". */
 export function usdc(units: bigint, places = 2): string {
+  if (places === 2 && units !== 0n && units > -ONE && units < ONE) return usdcExact(units);
   return fixed(units, DECIMALS, places);
 }
 
@@ -50,6 +55,11 @@ const CAUSE_LABELS: Record<BrakeCauseName, string> = {
 /** The human label of a brake cause, wherever the panel shows one. An unknown (newer) cause degrades to "Braked on-chain". */
 export function brakeCauseLabel(n: number): string {
   return CAUSE_LABELS[brakeCauseName(n)];
+}
+
+/** The same label through the i18n dictionary (`cause.<name>`), for the panel in either language. */
+export function brakeCauseText(n: number, t: (key: TKey | PluralBase, params?: TParams) => string): string {
+  return t(`cause.${brakeCauseName(n)}`);
 }
 
 /** x402/src/receipt.ts Receipt (bigints, checksummed addresses). */

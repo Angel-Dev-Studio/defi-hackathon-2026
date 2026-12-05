@@ -7,6 +7,7 @@ import type { Activity } from "@/lib/float402/events";
 import { usdc } from "@/lib/float402/format";
 import { COMPANY, REPO_URL, VIDEO_URL } from "@/lib/float402/site";
 import { readNote, useF402 } from "./data";
+import { LangToggle, useI18n } from "./i18n";
 import { MockBadge } from "./shell";
 import { c, Ext, Mark, Roll, utcTime } from "./ui";
 
@@ -15,6 +16,7 @@ type Line = { id: string; time: bigint | null; label: string; amount: bigint };
 
 export function Landing() {
   const f = useF402();
+  const { t, r } = useI18n();
   const mock = f.mode === "mock" ? f.mock : null;
   const note = readNote(f);
   const snap = mock ? mock.snapshot() : f.snap.data;
@@ -44,51 +46,52 @@ export function Landing() {
 
   const redeems = (f.live ? f.activity.items : []).filter((x): x is Extract<Activity, { kind: "redeemed" }> => x.kind === "redeemed" && !!agent && x.agent === agent.address);
   const cum = tick ? tick.cum : redeems[0]?.cumulative ?? null;
-  const lines: Line[] = tick ? tick.lines : redeems.slice(0, 8).map((x) => ({ id: x.id, time: x.time, label: "redeem", amount: x.amount }));
-  const meta = tick ? `#${tick.no.toLocaleString("en-US")}` : redeems.length ? "on-chain" : note ?? "";
+  const lines: Line[] = tick ? tick.lines : redeems.slice(0, 8).map((x) => ({ id: x.id, time: x.time, label: t("land.redeem"), amount: x.amount }));
+  const meta = tick ? `#${tick.no.toLocaleString("en-US")}` : redeems.length ? t("land.onChain") : note ?? "";
 
   return (
     <div data-screen="landing">
       <div className={c("hero")}>
         <header className={c("nav")}>
-          <Link className={c("brand")} href="/" aria-label="Float402 home"><Mark />Float402</Link>
-          <nav className={c("nav-links")} aria-label="Main">
-            <Link href="/panel/cost">Why Avalanche</Link>
+          <Link className={c("brand")} href="/" aria-label={t("land.home")}><Mark />Float402</Link>
+          <nav className={c("nav-links")} aria-label={t("land.main")}>
+            <Link href="/panel/cost">{t("nav.cost")}</Link>
             <Ext href={REPO_URL}>GitHub</Ext>
-            {VIDEO_URL ? <Ext href={VIDEO_URL}>Video</Ext> : null}
+            {VIDEO_URL ? <Ext href={VIDEO_URL}>{t("land.video")}</Ext> : null}
+            <LangToggle />
             <MockBadge />
-            <Link className={c("btn", "btn-ink", "btn-sm")} href="/panel">Open panel</Link>
+            <Link className={c("btn", "btn-ink", "btn-sm")} href="/panel">{t("land.openPanelShort")}</Link>
           </nav>
         </header>
 
         <main className={c("hero-main")} data-beat-key="hero">
           <div>
-            <p className={c("kicker")}>The financial network for the agent economy</p>
-            <h1 className={c("display")}>Give your agent a corporate card.</h1>
-            <p className={c("lede")}>Collateral-backed credit for AI agents. Your treasury keeps earning, your agents spend under rules a contract enforces.</p>
+            <p className={c("kicker")}>{t("land.kicker")}</p>
+            <h1 className={c("display")}>{t("land.h1")}</h1>
+            <p className={c("lede")}>{t("land.lede")}</p>
             <div className={c("cta")}>
-              <Link className={c("btn", "btn-ink")} href="/panel">Open the panel</Link>
-              {VIDEO_URL ? <Ext className={c("btn", "btn-line")} href={VIDEO_URL}>Watch the 2-minute video</Ext> : <Ext className={c("btn", "btn-line")} href={REPO_URL}>Read the code</Ext>}
+              <Link className={c("btn", "btn-ink")} href="/panel">{t("land.openPanel")}</Link>
+              {VIDEO_URL ? <Ext className={c("btn", "btn-line")} href={VIDEO_URL}>{t("land.watch")}</Ext> : <Ext className={c("btn", "btn-line")} href={REPO_URL}>{t("land.code")}</Ext>}
             </div>
           </div>
 
-          <div className={c("stage")} aria-label={`${COMPANY}'s agent card and its receipt, one line per paid API call`}>
+          <div className={c("stage")} aria-label={t("land.stageLabel", { company: COMPANY })}>
             <div className={c("card-obj")} aria-hidden="true">
               <div className={c("top")}><span><Mark />{COMPANY}</span></div>
               <span className={c("chipm")} />
               <div>
-                <div className={c("name")}>{agent?.label ?? "your agent"}</div>
+                <div className={c("name")}>{agent?.label ?? t("land.yourAgent")}</div>
                 <div className={c("lim")}>
-                  {agent ? <>{usdc(agent.dailyLimit)} USDC <span>a day</span><br />{usdc(agent.hourlyLimit)} USDC <span>an hour</span></> : <span>{note ?? "Not deployed yet"}</span>}
+                  {agent ? <>{usdc(agent.dailyLimit)} USDC <span>{t("land.aDay")}</span><br />{usdc(agent.hourlyLimit)} USDC <span>{t("land.anHour")}</span></> : <span>{note ?? t("common.notDeployed")}</span>}
                 </div>
               </div>
             </div>
-            <span className={c("stamp", "hero-stamp")} aria-hidden="true"><span><b>402</b>paid per call</span></span>
+            <span className={c("stamp", "hero-stamp")} aria-hidden="true"><span><b>402</b>{t("land.stamp")}</span></span>
             <div className={c("rcpt", "hero-rc")}>
               <div className={c("slot")} />
               <div className={c("paper")}>
-                <div className={c("rc-route")}><span><b>{agent?.label ?? "agent"}</b> to <b>{vendor?.label ?? "vendor"}</b></span></div>
-                <div className={c("rc-label")}>Cumulative receipt</div>
+                <div className={c("rc-route")}><span>{r("land.route", { agent: agent?.label ?? t("common.agent"), vendor: vendor?.label ?? t("common.vendor") })}</span></div>
+                <div className={c("rc-label")}>{t("land.cumulative")}</div>
                 <div className={c("rc-total")}>{cum !== null ? <Roll text={usdc(cum)} /> : <span className={c("dash")}>–</span>}<span className={c("unit")}>USDC</span></div>
                 <div className={c("rc-meta")}><span>{meta}</span><span>{mock ? `sig ${mock.channel.sig}` : ""}</span></div>
                 <hr className={c("rc-rule")} />
@@ -104,21 +107,21 @@ export function Landing() {
 
         <div className={c("slogan")}>
           <p>
-            <Link href="/panel/payments">AI agents spend.</Link> <Link href="/panel/passkey">Businesses stay in control.</Link>{" "}
-            <Link href="/panel/vendor">Merchants get paid.</Link> <Link href="/panel/vendor">Liquidity earns.</Link>
+            <Link href="/panel/payments">{t("land.s1")}</Link> <Link href="/panel/passkey">{t("land.s2")}</Link>{" "}
+            <Link href="/panel/vendor">{t("land.s3")}</Link> <Link href="/panel/vendor">{t("land.s4")}</Link>
           </p>
           <div className={c("fact")}>
-            <b>${usdSig(PER_REDEEM / 100n)}</b>per paid call, 100 calls settled in one C-Chain transaction<br />measured {MEASURED.measuredAt}
+            <b>${usdSig(PER_REDEEM / 100n)}</b>{t("land.fact")}<br />{t("land.measured", { at: MEASURED.measuredAt })}
           </div>
         </div>
       </div>
 
       <footer className={c("foot")}>
-        <p>Float402 runs on Avalanche Fuji testnet with test USDC. {COMPANY} is the example company. Built for the Avalanche x 4Vision DeFi hackathon.</p>
-        <nav aria-label="Links">
+        <p>{t("land.footer", { company: COMPANY })}</p>
+        <nav aria-label={t("shell.links")}>
           <Ext className={c("btn", "btn-line", "btn-sm")} href={REPO_URL}>GitHub</Ext>
           <Link className={c("btn", "btn-line", "btn-sm")} href="/proofvault">ProofVault</Link>
-          <Link className={c("btn", "btn-ink", "btn-sm")} href="/panel">Open panel</Link>
+          <Link className={c("btn", "btn-ink", "btn-sm")} href="/panel">{t("land.openPanelShort")}</Link>
         </nav>
       </footer>
     </div>

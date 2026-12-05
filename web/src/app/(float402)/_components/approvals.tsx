@@ -6,10 +6,12 @@ import { shortAddress } from "@/lib/format";
 import type { Activity } from "@/lib/float402/events";
 import { configAgents, controlReceiverAddress, l1Deployment } from "@/lib/float402/config";
 import { creationOptions, spkiToXY } from "@/lib/float402/passkey";
-import { brakeCauseLabel, usdc } from "@/lib/float402/format";
+import { brakeCauseText, usdc } from "@/lib/float402/format";
 import { useRelayStatus, type RelayResponse } from "@/lib/float402/relay-client";
 import { COMPANY, L1_CONTROL_PLANE } from "@/lib/float402/site";
 import { readNote, useF402 } from "./data";
+import { useI18n } from "./i18n";
+import { dateLocale, type TKey } from "@/lib/i18n";
 import {
   approveWithPasskey, bytesToB64url, describeAction, freezeFromL1, keyLabel, Sheet, unbrakeData, useLocalKey, usePendingApprovals,
   type SheetSigner,
@@ -32,7 +34,7 @@ function l1Agents(items: Activity[]): { address: Address; dailyLimit: bigint }[]
 
 const L1_KEY = "l1-freeze";
 
-const SELECTOR_NAMES: Record<string, string> = { "0x61f658b5": "Unbrake an agent", "0x9a32bbc0": "Change agent limits" };
+const SELECTOR_NAMES: Record<string, TKey> = { "0x61f658b5": "appr.selUnbrake", "0x9a32bbc0": "appr.selLimits" };
 
 type Item = {
   key: string;
@@ -52,6 +54,7 @@ type Item = {
 
 function Setup() {
   const f = useF402();
+  const { t, lang } = useI18n();
   const [local, save] = useLocalKey();
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -68,19 +71,19 @@ function Setup() {
       const challenge = crypto.getRandomValues(new Uint8Array(32));
       const userId = crypto.getRandomValues(new Uint8Array(16));
       const cred = (await navigator.credentials.create({ publicKey: creationOptions({ challenge, userId, userName: `cfo@${COMPANY.toLowerCase()}-example` }) })) as PublicKeyCredential | null;
-      if (!cred) throw new Error("No passkey was created.");
+      if (!cred) throw new Error(t("setup.noPasskey"));
       const spki = (cred.response as AuthenticatorAttestationResponse).getPublicKey();
-      if (!spki) throw new Error("This authenticator did not return a public key.");
+      if (!spki) throw new Error(t("setup.noPubKey"));
       const { qx, qy } = spkiToXY(spki);
       save({ credentialId: bytesToB64url(cred.rawId), qx, qy, createdAt: Date.now() });
-      setMsg("Passkey created on this device. Copy qx and qy for the deploy (F-08) or for addKey.");
+      setMsg(t("setup.created"));
     } catch (e) {
-      setMsg(e instanceof Error ? (e.name === "NotAllowedError" ? "Passkey prompt cancelled or timed out." : e.message) : "Passkey creation failed.");
+      setMsg(e instanceof Error ? (e.name === "NotAllowedError" ? t("setup.cancelled") : e.message) : t("setup.failed"));
     } finally {
       setBusy(false);
     }
   }
-  const copy = (v: string) => { void navigator.clipboard?.writeText(v); setMsg("Copied."); };
+  const copy = (v: string) => { void navigator.clipboard?.writeText(v); setMsg(t("setup.copied")); };
 
   return (
     <>
@@ -89,33 +92,34 @@ function Setup() {
         <svg className={c("base")} viewBox="0 0 64 64" fill="none" strokeWidth="3" strokeLinecap="round" aria-hidden="true"><FingerprintPaths /></svg>
         <span className={c("ok")}><CheckIcon /></span>
       </div>
-      <div className={c("tagrow")}><span className={c("chip", "chip-line")}>This device</span><span className={c("chip", "chip-line")}>P-256 · user verification</span></div>
-      <h3 id="ap-h">{local ? "CFO passkey on this device" : "Create the CFO passkey"}</h3>
-      <p className={c("sub")}>{local ? `Created ${new Date(local.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })} · works only on ${host || "this site"}` : `A passkey is bound to the site that created it (${host || "this site"}): create it on the site used for recording.`}</p>
+      <div className={c("tagrow")}><span className={c("chip", "chip-line")}>{t("setup.thisDevice")}</span><span className={c("chip", "chip-line")}>{t("setup.p256")}</span></div>
+      <h3 id="ap-h">{local ? t("appr.cfoOnDevice") : t("setup.createTitle")}</h3>
+      <p className={c("sub")}>{local ? t("setup.createdOn", { date: new Date(local.createdAt).toLocaleDateString(dateLocale(lang), { day: "numeric", month: "short", year: "numeric" }), host: host || t("setup.thisSite") }) : t("setup.bound", { host: host || t("setup.thisSite") })}</p>
       {local ? (
         <div className={c("keyBox")}>
-          <div><code>qx {local.qx}</code><button className={c("btn", "btn-line", "btn-sm")} type="button" onClick={() => copy(local.qx)}>Copy qx</button></div>
-          <div><code>qy {local.qy}</code><button className={c("btn", "btn-line", "btn-sm")} type="button" onClick={() => copy(local.qy)}>Copy qy</button></div>
+          <div><code>qx {local.qx}</code><button className={c("btn", "btn-line", "btn-sm")} type="button" onClick={() => copy(local.qx)}>{t("setup.copyQx")}</button></div>
+          <div><code>qy {local.qy}</code><button className={c("btn", "btn-line", "btn-sm")} type="button" onClick={() => copy(local.qy)}>{t("setup.copyQy")}</button></div>
         </div>
       ) : null}
       <div className={c("facts")}>
-        <div><span>Approver</span><span>{ap ? <Addr value={ap.address} live={f.live} /> : f.live && f.snap.data ? "Treasury owner is not a PasskeyApprover yet" : "Not deployed yet"}</span></div>
-        <div><span>On-chain keys</span><span>{ap ? `${ap.keys.length} · ${String(ap.opThreshold)} operational / ${String(ap.critThreshold)} critical` : "–"}</span></div>
-        <div><span>This key</span><span>{!local ? "–" : !ap ? "Not checked (no approver)" : registered ? "Registered on the approver" : "Not registered: owners add it with addKey"}</span></div>
-        <div><span>Approver nonce</span><span>{ap ? String(ap.nonce) : "–"}</span></div>
+        <div><span>{t("setup.approver")}</span><span>{ap ? <Addr value={ap.address} live={f.live} /> : f.live && f.snap.data ? t("setup.ownerNot") : t("common.notDeployed")}</span></div>
+        <div><span>{t("setup.onChainKeys")}</span><span>{ap ? t("setup.keysLine", { n: ap.keys.length, op: String(ap.opThreshold), crit: String(ap.critThreshold) }) : "–"}</span></div>
+        <div><span>{t("setup.thisKey")}</span><span>{!local ? "–" : !ap ? t("setup.notChecked") : registered ? t("setup.registered") : t("setup.notRegistered")}</span></div>
+        <div><span>{t("setup.nonce")}</span><span>{ap ? String(ap.nonce) : "–"}</span></div>
       </div>
       <div className={c("acts")}>
-        <button className={c("btn", "btn-ink")} type="button" onClick={create} disabled={busy || !support}><KeyIcon />{busy ? "Waiting for the passkey…" : local ? "Create a new passkey" : "Create passkey on this device"}</button>
+        <button className={c("btn", "btn-ink")} type="button" onClick={create} disabled={busy || !support}><KeyIcon />{busy ? t("setup.waiting") : local ? t("setup.createNew") : t("setup.createHere")}</button>
       </div>
-      {!support ? <p className={c("sheetErr")}>This browser has no passkey (WebAuthn) support.</p> : null}
+      {!support ? <p className={c("sheetErr")}>{t("sheet.noWebauthn")}</p> : null}
       {msg ? <p className={c("sheetOk")} role="status">{msg}</p> : null}
-      <p className={c("fine")}>The private key never leaves the device. The page stores only the credential id and the public key (localStorage).</p>
+      <p className={c("fine")}>{t("setup.fine")}</p>
     </>
   );
 }
 
 export function ApprovalsScreen() {
   const f = useF402();
+  const { t, lang } = useI18n();
   const note = readNote(f);
   const mock = f.mode === "mock" ? f.mock : null;
   const snap = mock ? mock.snapshot() : f.snap.data;
@@ -131,20 +135,20 @@ export function ApprovalsScreen() {
     }
   } else if (snap && ap) {
     for (const p of pending) {
-      const d = describeAction(p.target, p.data, snap);
+      const d = describeAction(p.target, p.data, snap, t);
       items.push({
         key: p.actionHash, critical: p.critical, title: d.title, sub: d.sub, count: p.count, required: p.required, approvedQx: p.signers,
-        line: `${p.count} approved${p.firstTime ? ` at ${utcTime(p.firstTime, false)}` : ""} · expires ${utcTime(p.deadline, false)} UTC`,
-        facts: [["Target", <Addr key="t" value={p.target} live />], ["Action hash", <span key="h" className={c("mono")}>{p.actionHash.slice(0, 10)}…{p.actionHash.slice(-6)}</span>], ["Expires", `${utcTime(p.deadline, false)} UTC, ${utcDate(p.deadline)}`]],
+        line: `${t(p.firstTime ? "appr.approvedAt" : "appr.approved", { n: String(p.count), at: p.firstTime ? utcTime(p.firstTime, false) : "" })} · ${t("appr.expires", { at: utcTime(p.deadline, false) })}`,
+        facts: [[t("appr.target"), <Addr key="t" value={p.target} live />], [t("appr.actionHash"), <span key="h" className={c("mono")}>{p.actionHash.slice(0, 10)}…{p.actionHash.slice(-6)}</span>], [t("appr.expiresLabel"), `${utcTime(p.deadline, false)} UTC, ${utcDate(p.deadline, lang)}`]],
         target: p.target, data: p.data, deadline: p.deadline,
       });
     }
     for (const a of snap.agents.filter((x) => x.brakeCause !== 0)) {
       const required = ap.unbrakeOperational ? ap.opThreshold : ap.critThreshold;
       items.push({
-        key: `unbrake-${a.address}`, critical: !ap.unbrakeOperational, title: `Unbrake ${a.label}`, sub: "Lift the brake. Limits stay as they are.", count: 0n, required, approvedQx: [],
-        line: `${brakeCauseLabel(a.brakeCause)} · hourly limit ${usdc(a.hourlyLimit)}`,
-        facts: [["Change", "Lift brake"], ["Agent", <>{a.label} <Addr value={a.address} live /></>], ["Brake cause", brakeCauseLabel(a.brakeCause)], ["Hourly limit", `${usdc(a.hourlyLimit)} USDC, unchanged`], ["Available now", `${usdc(a.hourlyAvailable)} USDC`]],
+        key: `unbrake-${a.address}`, critical: !ap.unbrakeOperational, title: t("sheet.unbrake", { agent: a.label }), sub: t("sheet.unbrakeSub"), count: 0n, required, approvedQx: [],
+        line: `${brakeCauseText(a.brakeCause, t)} · ${t("appr.hourlyLimit", { v: usdc(a.hourlyLimit) })}`,
+        facts: [[t("sheet.change"), t("sheet.liftBrake")], [t("sheet.agent"), <>{a.label} <Addr value={a.address} live /></>], [t("appr.cause"), brakeCauseText(a.brakeCause, t)], [t("sheet.hourlyLimit"), t("sheet.unchanged", { v: usdc(a.hourlyLimit) })], [t("sheet.availNow"), `${usdc(a.hourlyAvailable)} USDC`]],
         target: snap.treasury.address, data: unbrakeData(a.address),
       });
     }
@@ -152,7 +156,7 @@ export function ApprovalsScreen() {
   const done = mock
     ? mock.approvals.done.map((d) => ({ id: d.title, title: d.title, line: d.line, tx: d.tx as string }))
     : (f.live ? f.activity.items : []).filter((x): x is Extract<Activity, { kind: "executed" }> => x.kind === "executed").slice(0, 2)
-      .map((x) => ({ id: x.id, title: SELECTOR_NAMES[x.selector] ?? `Owner action ${x.selector}`, line: `nonce ${String(x.nonce)} · ${utcTime(x.time, false)} UTC`, tx: x.tx as string }));
+      .map((x) => ({ id: x.id, title: SELECTOR_NAMES[x.selector] ? t(SELECTOR_NAMES[x.selector]) : t("appr.ownerAction", { sel: x.selector }), line: `nonce ${String(x.nonce)} · ${utcTime(x.time, false)} UTC`, tx: x.tx as string }));
 
   // F-12: the L1 freeze order (live only; needs the governor and the receiver in deployment.json)
   const l1Ready = f.live && !!l1Deployment.governor && !!controlReceiverAddress;
@@ -168,10 +172,11 @@ export function ApprovalsScreen() {
   const names = mock?.KEY_NAMES;
   const signers: SheetSigner[] | null = current && current.critical && ap
     ? ap.keys.map((k, i) => {
-      const label = keyLabel(k.qx, i, localKey ?? (mock ? { credentialId: "", qx: mock.approvals.keys.cfo.qx, qy: mock.approvals.keys.cfo.qy, createdAt: 0 } : null), names);
+      const me = localKey ?? (mock ? { credentialId: "", qx: mock.approvals.keys.cfo.qx, qy: mock.approvals.keys.cfo.qy, createdAt: 0 } : null);
+      const label = keyLabel(k.qx, i, me, names, t);
       const approved = current.approvedQx.some((q) => q.toLowerCase() === k.qx.toLowerCase()) || !!current.approvedNames?.some((n) => label.startsWith(n));
-      const mine = label.endsWith("· you");
-      return { label, state: approved ? "signed" : mine ? "turn" : "", note: approved ? `Approved${mock ? ` ${mock.approvals.items[0].approvedAt}` : ""}` : mine ? "Your turn" : "Standing by" };
+      const mine = !!me && me.qx.toLowerCase() === k.qx.toLowerCase();
+      return { label, state: approved ? "signed" : mine ? "turn" : "", note: approved ? `${t("sheet.approved")}${mock ? ` ${mock.approvals.items[0].approvedAt}` : ""}` : mine ? t("sheet.yourTurn") : t("sheet.standingBy") };
     })
     : null;
 
@@ -179,77 +184,77 @@ export function ApprovalsScreen() {
     <main className={c("view")} data-screen="passkey" aria-labelledby="p-h">
       <div className={c("vhead")}>
         <div>
-          <h1 id="p-h">Nothing changes without a passkey.</h1>
-          <p>{ap ? `Operational changes need ${String(ap.opThreshold)} passkey. Critical ones need ${String(ap.critThreshold)} of ${ap.keys.length}${mock ? ": CFO, CEO, backup" : ""}.` : "Operational changes need the CFO. Critical ones need more than one passkey."}</p>
+          <h1 id="p-h">{t("appr.h1")}</h1>
+          <p>{ap ? t(mock ? "appr.subMock" : "appr.sub", { op: String(ap.opThreshold), crit: String(ap.critThreshold), n: ap.keys.length }) : t("appr.subNoAp")}</p>
         </div>
       </div>
       <div className={c("ap")}>
         <section className={c("pn", "ap-q")} aria-labelledby="q-h">
-          <h2 id="q-h">Waiting for you</h2>
-          {!snap ? <p className={c("qnone")}>{note ?? "Not deployed yet"}</p> : !ap ? <p className={c("qnone")}>The treasury owner is not a PasskeyApprover yet.</p> : (
+          <h2 id="q-h">{t("appr.waiting")}</h2>
+          {!snap ? <p className={c("qnone")}>{note ?? t("common.notDeployed")}</p> : !ap ? <p className={c("qnone")}>{t("appr.ownerNot")}</p> : (
             <>
-              <p className={c("qh")}>Critical · {String(ap.critThreshold)} of {ap.keys.length}</p>
+              <p className={c("qh")}>{t("appr.critical", { m: String(ap.critThreshold), n: ap.keys.length })}</p>
               {critical.length ? critical.map((i) => (
                 <button key={i.key} className={c("qi")} type="button" aria-pressed={current?.key === i.key} onClick={() => setSel(i.key)}>
-                  <b>{i.title}</b><span>{i.line}</span><span className={c("chip", "chip-ink")}>{String(i.count)} of {String(i.required)}</span>
+                  <b>{i.title}</b><span>{i.line}</span><span className={c("chip", "chip-ink")}>{t("appr.xOfY", { x: String(i.count), y: String(i.required) })}</span>
                 </button>
-              )) : <p className={c("qnone")}>Nothing waiting</p>}
-              <p className={c("qh")}>Operational · {String(ap.opThreshold)} passkey</p>
+              )) : <p className={c("qnone")}>{t("appr.nothing")}</p>}
+              <p className={c("qh")}>{t("appr.operational", { n: String(ap.opThreshold) })}</p>
               {operational.length ? operational.map((i) => (
                 <button key={i.key} className={c("qi")} type="button" aria-pressed={current?.key === i.key} onClick={() => setSel(i.key)}>
-                  <b>{i.title}</b><span>{i.line}</span><span className={c("chip", "chip-line")}>{String(i.count)} of {String(i.required)}</span>
+                  <b>{i.title}</b><span>{i.line}</span><span className={c("chip", "chip-line")}>{t("appr.xOfY", { x: String(i.count), y: String(i.required) })}</span>
                 </button>
-              )) : <p className={c("qnone")}>Nothing waiting</p>}
+              )) : <p className={c("qnone")}>{t("appr.nothing")}</p>}
               {l1Ready ? (
                 <>
-                  <p className={c("qh")}>Our L1 · tighten only</p>
+                  <p className={c("qh")}>{t("appr.l1Head")}</p>
                   {l1Agent ? (
                     <button className={c("qi")} type="button" aria-pressed={sel === L1_KEY} onClick={() => setSel(L1_KEY)}>
-                      <b>Freeze agent from our L1</b><span>L1-demo agent {shortAddress(l1Agent.address)} · order on chain {l1Deployment.chainId ?? "–"}</span><span className={c("chip", "chip-line")}>1 passkey</span>
+                      <b>{t("appr.l1Freeze")}</b><span>{t("appr.l1Line", { addr: shortAddress(l1Agent.address), chain: l1Deployment.chainId ?? "–" })}</span><span className={c("chip", "chip-line")}>{t("appr.onePasskey")}</span>
                     </button>
-                  ) : <p className={c("qnone")}>{f.activity.status === "success" ? "No dedicated L1-demo agent on this treasury" : "Reading agents…"}</p>}
+                  ) : <p className={c("qnone")}>{f.activity.status === "success" ? t("appr.noL1Agent") : t("appr.readingAgents")}</p>}
                 </>
               ) : null}
-              <p className={c("qh")}>Done</p>
+              <p className={c("qh")}>{t("appr.done")}</p>
               {done.length ? done.map((d) => (
-                <div key={d.id} className={c("qi", "done")}><b>{d.title}</b><span>{d.line} · <Tx hash={d.tx} live={f.live} /></span><span className={c("chip", "chip-lime")}>Executed</span></div>
-              )) : <p className={c("qnone")}>No executed action in the scanned blocks</p>}
+                <div key={d.id} className={c("qi", "done")}><b>{d.title}</b><span>{d.line} · <Tx hash={d.tx} live={f.live} /></span><span className={c("chip", "chip-lime")}>{t("appr.executed")}</span></div>
+              )) : <p className={c("qnone")}>{t("appr.noExecuted")}</p>}
             </>
           )}
           <div className={c("dev")}>
             <span className={c("ico")}><KeyIcon /></span>
-            <div><b>{localKey ? "CFO passkey on this device" : "No passkey on this device"}</b><span>{localKey ? "P-256, checked on-chain" : "Create one to approve from here"}</span></div>
-            <button className={c("btn", "btn-line", "btn-sm")} type="button" onClick={() => setSel("setup")}>{localKey ? "Device key" : "Create passkey"}</button>
+            <div><b>{localKey ? t("appr.cfoOnDevice") : t("appr.noPasskey")}</b><span>{localKey ? t("appr.p256Checked") : t("appr.createToApprove")}</span></div>
+            <button className={c("btn", "btn-line", "btn-sm")} type="button" onClick={() => setSel("setup")}>{localKey ? t("appr.deviceKey") : t("appr.createPasskey")}</button>
           </div>
         </section>
 
-        <section className={c("ap-d")} data-beat-key="passkey" aria-label="Approval detail">
+        <section className={c("ap-d")} data-beat-key="passkey" aria-label={t("appr.detail")}>
           <div className={c("sheet")}>
             {sel === L1_KEY && l1Agent && l1Deployment.governor && controlReceiverAddress ? (
               <Sheet
                 key={L1_KEY}
                 idPrefix="l1" critical={false} required={1n} count={0n} live={f.live} signers={null}
-                relay={{ kind: "l1", only: true }} network="our L1" tags={["L1 order", "Needs 1 passkey"]}
-                title="Freeze agent from our L1"
-                sub="A passkey-signed order on our Avalanche L1. It can only tighten C-Chain (brake this agent), never loosen it or move money."
+                relay={{ kind: "l1", only: true }} network={t("appr.ourL1")} tags={[t("appr.l1Order"), t("appr.needs1")]}
+                title={t("appr.l1Freeze")}
+                sub={t("appr.l1Sub")}
                 facts={[
-                  ["Order", "Brake (freeze) one agent"],
-                  ["Agent", <>L1-demo agent <Addr key="a" value={l1Agent.address} live /></>],
-                  ["Our L1", `${l1Name} · chain ${l1Deployment.chainId ?? "–"}`],
-                  ["Governor", <span key="g" className={c("mono")}>{shortAddress(l1Deployment.governor)}{l1Status?.nonce ? ` · next order #${l1Status.nonce}` : ""}</span>],
-                  ["Governor key", l1KeyMatch === null ? "Checked on the L1 when you sign" : l1KeyMatch ? "This device's passkey" : "Another passkey: this device cannot sign it"],
-                  ["Reaches C-Chain", "Over ICM once delivered; until then C-Chain is unchanged"],
+                  [t("appr.fOrder"), t("appr.fOrderV")],
+                  [t("sheet.agent"), <>{t("appr.l1DemoAgent")} <Addr key="a" value={l1Agent.address} live /></>],
+                  [t("appr.fOurL1"), `${l1Name} · chain ${l1Deployment.chainId ?? "–"}`],
+                  ["Governor", <span key="g" className={c("mono")}>{shortAddress(l1Deployment.governor)}{l1Status?.nonce ? ` · ${t("appr.nextOrder", { n: l1Status.nonce })}` : ""}</span>],
+                  [t("appr.fGovKey"), l1KeyMatch === null ? t("appr.keyChecked") : l1KeyMatch ? t("appr.keyThis") : t("appr.keyOther")],
+                  [t("appr.fReaches"), t("appr.fReachesV")],
                 ]}
-                note={l1Status && !l1Status.enabled ? <>L1 relay not ready: {l1Status.reason ?? "off"}.</> : null}
-                doneTitle="Freeze order recorded on our L1."
+                note={l1Status && !l1Status.enabled ? <>{t("appr.relayNotReady", { reason: l1Status.reason ?? "off" })}</> : null}
+                doneTitle={t("appr.l1Done")}
                 renderDone={(hash) => (
-                  <>Signed on this device · L1 tx <span className={c("mono")}>{shortAddress(hash)}</span>
-                    {l1Result?.order ? <> · order #{l1Result.order.nonce} (PolicyOrderSent)</> : l1Result?.status === "pending" ? " · waiting for the L1 block" : null}
-                    {" "}· gas paid by the Float402 relay</>
+                  <>{t("sheet.signedOn")} · {t("appr.l1Tx")} <span className={c("mono")}>{shortAddress(hash)}</span>
+                    {l1Result?.order ? <> · {t("appr.orderNo", { n: String(l1Result.order.nonce) })} (PolicyOrderSent)</> : l1Result?.status === "pending" ? ` · ${t("appr.waitL1")}` : null}
+                    {" "}· {t("sheet.gasRelay")}</>
                 )}
                 onDecline={() => setSel(null)}
                 onApprove={async (onStep) => {
-                  const r = await freezeFromL1({ agent: l1Agent.address, credentialId: localKey?.credentialId ?? null, onStep });
+                  const r = await freezeFromL1({ agent: l1Agent.address, credentialId: localKey?.credentialId ?? null, onStep, t });
                   setL1Result(r);
                   return { hash: r.hash, executed: true };
                 }}
@@ -259,15 +264,15 @@ export function ApprovalsScreen() {
                 key={current.key}
                 idPrefix="ap" critical={current.critical} required={current.required} count={current.count} live={f.live}
                 title={current.title} sub={current.sub} facts={current.facts} signers={signers}
-                doneTitle={current.critical ? `${String(current.required)} of ${ap?.keys.length ?? 3} approved. Executed.` : "Done. Executed."}
+                doneTitle={current.critical ? t("appr.doneCrit", { m: String(current.required), n: ap?.keys.length ?? 3 }) : t("appr.doneOp")}
                 onDecline={() => setSel("setup")}
                 onApprove={async (onStep, account, via) => {
                   if (mock) {
                     await new Promise((r) => setTimeout(r, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 300 : 1700));
                     return { hash: null, executed: current.count + 1n >= current.required };
                   }
-                  if (!ap || !current.target || !current.data) throw new Error("The treasury owner is not a passkey approver yet.");
-                  const r = await approveWithPasskey({ approver: ap, target: current.target, data: current.data, deadline: current.deadline, account, via, credentialId: localKey?.credentialId ?? null, onStep });
+                  if (!ap || !current.target || !current.data) throw new Error(t("sheet.notApprover"));
+                  const r = await approveWithPasskey({ approver: ap, target: current.target, data: current.data, deadline: current.deadline, account, via, credentialId: localKey?.credentialId ?? null, onStep, t });
                   f.refresh();
                   return r;
                 }}
