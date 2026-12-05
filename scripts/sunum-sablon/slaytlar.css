@@ -381,3 +381,22 @@ footer {
 .sec td.mono { font-size: 23px; }
 .sec { margin-top: 30px; }
 .secslide .cost-note { font-size: 28px; }
+
+/* sunum yeniden yapılandırma */
+.jq { color: var(--ink); }
+.road .tile { min-height: 0; }
+.road .cards { margin-top: 36px; }
+.road .plain li { font-size: 27px; }
+.road .tile h3 { font-size: 38px; }
+.strip { position: absolute; left: var(--rail); right: var(--rail); bottom: 150px; display: grid; gap: 10px; color: var(--pink); font-size: 29px; line-height: 1.25; }
+.strip b { color: var(--ink); }
+.secslide .sec { margin-top: 20px; }
+.secslide .sec td { font-size: 27px; padding: 11px 14px 11px 0; }
+.secslide .sec td.mono { font-size: 22px; }
+.secslide .cost-note { font-size: 25px; margin-top: 16px; }
+
+/* şef 19: ekip + bu hafta */
+.teamweek .tile h3 { font-size: 38px; }
+.teamweek .tile p { font-size: 26px; }
+.teamweek .person .avatar { width: 84px; height: 84px; font-size: 32px; margin-bottom: 14px; }
+.teamweek .person h3 { color: var(--pink); }
