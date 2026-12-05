@@ -179,7 +179,8 @@ export function useActivity(enabled: boolean, extra: { approver: Address | null;
             .filter((x): x is Activity => x !== null && !seen.has(x.id));
           state.items = [...fresh, ...state.items]
             .sort((x, y) => (x.block === y.block ? y.logIndex - x.logIndex : x.block > y.block ? -1 : 1))
-            .slice(0, KEEP);
+            // the newest KEEP, plus every agent/vendor configuration event (the L1 freeze item and discovery need them all)
+            .filter((x, i) => i < KEEP || x.kind === "agentSet" || x.kind === "vendorSet" || x.kind === "agentVendorSet");
           state.cursor = wins[wins.length - 1][1] + 1n;
           behind = state.cursor <= latest;
         }
