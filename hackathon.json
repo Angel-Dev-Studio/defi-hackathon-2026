@@ -42,6 +42,7 @@
   "l1": {
     "name": "ProofVault Policy (Float402 control plane)",
     "chainId": 161901,
+    "subnetId": "2ScMoX3epXfzUx3qHueiFniiuwJRkBDBksvJTCcuamV4vskcQh",
     "rpcUrl": "https://managed-nodes.avax.network/ext/bc/2U9zWz8SsyQG4RNnk3j7nCBhr87ovVvR3pcP7mbXpKbKDmtgT5/rpc",
     "explorer": "https://float402.vercel.app/l1",
     "gasToken": "PVLT",
