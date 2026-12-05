@@ -8,6 +8,8 @@ import { usdc } from "@/lib/float402/format";
 import { COMPANY, REPO_URL, VIDEO_URL } from "@/lib/float402/site";
 import { readNote, useF402 } from "./data";
 import { LangToggle, useI18n } from "./i18n";
+import { Engines } from "./flow";
+import { Controls, Dev, End, Proof, WhyAvalanche } from "./home";
 import { Positioning } from "./positioning";
 import { MockBadge } from "./shell";
 import { c, Ext, Mark, Roll, utcTime } from "./ui";
@@ -49,14 +51,19 @@ export function Landing() {
   const cum = tick ? tick.cum : redeems[0]?.cumulative ?? null;
   const lines: Line[] = tick ? tick.lines : redeems.slice(0, 8).map((x) => ({ id: x.id, time: x.time, label: t("land.redeem"), amount: x.amount }));
   const meta = tick ? `#${tick.no.toLocaleString("en-US")}` : redeems.length ? t("land.onChain") : note ?? "";
+  // headline B on two lines, split at the sentence break ("Your agents spend." / "Your capital keeps earning.")
+  const h1 = t("land.h1").split(/(?<=\.)\s+/);
 
   return (
     <div data-screen="landing">
-      <div className={c("hero")}>
+      <div className={c("hero")} id="top">
         <header className={c("nav")}>
           <Link className={c("brand")} href="/" aria-label={t("land.home")}><Mark />Float402</Link>
           <nav className={c("nav-links")} aria-label={t("land.main")}>
+            <a href="#engines">{t("home.navProduct")}</a>
+            <a href="#flow">{t("home.navHow")}</a>
             <Link href="/panel/cost">{t("nav.cost")}</Link>
+            <a href="#dev">{t("home.navDev")}</a>
             <Ext href={REPO_URL}>GitHub</Ext>
             {VIDEO_URL ? <Ext href={VIDEO_URL}>{t("land.video")}</Ext> : null}
             <LangToggle />
@@ -68,11 +75,14 @@ export function Landing() {
         <main className={c("hero-main")} data-beat-key="hero">
           <div>
             <p className={c("kicker")}>{t("land.kicker")}</p>
-            <h1 className={c("display")}>{t("land.h1")}</h1>
+            <h1 className={c("display", "h1b")}>
+              {h1.length === 2 ? <><span>{h1[0]}</span> <span><span className={c("earn")}>{h1[1]}</span></span></> : h1[0]}
+            </h1>
             <p className={c("lede")}>{t("land.lede")}</p>
             <div className={c("cta")}>
               <Link className={c("btn", "btn-ink")} href="/panel">{t("land.openPanel")}</Link>
-              {VIDEO_URL ? <Ext className={c("btn", "btn-line")} href={VIDEO_URL}>{t("land.watch")}</Ext> : <Ext className={c("btn", "btn-line")} href={REPO_URL}>{t("land.code")}</Ext>}
+              <a className={c("btn", "btn-line")} href="#flow">{t("home.navHow")}</a>
+              {VIDEO_URL ? <Ext className={c("btn", "btn-line")} href={VIDEO_URL}>{t("land.watch")}</Ext> : <Ext className={c("btn", "btn-line", "cta-code")} href={REPO_URL}>{t("land.code")}</Ext>}
             </div>
           </div>
 
@@ -117,13 +127,20 @@ export function Landing() {
         </div>
       </div>
 
+      <Proof />
       <Positioning />
+      <Engines />
+      <Controls />
+      <WhyAvalanche />
+      <Dev />
+      <End />
 
       <footer className={c("foot")}>
         <p>{t("land.footer", { company: COMPANY })}</p>
         <nav aria-label={t("shell.links")}>
           <Ext className={c("btn", "btn-line", "btn-sm")} href={REPO_URL}>GitHub</Ext>
           <Link className={c("btn", "btn-line", "btn-sm")} href="/proofvault">ProofVault</Link>
+          <Link className={c("btn", "btn-line", "btn-sm")} href="/l1">{t("shell.l1viewer")}</Link>
           <Link className={c("btn", "btn-ink", "btn-sm")} href="/panel">{t("land.openPanelShort")}</Link>
         </nav>
       </footer>
