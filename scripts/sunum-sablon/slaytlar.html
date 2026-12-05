@@ -7,6 +7,7 @@
 </head>
 <body>
   <main>
+
     <article class="slide arc cover" aria-labelledby="s1">
       <header>
         <p class="eyebrow"><span lang="en">Avalanche DeFi Hackathon</span> · Ödemeler · Borç verme ve getiri</p>
@@ -30,9 +31,41 @@
       <footer>~10 sn · Pazar ihtiyacı ve problem %20 · Proje belgesi §5</footer>
     </article>
 
+    <article class="slide comparison five" aria-labelledby="n101">
+      <header>
+        <p class="eyebrow">02 · Problemin ayrıntısı</p>
+        <h2 id="n101">Peşin ödeme parayı kilitliyor</h2>
+      </header>
+      <div class="compare-grid c3g">
+        <section class="card compare-card">
+          <p class="label">Bugün · örnek</p>
+          <h3>Beş hizmet, beş ön ödeme</h3>
+          <dl class="rows">
+            <div><dt>Hizmetler</dt><dd>Dil modeli, görsel üretimi, konuşma, arama, çeviri</dd></div>
+            <div><dt>Para</dt><dd>Hepsi peşin yüklenir; şirketin nakdinden çıkar, getirisi olmaz</dd></div>
+            <div><dt>Atıl nakit</dt><dd>Aramada 3.000 $ kullanılmadan bekler, taşınamaz</dd></div>
+            <div><dt>Kesinti</dt><dd>Saat 03:00’te çeviri bakiyesi biter, özellik durur</dd></div>
+          </dl>
+        </section>
+        <span class="arrow" aria-hidden="true">→</span>
+        <section class="card compare-card warm">
+          <p class="label">Float402 ile · örnek</p>
+          <h3>Tek kasa, çağrı başına ödeme</h3>
+          <dl class="rows">
+            <div><dt>Kabul</dt><dd>Beş sağlayıcı da Float402 makbuzunu kabul eder</dd></div>
+            <div><dt>Para</dt><dd>Hiçbirine ön ödeme yok; para kasada durur</dd></div>
+            <div><dt>Ödeme</dt><dd>Ajan her çağrıda saatlik ve günlük limitiyle öder</dd></div>
+            <div><dt>Kesinti</dt><dd>Bakiye bitmediği için özellik durmaz</dd></div>
+          </dl>
+        </section>
+      </div>
+      <p class="cost-note">Örnek, proje belgesindeki beş sağlayıcılı senaryodur; gerçek bir müşteri değildir.</p>
+      <footer>~15 sn · Pazar ihtiyacı ve problem %20 · Proje belgesi §5</footer>
+    </article>
+
     <article class="slide solution" aria-labelledby="s3">
       <header>
-        <p class="eyebrow">02 · Çözüm</p>
+        <p class="eyebrow">03 · Çözüm</p>
         <h2 id="s3"><em>Float402</em> her ajana<br>ayrı bütçe verir</h2>
       </header>
       <ul class="benefits">
@@ -41,15 +74,24 @@
         <li>Satıcı, vadeli alacağını havuza satabilir.</li>
       </ul>
       <figure class="capture">
-        <a href="https://float402.vercel.app/panel?lang=tr"><img src="panel.png" alt="Float402’nin canlı Türkçe hazine panelinde Fuji teminatı, ajan limitleri ve işlem geçmişi"></a>
-        <figcaption>Fuji’de canlı hazine paneli</figcaption>
+        <a href="https://float402.vercel.app/panel?lang=tr"><img src="ekran-ajanlar.png" alt="Float402 hazine panelinde Drobe deneme ajanı ve L1 gösterim ajanı kartları, saatlik ve günlük limitleriyle"></a>
+        <figcaption>Fuji’de canlı ajan kartları</figcaption>
       </figure>
       <footer>~10 sn · Yenilik ve özgünlük %5 · Proje belgesi §6</footer>
     </article>
 
+    <article class="slide steps" aria-labelledby="n102">
+      <header>
+        <p class="eyebrow">04 · Nasıl çalışır</p>
+        <h2 id="n102">Üç adımda Float402</h2>
+      </header>
+      <div class="cards c3"><section class="card tile "><p class="label">1 · Bütçe ve fren</p><h3>Her ajana ayrı kova</h3><p>Saatlik ve günlük kova sürekli dolar. Saatlik kova yetmezse sözleşme ajanı aynı işlemde frenler.</p></section><section class="card tile "><p class="label">2 · Makbuz ve tahsilat</p><h3>Birikimli makbuz</h3><p>Ajan her çağrıda toplamı büyüyen bir makbuz imzalar. Satıcı bir grubu tek işlemde, yalnız son makbuzla tahsil eder.</p></section><section class="card tile warm"><p class="label">3 · Vadeli alacak</p><h3>Alacak satılabilir</h3><p>Vadeli satıcı ERC-721 alacak alır. İsterse ERC-4626 havuza satar ve parayı hemen alır.</p></section></div>
+      <footer>~20 sn · Teknik uygulama ve güvenlik %25 · Proje belgesi §6</footer>
+    </article>
+
     <article class="slide comparison" aria-labelledby="s4">
       <header>
-        <p class="eyebrow">03 · Öncesi / Sonrası</p>
+        <p class="eyebrow">05 · Öncesi / Sonrası</p>
         <h2 id="s4"><em>Float402</em> ile ne değişiyor</h2>
       </header>
       <div class="compare-grid">
@@ -77,9 +119,131 @@
       <footer>~10 sn · Pazar ihtiyacı ve problem %20 · Proje belgesi §5–6</footer>
     </article>
 
+    <article class="slide steps" aria-labelledby="n103">
+      <header>
+        <p class="eyebrow">06 · Ajan bütçesi ve fren</p>
+        <h2 id="n103">Ajanın harcaması sözleşmede sınırlı</h2>
+      </header>
+      <div class="cards c2"><section class="card tile "><p class="label">Kovalar</p><h3>Saatlik ve günlük</h3><p>İki kova sürekli dolar; saat başında 2 kat patlama olmaz. Çalıntı anahtar yalnız kendi kovası kadar harcar.</p></section><section class="card tile "><p class="label">Fren</p><h3>Aynı işlemde</h3><p>Saatlik kova yetmezse ödeme yapılmaz, ajan aynı işlemde frenlenir; makbuz geçerli kalır.</p></section><section class="card tile "><p class="label">Sınırlar</p><h3>Makbuz tavanı ve satıcı listesi</h3><p>Her ajanın makbuz başına tavanı ve izinli satıcı listesi vardır; dışındaki satıcıya ödeyemez.</p></section><section class="card tile warm"><p class="label">Rezervasyon</p><h3>En çok 1 saat</h3><p>Satıcı hizmetten önce ajanın imzaladığı bir tutarı ayırtabilir; ayrılan tutar ajanın kovalarından düşer.</p></section></div>
+      <footer>~20 sn · Teknik uygulama ve güvenlik %25 · Proje belgesi §6, §8.1</footer>
+    </article>
+
+    <article class="slide shotslide" aria-labelledby="n104">
+      <header>
+        <p class="eyebrow">07 · Hazine paneli</p>
+        <h2 id="n104">Şirketin gördüğü panel</h2>
+      </header>
+      <div class="center"><figure class="shot" style="width:1500px"><img src="ekran-hazine.png" alt="Float402 hazine paneli: Fuji teminatı, nakit kasası, ajan kartları ve zincirdeki işlem kaydı"><figcaption>Fuji’de canlı hazine paneli: teminat, nakit kasası ve ajan kartları</figcaption></figure></div>
+      <footer>~15 sn · Teknik uygulama ve güvenlik %25 · Proje belgesi §7</footer>
+    </article>
+
+    <article class="slide splitslide" aria-labelledby="n105">
+      <header>
+        <p class="eyebrow">08 · Ödemeler · x402</p>
+        <h2 id="n105">Her çağrı bir makbuz</h2>
+      </header>
+      <div class="split" style="--tw:480px"><ul class="benefits tight sm"><li><span>Ajan her çağrıda EIP-712 ile birikimli makbuz imzalar.</span></li><li><span>Satıcı yalnız son makbuzu tahsil eder: bir grup, tek işlem.</span></li><li><span>100 çağrı tek işlemi paylaşınca çağrı başına maliyet 0,0001 $’ın altında.</span></li><li><span>Gerçek bir Boundless turu Fuji’de tahsil edildi: 0,005 USDC.</span></li></ul>
+<figure class="shot" style="width:1140px"><img src="ekran-odemeler.png" alt="Ödemeler sayfası: saatlik harcama, ödeme adımları, makbuz ve ödeme geçmişi"><figcaption>Fuji’de canlı ödemeler: geçmiş ve birikimli makbuz</figcaption></figure></div>
+      <footer>~25 sn · Teknik uygulama ve güvenlik %25 · Proje belgesi §3.2, §6</footer>
+    </article>
+
+    <article class="slide splitslide" aria-labelledby="n106">
+      <header>
+        <p class="eyebrow">09 · Makbuz</p>
+        <h2 id="n106">Makbuz nasıl görünür</h2>
+      </header>
+      <div class="split" style="--tw:820px">
+<section class="card receipt">
+  <div class="rhead"><h3>Örnek Float402 makbuzu</h3><span class="pill">İmzalı</span></div>
+  <dl class="rows">
+    <div><dt>Ödeyen</dt><dd>Drobe deneme ajanı</dd></div>
+    <div><dt>Alıcı (satıcı)</dt><dd>Peşin ödemeli satıcı</dd></div>
+    <div><dt>Birikimli toplam</dt><dd>0,06 USDC</dd></div>
+    <div><dt>Ağ</dt><dd>Avalanche Fuji</dd></div>
+    <div><dt>Ödeme kaynağı</dt><dd>Float402Treasury</dd></div>
+  </dl>
+  <p class="rnote">Ajanın imzasıyla (EIP-712) doğrulanır; satıcı yalnız son makbuzu tahsil eder.</p>
+</section>
+<div><ul class="benefits tight"><li><span>Her çağrıda toplam büyür: 0,005 → 0,010 → 0,015 USDC (örnek).</span></li><li><span>Eski bir makbuz yeniden sunulsa bile ikinci kez ödeme yapılmaz.</span></li><li><span>Makbuz zincire ve hazineye bağlıdır; başka zincirde ya da başka hazinede geçmez.</span></li><li><span>Panelde görülen 0,06 USDC toplam, çağrı başına 0,005 USDC ile örneklenmiştir.</span></li></ul></div></div>
+      <footer>~15 sn · Teknik uygulama ve güvenlik %25 · Proje belgesi §6, §8.1</footer>
+    </article>
+
+    <article class="slide splitslide" aria-labelledby="n107">
+      <header>
+        <p class="eyebrow">10 · Maliyet</p>
+        <h2 id="n107">Tahsilat sıklığı kullanıma göre</h2>
+      </header>
+      <div class="split" style="--tw:780px">
+<div><ul class="benefits tight sm"><li><span><b>Bugün:</b> sözleşme sınır koyar. Tek tahsilat ajanın makbuz tavanını ve saatlik limitini aşamaz; aşarsa aynı işlemde fren.</span></li><li><span><b>Bugün:</b> satıcı tahsilat zamanını seçer. Tek işlemde ne kadar çok çağrı toplanırsa çağrı başı maliyet düşer; 100 çağrıda 0,0001 $’ın altında.</span></li><li><span><b>Planlanan:</b> şirket kullanım profilini verir; Float402 tavanı ve aralığı önerir, ilk haftadan sonra zincirdeki gerçek kullanıma göre günceller.</span></li></ul></div>
+<section class="card tbl-card">
+  <p class="label">Örnek · planlanan, henüz yapılmadı</p>
+  <table class="tbl"><thead><tr><th>Kullanım</th><th>Çağrı</th><th>Tahsilat</th></tr></thead><tbody>
+  <tr><td>Düşük</td><td>günde ~10</td><td>günde bir</td></tr>
+  <tr><td>Orta</td><td>günde ~1.000</td><td>saatte bir</td></tr>
+  <tr><td>Yoğun</td><td>günde ~100.000</td><td>her 500 çağrıda bir</td></tr></tbody></table>
+</section></div>
+      <footer>~20 sn · Teknik uygulama ve güvenlik %25 · Proje belgesi §6, adım 4</footer>
+    </article>
+
+    <article class="slide splitslide" aria-labelledby="n108">
+      <header>
+        <p class="eyebrow">11 · Satıcı ve alacak</p>
+        <h2 id="n108">Satıcı parasını bugün alır</h2>
+      </header>
+      <div class="split" style="--tw:470px"><ul class="benefits tight sm"><li><span>Vadeli satıcı ERC-721 alacak alır.</span></li><li><span>Havuza satarsa hemen öder: avans = hak edilen − iskonto.</span></li><li><span>Demoda %10 tutma payı vardır.</span></li><li><span>Vadede herkes tahsil edebilir; ERC-8004 geri bildirimi yazılır.</span></li></ul>
+<figure class="shot" style="width:1150px"><img src="ekran-satici.png" alt="Satıcı sayfası: tahsilatlar, likidite havuzu, vade gününde kapanan alacaklar ve erken ödeme hesaplayıcısı"><figcaption>Fuji’de canlı satıcı ve havuz ekranı</figcaption></figure></div>
+      <footer>~25 sn · Yenilik ve özgünlük %5 · Proje belgesi §6, adım 3</footer>
+    </article>
+
+    <article class="slide tlslide" aria-labelledby="n109">
+      <header>
+        <p class="eyebrow">12 · Tek örnek</p>
+        <h2 id="n109">Vadeli alacağın havuza satılması · tek örnek</h2>
+      </header>
+      <p class="label tl-label">Örnek · risk primi 0, iskonto %8 yıllık</p><ol class="timeline"><li><span class="dot">1</span><div><h3>Hizmet satın alındı</h3><p>Drobe’un 30 gün vadeli ödeme yükümlülüğü 50.000 $.</p></div></li><li><span class="dot">2</span><div><h3>Makbuz tahsil edildi</h3><p>Float402 %0,3 ücret aldı: 150 $.</p></div></li><li><span class="dot">3</span><div><h3>Alacak oluştu</h3><p>Satıcıya 49.850 $ değerinde ERC-721 alacak.</p></div></li><li><span class="dot">4</span><div><h3>Satıcı alacağı havuza sattı</h3><p>%10 itiraz payı (4.985 $) ayrılır; kalan 44.865 $ üzerinden 30 günlük iskonto ≈ 295 $; satıcı bugün ≈ 44.570 $ alır.</p></div></li><li><span class="dot">5</span><div><h3>30 gün sonra</h3><p>İtiraz yoksa Drobe’un hazinesi 49.850 $’ı alacağın yeni sahibi havuza öder.</p></div></li><li><span class="dot">6</span><div><h3>Hesap kapandı</h3><p>4.985 $ itiraz payı satıcıya döner; ≈ 295 $ finansman kazancı yatırımcılar ile Float402 arasında paylaşılır (Float402 payı %10).</p></div></li></ol>
+      <footer>~35 sn · Yenilik ve özgünlük %5 · Proje belgesi §6, adım 3</footer>
+    </article>
+
+    <article class="slide steps" aria-labelledby="n110">
+      <header>
+        <p class="eyebrow">13 · Teminat ve ProofVault</p>
+        <h2 id="n110">Para teminat olarak çalışır</h2>
+      </header>
+      <div class="cards c3"><section class="card tile "><p class="label">Kural</p><h3>%110 teminat</h3><p>Alacak, rezervasyon, ProofVault’a aktarım ve sahip çekimi teminatı %110’un altına düşüremez.</p></section><section class="card tile "><p class="label">ProofVault</p><h3>Morpho Blue üzerinde</h3><p>ERC-4626 kasa; yatırım politikası zincirde: rezerv tabanı, piyasa tavanları, stres bütçesi ve onaylı piyasalar.</p></section><section class="card tile warm"><p class="label">Dürüst durum</p><h3>Fuji’de getiri %0</h3><p>ProofVault USDC’yi rezervde tutar, pay fiyatı 1,0. Getiri tasarlandı, Fuji’de henüz kazanılmıyor.</p></section></div>
+      <footer>~20 sn · İş planı %10 · Proje belgesi §6, §13</footer>
+    </article>
+
+    <article class="slide splitslide" aria-labelledby="n111">
+      <header>
+        <p class="eyebrow">14 · Yönetici onayları</p>
+        <h2 id="n111">Parmak iziyle onay, zincirde doğrulama</h2>
+      </header>
+      <div class="split" style="--tw:900px"><ul class="benefits tight"><li><span>Anahtarlar: CFO telefonu, CEO tableti ve yazılım kurtarma anahtarı.</span></li><li><span>Fren kaldırma 1 onay ister; kritik işlem 3 anahtardan 2 onay, en az biri cihaz passkey’i.</span></li><li><span>P-256 ön derlemesi cihaz imzasını Avalanche’te doğrular.</span></li><li><span>Aktarıcı gazı öder; CFO’nun cüzdanı gerekmez. 5 Aralık’ta CFO telefonuyla Fuji’de fren kaldırdı.</span></li></ul>
+<figure class="shot" style="width:560px"><img src="ekran-onay.png" alt="Onaylar sayfası: bekleyen onaylar, günlük işlem ve kritik işlem sınıfları, tamamlananlar"><figcaption>Fuji’de canlı onay ekranı</figcaption></figure></div>
+      <footer>~20 sn · Avalanche entegrasyonu %20 · Proje belgesi §3.2, §8.1</footer>
+    </article>
+
+    <article class="slide secslide" aria-labelledby="n112">
+      <header>
+        <p class="eyebrow">15 · Güvenlik önlemleri · 1</p>
+        <h2 id="n112">Her riskin bir durdurucusu ve testi var</h2>
+      </header>
+      <table class="tbl sec"><thead><tr><th>Risk</th><th>Ne durdurur</th><th>Kanıtlayan test</th></tr></thead><tbody><tr><td>Çalıntı ya da çıldıran ajan</td><td>Saatlik ve günlük kova; aşımda aynı işlemde fren. Çalıntı anahtar kuralları değiştiremez, yalnız izinli satıcılarda kendi kovası kadar harcar.</td><td class="mono">test_crisis_rogueAgent_lossBoundedByHourlyCap_thenBraked</td></tr><tr><td>Yönetici anahtarı çalınması</td><td>Kritik işlem 3 anahtardan 2 onay, en az biri cihaz passkey’i; tek anahtar kritik işlem yapamaz.</td><td class="mono">test_stolenKey_cannotDoAnythingCriticalAlone</td></tr><tr><td>Aynı paranın iki kez vaadi</td><td>Alacak ve rezervasyon serbest varlığı aşamaz; peşin ödeme alacağı destekleyen nakdi harcayamaz.</td><td class="mono">invariant_K2_treasuryCashPlusVaultCoversEncumbered</td></tr></tbody></table>
+      <footer>~20 sn · Teknik uygulama ve güvenlik %25 · Proje belgesi §8.1</footer>
+    </article>
+
+    <article class="slide secslide" aria-labelledby="n113">
+      <header>
+        <p class="eyebrow">16 · Güvenlik önlemleri · 2</p>
+        <h2 id="n113">Teminat, havuz ve fiyat koruması</h2>
+      </header>
+      <table class="tbl sec"><thead><tr><th>Risk</th><th>Ne durdurur</th><th>Kanıtlayan test</th></tr></thead><tbody><tr><td>Teminat kaybı</td><td>%110 teminat kuralı; yetmezse havuz değeri tüm yatırımcılar için eşit oranda düşürülür, kimse eski fiyattan önce çıkamaz.</td><td class="mono">test_k2_pool_noFirstExitAdvantage_samePricePerShareForBothLPs</td></tr><tr><td>Havuz sahibi kötüye kullanımı</td><td>Havuz kuralı değişikliği herkese açık gecikme sözleşmesinde bekler; yatırımcı bu sürede çıkabilir.</td><td class="mono">test_lp_canRedeemEverything_betweenScheduleAndExecute</td></tr><tr><td>Dolar bağı kopması</td><td>Chainlink USDC/USD kapısı: sapma, eski veya bozuk veri ödemeleri durdurur; herkes duraklatır, yalnız sahip açar.</td><td class="mono">test_crisis_priceFeed_stale_broken_negative_allFailClosed</td></tr></tbody></table><p class="cost-note">Dış denetim yok: hackathon prototipidir. Slither taraması yapıldı, gerçek bulgu çıkmadı; bu bir denetim değildir.</p>
+      <footer>~20 sn · Teknik uygulama ve güvenlik %25 · Proje belgesi §8.1</footer>
+    </article>
+
     <article class="slide avalanche" aria-labelledby="s5">
       <header>
-        <p class="eyebrow">04 · Neden Avalanche</p>
+        <p class="eyebrow">17 · Neden Avalanche</p>
         <h2 id="s5">Avalanche ürünün kalbinde</h2>
       </header>
       <div class="avalanche-grid">
@@ -107,9 +271,19 @@
       <footer>~10 sn · Avalanche entegrasyonu %20 · Proje belgesi §2–3</footer>
     </article>
 
+    <article class="slide splitslide" aria-labelledby="n114">
+      <header>
+        <p class="eyebrow">18 · Kendi L1 ve ICM</p>
+        <h2 id="n114">Kontrol katmanı kendi L1’imizde</h2>
+      </header>
+      <div class="split" style="--tw:760px"><ul class="benefits tight"><li><span>Kontrol katmanı: ProofVault Policy, zincir 161901, yalnız yetkili anahtarlar yazar.</span></li><li><span>Emir yalnız sıkılaştırır: fren, limit düşürme, bir izni iptal, denetim kaydı. Fren kaldıramaz, para taşıyamaz.</span></li><li><span>Yerel Avalanche ağında uçtan uca: L1 emri 0x13bdb0…b56a, C-Chain teslimi 0x9e4ac0…2ab5, ajan frenlendi.</span></li><li><span>Fuji’de teslim bekliyor: yönetilen doğrulayıcıya ulaşan bir imza toplayıcı yok.</span></li></ul>
+<figure class="shot" style="width:834px"><img src="ekran-l1.png" alt="Float402 L1 sayfası: zincir bilgileri ve kaydedilen kontrol emri"><figcaption>Canlı L1 görüntüleyici</figcaption></figure></div>
+      <footer>~25 sn · Avalanche entegrasyonu %20 · Proje belgesi §3.3</footer>
+    </article>
+
     <article class="slide architecture" aria-labelledby="s6">
       <header>
-        <p class="eyebrow">05 · Teknik mimari</p>
+        <p class="eyebrow">19 · Teknik mimari</p>
         <h2 id="s6">Teknik mimari</h2>
       </header>
       <div class="architecture-grid">
@@ -144,9 +318,27 @@
       <footer>~10 sn · Teknik uygulama ve güvenlik %25 · Proje belgesi §8</footer>
     </article>
 
+    <article class="slide numbers" aria-labelledby="n115">
+      <header>
+        <p class="eyebrow">20 · Rakamlarla</p>
+        <h2 id="n115">Ölçülmüş üç rakam</h2>
+      </header>
+      <div class="stats big3"><div><strong>781</strong><p>Sözleşme testi geçiyor; ayrıca 74 kasa, 41 x402, 119 uygulama ve 4 aktarım testi</p></div><div><strong>38</strong><p>İşlemde Fuji’ye v3 dağıtımı, hepsi başarılı</p></div><div><strong>1</strong><p>Gerçek Boundless turu Fuji’de tahsil edildi</p></div></div>
+      <footer>~10 sn · Teknik uygulama ve güvenlik %25 · Proje belgesi §1, §3.1</footer>
+    </article>
+
+    <article class="slide secslide" aria-labelledby="n116">
+      <header>
+        <p class="eyebrow">21 · Rakipler</p>
+        <h2 id="n116">Limit başkalarında da var, birleşim bizde</h2>
+      </header>
+      <table class="tbl comp"><thead><tr><th>Ürün</th><th>Kural nerede uygulanır</th><th>Limitler</th></tr></thead><tbody><tr class=""><td>Nevermined</td><td>Sunucuda, kendi yönlendiricisinde</td><td>Günlük, aylık ve çağrı başı tavan; izinli hizmetler</td></tr><tr class=""><td>Fireblocks</td><td>Politika motorunda, her imzada</td><td>İşlem ve hız tavanı, hedef listesi, onay eşiği</td></tr><tr class=""><td>Circle</td><td>İstek katmanında, 2’ye 2 MPC anahtarla</td><td>İşlem, günlük, haftalık, aylık tavan; adres listeleri</td></tr><tr class=""><td>Cobo</td><td>Sunucu politika motorunda</td><td>İşlem tavanı, 1 saatten 30 güne kayan sayaçlar</td></tr><tr class=""><td>Coinbase</td><td>Akıllı sözleşmede (Spend Permissions)</td><td>Dönemlik tekrarlayan izin</td></tr><tr class="hl"><td>Float402</td><td>Sözleşmede, paranın yanında</td><td>Ajan başına saatlik ve günlük kova, zincirde fren, alacak havuzu, getirili teminat</td></tr></tbody></table><p class="cost-note">Rakiplerin kendi sayfalarından, 5 Aralık 2026. Float402 tek ürün olduğunu iddia etmez; farkı birleşimdir.</p>
+      <footer>~20 sn · Yenilik ve özgünlük %5 · Proje belgesi §15</footer>
+    </article>
+
     <article class="slide business" aria-labelledby="s7">
       <header>
-        <p class="eyebrow">06 · İş modeli</p>
+        <p class="eyebrow">22 · İş modeli</p>
         <h2 id="s7">Kim öder, ne için, ne kadar</h2>
       </header>
       <div class="business-grid">
@@ -170,24 +362,42 @@
       <footer>~10 sn · İş planı %10 · Proje belgesi §6, §13</footer>
     </article>
 
-    <article class="slide team" aria-labelledby="s8">
+    <article class="slide steps" aria-labelledby="n117">
       <header>
-        <p class="eyebrow">07 · Ekip</p>
-        <h2 id="s8">Neden bu ekip?</h2>
+        <p class="eyebrow">23 · Yol haritası</p>
+        <h2 id="n117">Sıradaki adımlar</h2>
       </header>
-      <section class="card team-card">
-        <div class="avatar" aria-hidden="true">SA</div>
-        <h3>Serdar Arif</h3>
-        <p class="label">Ürün sahibi</p>
-        <p>Angel Dev Studio</p>
-      </section>
-      <p class="team-after"><b>Hackathondan sonra</b> · Devam ediyoruz, haftada 20+ saat</p>
-      <footer>~5 sn · Sunum %10 · Proje belgesi §14</footer>
+      <div class="cards c4"><section class="card tile"><p class="label">Şimdi</p><h3>Fuji prototipi</h3><ul class="plain"><li>v3 canlı</li><li>Demo ve paneller</li><li>Dış denetim yok</li></ul></section><section class="card tile"><p class="label">Sonraki 3 ay</p><h3>Hibe ve pilot</h3><ul class="plain"><li>Team1/ScaleX hibe başvurusu</li><li>Bir şirketle pilot</li></ul></section><section class="card tile"><p class="label">Sonra</p><h3>Güven ve mainnet</h3><ul class="plain"><li>Dış denetim</li><li>Circle USDC ile sınırlı pilot</li><li>İzinli havuz, lisanslı ortak</li></ul></section><section class="card tile"><p class="label">Daha sonra</p><h3>Ürünleşme</h3><ul class="plain"><li>L1’den Fuji’ye ICM teslimi</li><li>HTTP geçitleri</li><li>Şirket başına kasa</li></ul></section></div>
+      <footer>~15 sn · İş planı %10 · Proje belgesi §13, §14</footer>
+    </article>
+
+    <article class="slide team team2" aria-labelledby="n118">
+      <header>
+        <p class="eyebrow">24 · Ekip</p>
+        <h2 id="n118">Neden bu ekip?</h2>
+      </header>
+      <div class="cards c4 team4">
+<section class="card tile"><div class="avatar" aria-hidden="true">SA</div><h3>Serdar Arif</h3><p class="label">Kurucu</p><p>Ürün ve sunum; yapay zekâ ekibini yönetti. GitHub: WalAngeL06</p></section>
+<section class="card tile"><p class="label">Yapay zekâ ekibi</p><h3>Claude</h3><p>Şef oturumları: plan, inceleme, birleştirme</p></section>
+<section class="card tile"><p class="label">Yapay zekâ ekibi</p><h3>Codex</h3><p>Uygulama kartları</p></section>
+<section class="card tile"><p class="label">Yapay zekâ ekibi</p><h3>Antigravity</h3><p>Yedek uygulayıcı</p></section></div>
+<p class="team-line"><b>İş kaydı</b> · 51 görev kartı · 345 commit</p>
+<p class="team-after"><b>Hackathondan sonra</b> · Devam ediyoruz, haftada 20+ saat · Team1/ScaleX hibesi ve bir şirketle pilot</p>
+      <footer>~15 sn · Sunum %10 · Proje belgesi §14</footer>
+    </article>
+
+    <article class="slide steps realdraft" aria-labelledby="n119">
+      <header>
+        <p class="eyebrow">25 · Gerçek ve taslak</p>
+        <h2 id="n119">Neyin gerçek, neyin taslak olduğu</h2>
+      </header>
+      <div class="cards c2"><section class="card tile warm"><p class="label">Gerçek</p><ul class="plain sm"><li>Fuji v3 sözleşmeleri, Routescan’de doğrulandı</li><li>Tahsilat, limit ve fren Fuji’de çalıştı</li><li>CFO telefonuyla fren Fuji’de kaldırıldı</li><li>Bir gerçek Boundless turu Fuji’de tahsil edildi</li><li>Vade ve ERC-8004 geri bildirimi Fuji’de</li><li>Yerel ağda L1’den C-Chain’e ICM teslimi</li><li>L1 161901 canlı, passkey emri kayıtlı</li></ul></section><section class="card tile"><p class="label">Taslak</p><ul class="plain sm"><li>Fuji’de getiri %0; ProofVault nakdi rezervde tutuyor</li><li>L1’den Fuji’ye ICM teslimi bekliyor</li><li>Demo ajanı betik; satıcı hizmeti sabit yanıt veriyor</li><li>Vade günü demoda 60 saniye</li><li>USDC test USDC; Drobe örnek şirket</li><li>Dış denetim yok</li><li>Az sayıda x402 satıcısı Float402 makbuzu kabul ediyor</li></ul></section></div>
+      <footer>~25 sn · Teknik uygulama ve güvenlik %25 · Proje belgesi §13</footer>
     </article>
 
     <article class="slide arc demo" aria-labelledby="s9">
       <header>
-        <p class="eyebrow">08 · Canlı demo</p>
+        <p class="eyebrow">26 · Canlı demo</p>
         <h2 id="s9">Şimdi canlı demo</h2>
         <p class="deckline"><a href="https://float402.vercel.app">float402.vercel.app</a></p>
       </header>
