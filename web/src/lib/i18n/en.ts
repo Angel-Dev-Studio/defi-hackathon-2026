@@ -140,6 +140,9 @@ export const en = {
   "audit.vendorAllowed": "**{vendor}** allowed as a vendor",
   "audit.vendorRemoved": "**{vendor}** removed as a vendor",
   "audit.bought": "**Receivable #{rid}** sold to the pool for {amount}",
+  "audit.reserved": "**{amount} USDC reserved** for {vendor} · {agent} · held until {until}",
+  "audit.reservationUsed": "**{amount} USDC paid from the reservation** · {vendor} · {remaining} USDC left in it",
+  "audit.reservationReleased": "**Reservation released** · {vendor} · {amount} USDC free again",
 
   "pay.idle2": "EIP-712, cumulative",
   "pay.idle3": "waiting for a call",

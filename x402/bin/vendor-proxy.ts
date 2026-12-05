@@ -19,7 +19,26 @@ const treasuryAbi = parseAbi([
   "function paidCumulative(address agent, address vendor) view returns (uint256)",
   "function brakeCause(address agent) view returns (uint8)",
   "function redeem((address agent, address vendor, uint256 cumulative, bytes32 requestHash, uint64 deadline) receipt, bytes signature) returns (uint256 paid)",
+  // F-27 session reservations (treasury v3, IFloat402Reservation); used only when PROXY_RESERVATION_AMOUNT is set
+  "function reservation(address agent, address vendor) view returns ((uint128 amount, uint64 expiry, bool payNow))",
+  "function reserve((address agent, address vendor, uint256 amount, uint64 expiry, uint256 nonce) r, bytes signature)",
+  "function release(address agent, address vendor) returns (uint256 released)",
 ]);
+
+/** Simulates first (a revert costs no gas and keeps its reason), sends, waits; throws unless the receipt is success. */
+async function write(functionName: "redeem" | "reserve" | "release", args: readonly unknown[]) {
+  const { request } = await publicClient.simulateContract({
+    address: config.treasury,
+    abi: treasuryAbi,
+    functionName,
+    args,
+    account,
+  } as never);
+  const hash = await walletClient.writeContract(request as never);
+  const mined = await publicClient.waitForTransactionReceipt({ hash });
+  if (mined.status !== "success") throw new Error(`${functionName} transaction reverted (${hash})`);
+  return hash;
+}
 
 const chain =
   config.chainId === avalancheFuji.id
@@ -62,6 +81,7 @@ const proxy = createVendorProxy({
   asset: config.asset,
   payTo: config.payTo,
   thresholds: config.thresholds,
+  ...(config.reservation ? { reservation: config.reservation } : {}),
   deps: {
     readAvailable: (agent, vendor) =>
       publicClient.readContract({
@@ -99,6 +119,17 @@ const proxy = createVendorProxy({
       }
       return hash;
     },
+    readReservation: async (agent, vendor) => {
+      const hold = await publicClient.readContract({
+        address: config.treasury,
+        abi: treasuryAbi,
+        functionName: "reservation",
+        args: [agent, vendor],
+      });
+      return { amount: hold.amount, expiry: BigInt(hold.expiry) };
+    },
+    reserve: (reservation, signature) => write("reserve", [reservation, signature]),
+    release: (agent, vendor) => write("release", [agent, vendor]),
   },
 });
 
@@ -114,6 +145,19 @@ const timer = setInterval(async () => {
         paid: item.paid.toString(),
         ...(item.txHash ? { txHash: item.txHash } : {}),
         ...(item.error ? { error: scrub(item.error) } : {}),
+      }),
+    );
+  }
+  // F-27: a hold whose expiry passed: redeem what is owed, release the rest (the keeper also releases expired holds)
+  for (const end of config.reservation ? await proxy.endExpiredSessions() : []) {
+    console.log(
+      JSON.stringify({
+        event: "session-end",
+        agent: end.agent,
+        released: end.released.toString(),
+        ...(end.releaseTx ? { releaseTx: end.releaseTx } : {}),
+        ...(end.redeem?.txHash ? { redeemTx: end.redeem.txHash } : {}),
+        ...(end.error ? { error: scrub(end.error) } : {}),
       }),
     );
   }
@@ -140,6 +184,9 @@ server.listen(config.port, config.host, () => {
       maxUnredeemed: config.thresholds.maxUnredeemed.toString(),
       maxAgeSeconds: config.thresholds.maxAgeSeconds,
       pollSeconds: config.pollSeconds,
+      ...(config.reservation
+        ? { reservationAmount: config.reservation.amount.toString(), reservationTtlSeconds: config.reservation.ttlSeconds }
+        : {}),
     }),
   );
 });

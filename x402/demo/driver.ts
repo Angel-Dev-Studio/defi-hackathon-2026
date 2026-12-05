@@ -4,9 +4,14 @@
 //   node --experimental-strip-types demo/driver.ts --deployment ../contracts/deployments/31337-float402.json \
 //        --rpc http://127.0.0.1:8545 [--phases all] [--feed-port 8402] [--keeper-dir <dir>] [--log <file>] [--keep] [--force]
 //
-// Phases (comma list or "all"): liquidity, calls, runaway, unbrake, sell, keeper, govern, maturity, rate
+// Phases (comma list or "all"): liquidity, calls, reserve, runaway, unbrake, sell, keeper, govern, maturity, rate
 //   liquidity  an LP deposits into the pool (after the timelock handoff)
 //   calls      the agent pays per call at two vendor proxies; each proxy redeems in ONE batch transaction
+//   reserve    F-27 session reservation (treasury v3): a session proxy of the term vendor asks in its 402 for a 0.02 USDC hold
+//              for 10 min; the agent signs it (EIP-712 Reservation) with its first receipt; the proxy sends reserve() and
+//              serves only after it is mined (Reserved); 3 calls; the session ends: ONE redeem drawn from the hold
+//              (ReservationUsed) and the vendor releases the unused rest (ReservationReleased). The hold is debited from the
+//              agent hourly/daily buckets at reserve time (not refunded on release), so the runaway phase starts lower.
 //   runaway    the agent spends faster than its hourly token bucket across both vendors (K-05): calls beyond what is available
 //              are refused BEFORE the upstream service runs; the second vendor's redeem trips the on-chain spend gate (velocity
 //              brake); then every further call is refused with agent_braked
@@ -47,8 +52,8 @@ import {
 } from "viem";
 import type { Address, Hex } from "viem";
 import { mnemonicToAccount, privateKeyToAccount } from "viem/accounts";
-import { Float402Client, createVendorProxy, decodeHeader, float402Fetch } from "../src/index.ts";
-import type { Receipt, VendorProxy, WireReceipt } from "../src/index.ts";
+import { Float402Client, createVendorProxy, decodeHeader, float402Fetch, newChannel } from "../src/index.ts";
+import type { ChannelState, Receipt, ReservationPolicy, VendorProxy, WireReceipt } from "../src/index.ts";
 import { assertion, softPasskey } from "./passkey.ts";
 import type { SoftPasskey } from "./passkey.ts";
 
@@ -69,7 +74,7 @@ const keeperDir = arg("--keeper-dir");
 const keep = args.includes("--keep");
 const l1DeploymentPath = arg("--l1-deployment");
 const refillWait = !args.includes("--no-refill-wait");
-const ALL = ["liquidity", "calls", "runaway", "unbrake", "sell", "keeper", "govern", "maturity", "rate"];
+const ALL = ["liquidity", "calls", "reserve", "runaway", "unbrake", "sell", "keeper", "govern", "maturity", "rate"];
 const ADMIN = ["wire-l1", "add-cfo", "harden", "price-gate"];
 const phases = new Set((arg("--phases", "all") === "all" ? ALL : arg("--phases")!.split(",")).map((s) => s.trim()));
 for (const p of phases) if (!ALL.includes(p) && !ADMIN.includes(p)) throw new Error(`unknown phase ${p}`);
@@ -91,6 +96,10 @@ const CAUSES = ["none", "velocity", "sentinel", "owner", "control plane (L1)"];
 
 const PRICE = 5_000n; // 0.005 USDC per call (6 decimals)
 const REDEEM_EVERY = 5n;
+// F-27 reserve phase: a hold of 4 calls for 10 minutes, 3 calls served inside it (0.015 used, 0.005 released)
+const RESERVE_AMOUNT = PRICE * 4n;
+const RESERVE_TTL_SECONDS = 600;
+const RESERVE_CALLS = 3;
 
 // ------------------------------------------------------------------ keys (never printed)
 
@@ -144,6 +153,14 @@ const treasuryAbi = parseAbi([
   "function redeem((address agent, address vendor, uint256 cumulative, bytes32 requestHash, uint64 deadline) receipt, bytes signature) returns (uint256 paid)",
   "function unbrake(address agent)",
   "function rateVendor(address vendor, int128 value, string tag)",
+  // F-27: session reservations (treasury v3, IFloat402Reservation)
+  "function reservation(address agent, address vendor) view returns ((uint128 amount, uint64 expiry, bool payNow))",
+  "function reservedTotal() view returns (uint128)",
+  "function reserve((address agent, address vendor, uint256 amount, uint64 expiry, uint256 nonce) r, bytes signature)",
+  "function release(address agent, address vendor) returns (uint256 released)",
+  "event Reserved(address indexed agent, address indexed vendor, uint256 amount, uint64 expiry, uint256 nonce, bool payNow)",
+  "event ReservationUsed(address indexed agent, address indexed vendor, uint256 used, uint256 remaining)",
+  "event ReservationReleased(address indexed agent, address indexed vendor, uint256 amount, address indexed by)",
   "event Redeemed(address indexed agent, address indexed vendor, uint256 cumulative, uint256 amount, bytes32 requestHash)",
   "event AgentBraked(address indexed agent, uint8 cause, address indexed by, uint256 attemptedAmount)",
   "event AgentUnbraked(address indexed agent, address indexed by)",
@@ -240,6 +257,11 @@ function record(what: string, hash: Hex, gas: bigint, note?: string) {
   steps.push({ step: phaseName, what, chainId, txHash: hash, gasUsed: gas.toString(), ...(note ? { note } : {}) });
   say(`    tx ${hash}  gas ${gas}  ${what}${note ? `  (${note})` : ""}`);
 }
+/** Labels the last recorded step with what its transaction emitted (the step log keeps it as `note`). */
+function tag(note: string) {
+  const last = steps[steps.length - 1];
+  if (last) last.note = last.note ? `${last.note}; ${note}` : note;
+}
 function events(rc: { logs: readonly { data: Hex; topics: readonly Hex[] }[] }) {
   const out: { eventName: string; args: Record<string, unknown> }[] = [];
   for (const log of rc.logs) {
@@ -328,8 +350,10 @@ function withFeed(handler: VendorProxy["handler"]) {
 }
 
 type Vendor = { label: string; payTo: Address; port: number; proxy: VendorProxy; upstream: Upstream; stop: () => void };
+/** F-27: a session proxy asks for a reservation; it shares the receipt channel of the vendor's plain proxy (same payTo). */
+type Session = { reservation: ReservationPolicy; channels: Map<string, ChannelState> };
 
-async function startVendor(label: string, payTo: Address, port: number, relayer: ReturnType<typeof account>): Promise<Vendor> {
+async function startVendor(label: string, payTo: Address, port: number, relayer: ReturnType<typeof account>, session?: Session): Promise<Vendor> {
   const up = await startUpstream(label);
   const proxy = createVendorProxy({
     upstreamBaseUrl: up.url,
@@ -340,13 +364,14 @@ async function startVendor(label: string, payTo: Address, port: number, relayer:
     asset: USDC,
     payTo,
     thresholds: { maxUnredeemed: PRICE * REDEEM_EVERY, maxAgeSeconds: 3600 },
+    ...(session ? { reservation: session.reservation, channels: session.channels } : {}),
     deps: {
       now,
       readAvailable: (a, v) => pub.readContract({ address: T, abi: treasuryAbi, functionName: "available", args: [a, v] }),
       readPaid: (a, v) => pub.readContract({ address: T, abi: treasuryAbi, functionName: "paidCumulative", args: [a, v] }),
       readBrakeCause: (a) => pub.readContract({ address: T, abi: treasuryAbi, functionName: "brakeCause", args: [a] }),
       redeem: async (receipt: Receipt, signature: Hex) => {
-        const rc = await send(`${label} redeems ONE batch (cumulative ${receipt.cumulative})`, relayer, {
+        const rc = await send(`${label} redeems ONE batch${session ? ", drawn from the reservation first" : ""} (cumulative ${receipt.cumulative})`, relayer, {
           address: T,
           abi: treasuryAbi,
           functionName: "redeem",
@@ -356,6 +381,47 @@ async function startVendor(label: string, payTo: Address, port: number, relayer:
           if (e.eventName === "Redeemed") say(`      Redeemed: paid ${usd(e.args.amount as bigint)} for ${(e.args.amount as bigint) / PRICE} calls in one tx`);
           if (e.eventName === "AgentBraked") say(`      AgentBraked: cause ${CAUSES[Number(e.args.cause)]}, refused to pay ${usd(e.args.attemptedAmount as bigint)}`);
           if (e.eventName === "ReceivableCreated") say(`      ReceivableCreated #${e.args.id} amount ${usd(e.args.amount as bigint)} due ${new Date(Number(e.args.dueAt) * 1000).toISOString()}`);
+          if (e.eventName === "ReservationUsed") {
+            say(`      ReservationUsed: ${usd(e.args.used as bigint)} of this batch paid from the hold, ${usd(e.args.remaining as bigint)} left in it`);
+            tag(`ReservationUsed ${usd(e.args.used as bigint)}, ${usd(e.args.remaining as bigint)} left`);
+          }
+          if (e.eventName === "ReservationReleased") {
+            say(`      ReservationReleased: ${usd(e.args.amount as bigint)} (an expired hold, released before the redeem)`);
+            tag(`ReservationReleased ${usd(e.args.amount as bigint)} (expired)`);
+          }
+        }
+        return rc.transactionHash;
+      },
+      readReservation: async (a, v) => {
+        const h = await pub.readContract({ address: T, abi: treasuryAbi, functionName: "reservation", args: [a, v] });
+        return { amount: h.amount, expiry: BigInt(h.expiry) };
+      },
+      reserve: async (r, signature) => {
+        const ttl = Number(r.expiry) - Math.floor(now() / 1000);
+        const rc = await send(`${label} submits the agent's signed reservation: reserve ${usd(r.amount)} for ${ttl} s (before serving)`, relayer, {
+          address: T,
+          abi: treasuryAbi,
+          functionName: "reserve",
+          args: [r, signature],
+        });
+        for (const e of events(rc)) {
+          if (e.eventName !== "Reserved") continue;
+          say(`      Reserved: ${usd(e.args.amount as bigint)} held for the ${e.args.payNow ? "pay-now" : "term"} vendor until ${new Date(Number(e.args.expiry) * 1000).toISOString()} (buckets debited now); the proxy serves only after this`);
+          tag(`Reserved ${usd(e.args.amount as bigint)}, nonce ${String(e.args.nonce).slice(0, 10)}…`);
+        }
+        return rc.transactionHash;
+      },
+      release: async (a, v) => {
+        const rc = await send(`${label} releases the unused rest of the reservation`, relayer, {
+          address: T,
+          abi: treasuryAbi,
+          functionName: "release",
+          args: [a, v],
+        });
+        for (const e of events(rc)) {
+          if (e.eventName !== "ReservationReleased") continue;
+          say(`      ReservationReleased: ${usd(e.args.amount as bigint)} back to the free assets (the agent buckets are not refunded)`);
+          tag(`ReservationReleased ${usd(e.args.amount as bigint)}`);
         }
         return rc.transactionHash;
       },
@@ -363,13 +429,17 @@ async function startVendor(label: string, payTo: Address, port: number, relayer:
   });
   const server = createServer((req, res) => void withFeed(proxy.handler)(req, res));
   await new Promise<void>((ok) => server.listen(port, "127.0.0.1", ok));
-  return { label, payTo, port, proxy, upstream: up.upstream, stop: () => { server.close(); up.close(); } };
+  const bound = (server.address() as { port: number }).port; // port 0 = any free port (the session proxy)
+  return { label, payTo, port: bound, proxy, upstream: up.upstream, stop: () => { server.close(); up.close(); } };
 }
 
 let pay: ReturnType<typeof float402Fetch> | undefined;
+let agentClient: Float402Client | undefined;
 function payer() {
   if (!agentKey) throw new Error("AGENT_PRIVATE_KEY is required for the call phases");
-  pay ??= float402Fetch(new Float402Client({ privateKey: agentKey, maxAmountPerRequest: PRICE, now, extraChainIds: [43113, 43114].includes(chainId) ? [] : [chainId] }));
+  // F-27: the agent signs a session reservation up to RESERVE_AMOUNT when a vendor 402 asks for one
+  agentClient ??= new Float402Client({ privateKey: agentKey, maxAmountPerRequest: PRICE, maxReservation: RESERVE_AMOUNT, now, extraChainIds: [43113, 43114].includes(chainId) ? [] : [chainId] });
+  pay ??= float402Fetch(agentClient);
   return pay;
 }
 
@@ -588,7 +658,7 @@ async function main() {
 
   // vendor proxies and the receipt feed only when a phase makes calls (rate / govern / sell / keeper alone must not collide with
   // a `--keep` run that still serves the feed on the same ports)
-  const serving = ["calls", "runaway", "unbrake"].some((p) => phases.has(p)) || keep;
+  const serving = ["calls", "reserve", "runaway", "unbrake"].some((p) => phases.has(p)) || keep;
   let a!: Vendor;
   let b!: Vendor;
   let feedServer: ReturnType<typeof createServer> | undefined;
@@ -639,6 +709,49 @@ async function main() {
     await snapshot("after the first batches");
   });
 
+  await phase("reserve", "session reservation (treasury v3): the term vendor serves only inside an on-chain hold; reserve -> serve -> redeem from the hold -> release the rest", async () => {
+    payer();
+    const key = agent.address.toLowerCase();
+    const paidTerm = await pub.readContract({ address: T, abi: treasuryAbi, functionName: "paidCumulative", args: [agent.address, termVendor.address] });
+    if (agentClient!.cumulative(termVendor.address) < paidTerm) {
+      // a new driver process for an agent the term vendor was already paid by: both sides continue from the paid amount
+      agentClient!.resume(termVendor.address, paidTerm);
+      b.proxy.channels.set(key, { ...newChannel(), lastCumulative: paidTerm });
+      say(`    receipt channel resumed at the on-chain paid amount ${usd(paidTerm)} (new driver process)`);
+    }
+    await mineIfDev();
+    const avail = await hourlyAvailable();
+    if (avail < RESERVE_AMOUNT) {
+      const wait = Number(((RESERVE_AMOUNT - avail) * 3600n + BigInt(dep.agentHourlyLimit) - 1n) / BigInt(dep.agentHourlyLimit));
+      if (!local) throw new Error(`the hourly bucket holds ${usd(avail)} < the reservation ${usd(RESERVE_AMOUNT)}: wait ${wait}s and run --phases reserve again`);
+      say(`  local: the hourly bucket holds ${usd(avail)} < ${usd(RESERVE_AMOUNT)}; anvil jumps ${wait}s`);
+      await timeTravel(wait + 1);
+    }
+    const before = (await pub.readContract({ address: T, abi: treasuryAbi, functionName: "reservation", args: [agent.address, termVendor.address] })).amount;
+    if (before !== 0n) throw new Error(`the agent already has a hold of ${usd(before)} for the term vendor: release it first (vendor, or anyone after its expiry)`);
+    const s = await startVendor("Term vendor (session)", termVendor.address, 0, termVendor, {
+      reservation: { amount: RESERVE_AMOUNT, ttlSeconds: RESERVE_TTL_SECONDS },
+      channels: b.proxy.channels,
+    });
+    try {
+      say(`    session proxy :${s.port}: its 402 asks for a hold of ${usd(RESERVE_AMOUNT)} for ${RESERVE_TTL_SECONDS / 60} min; the agent signs an EIP-712 Reservation with its first receipt`);
+      const r = await calls(s, RESERVE_CALLS, "term vendor session");
+      if (r.served !== RESERVE_CALLS) throw new Error(`the session served ${r.served} of ${RESERVE_CALLS} calls`);
+      const h = await pub.readContract({ address: T, abi: treasuryAbi, functionName: "reservation", args: [agent.address, termVendor.address] });
+      say(`    on chain now: hold ${usd(h.amount)} until ${new Date(Number(h.expiry) * 1000).toISOString()}; ${RESERVE_CALLS} served calls are unredeemed receipts the hold guarantees`);
+      say("  the session ends: the vendor redeems ONE batch (drawn from the hold first) and releases the unused rest");
+      const end = await s.proxy.endSession(agent.address);
+      if (end.error) throw new Error(`session end failed: ${end.error}`);
+      const after = await pub.readContract({ address: T, abi: treasuryAbi, functionName: "reservation", args: [agent.address, termVendor.address] });
+      const reserved = await pub.readContract({ address: T, abi: treasuryAbi, functionName: "reservedTotal" });
+      say(`    hold after the session: ${usd(after.amount)} (released ${usd(end.released)}); treasury reservedTotal ${usd(reserved)}`);
+      if (after.amount !== 0n) throw new Error("the hold is not empty after the session end");
+      await snapshot("after the reservation session");
+    } finally {
+      s.stop();
+    }
+  });
+
   await phase("runaway", "runaway agent: spends fast across both vendors, hourly token bucket 0.10 USDC (refills 0.005 every 180 s)", async () => {
     const before = [a.upstream.hits, b.upstream.hits];
     await mineIfDev();
@@ -653,10 +766,16 @@ async function main() {
       if (r.served < expected || r.served > expected + 1) say(`    NOTE ${v.label}: served ${r.served}, expected ${expected} (+1 with refill)`);
     }
     say(`    -> upstream service ran ${a.upstream.hits - before[0] + (b.upstream.hits - before[1])}x for ${ra.served + rb.served} served calls: refused calls never reached the service`);
-    say("  both vendors redeem what they served; the second one overruns the hour and trips the on-chain spend gate:");
-    await a.proxy.redeemDue();
-    await b.proxy.redeemDue();
-    await snapshot("after the velocity brake");
+    say("  both vendors redeem what they served (now, even below the 5-call batch); the second one overruns the hour and trips the on-chain spend gate:");
+    // F-27: the reserve phase leaves a smaller bucket (the hold was debited at reserve time), so a vendor may serve fewer
+    // than REDEEM_EVERY calls here: endSession redeems what is owed whatever the batch threshold (no hold on these proxies:
+    // nothing is released)
+    for (const v of [a, b]) {
+      const end = await v.proxy.endSession(agent.address);
+      if (end.error) say(`    ${v.label}: ${end.error}`);
+    }
+    const s1 = await snapshot("after the velocity brake");
+    if (Number(s1.brakeC) === 0) say("    NOTE: the agent is NOT braked (the second redeem fit the bucket); the unbrake phase has nothing to lift");
     say("  the agent keeps trying:");
     const hits = a.upstream.hits + b.upstream.hits;
     const r1 = await calls(a, 3, "pay-now vendor");

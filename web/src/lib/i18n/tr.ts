@@ -140,6 +140,9 @@ export const tr: Record<keyof typeof en, string> = {
   "audit.vendorAllowed": "**{vendor}** satıcı olarak izinli",
   "audit.vendorRemoved": "**{vendor}** satıcılıktan çıkarıldı",
   "audit.bought": "**Alacak #{rid}** havuza {amount} karşılığında satıldı",
+  "audit.reserved": "{vendor} için **{amount} USDC ayrıldı** · {agent} · {until} tarihine kadar tutuluyor",
+  "audit.reservationUsed": "**Rezervasyondan {amount} USDC ödendi** · {vendor} · içinde {remaining} USDC kaldı",
+  "audit.reservationReleased": "**Rezervasyon bırakıldı** · {vendor} · {amount} USDC yeniden serbest",
 
   "pay.idle2": "EIP-712, kümülatif",
   "pay.idle3": "çağrı bekleniyor",

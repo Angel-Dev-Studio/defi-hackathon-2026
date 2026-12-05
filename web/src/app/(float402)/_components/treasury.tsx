@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import type { Address } from "viem";
 import type { AgentView, Snapshot, VendorView } from "@/lib/float402/chain";
 import type { Activity } from "@/lib/float402/events";
-import { brakeCauseText, pct, usdc } from "@/lib/float402/format";
+import { brakeCauseText, pct, usdc, usdcExact } from "@/lib/float402/format";
 import { COMPANY } from "@/lib/float402/site";
 import { readNote, useF402 } from "./data";
 import { useI18n } from "./i18n";
@@ -51,6 +51,10 @@ export function auditText(x: Activity, snap: Snapshot, r: (key: TKey, params?: R
     case "resumed": return r("audit.resumed");
     case "vendorSet": return r(x.allowed ? "audit.vendorAllowed" : "audit.vendorRemoved", { vendor: label(x.vendor, snap) });
     case "bought": return r("audit.bought", { rid: String(x.rid), amount: u(x.advance) });
+    // F-27: treasury v3 session reservations (per-call sized amounts: every decimal, not truncated to cents)
+    case "reserved": return r("audit.reserved", { amount: usdcExact(x.amount), vendor: label(x.vendor, snap), agent: label(x.agent, snap), until: utcDateTime(x.expiry, lang) });
+    case "reservationUsed": return r("audit.reservationUsed", { amount: usdcExact(x.used), vendor: label(x.vendor, snap), remaining: usdcExact(x.remaining) });
+    case "reservationReleased": return r("audit.reservationReleased", { amount: usdcExact(x.amount), vendor: label(x.vendor, snap) });
     default: return null;
   }
 }

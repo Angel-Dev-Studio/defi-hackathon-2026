@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Float402: on-chain credit-backed binding of the x402 batch-settlement scheme (agent client, vendor handler, verifier).",
   "scripts": {
-    "test": "node --experimental-strip-types --test --test-isolation=none test/float402.test.ts test/proxy.test.ts"
+    "test": "node --experimental-strip-types --test --test-isolation=none test/float402.test.ts test/proxy.test.ts test/reservation.test.ts"
   },
   "dependencies": {
     "viem": "^2.38.0"
