@@ -85,6 +85,98 @@
       "chainId": 43113,
       "txHash": "0xb3f3e8ed3724ddfbcbb1d7ee540b0f5caa9690ce5c3ea1ede570ab52691f36d4",
       "gasUsed": "455084"
+    },
+    {
+      "step": "liquidity",
+      "what": "LP approves the pool",
+      "chainId": 43113,
+      "txHash": "0xc95b730429a7bb9360976fc22572734f1db7c3432ebbfae1c80f22e9a9e091dd",
+      "gasUsed": "46137"
+    },
+    {
+      "step": "liquidity",
+      "what": "LP deposits 300 USDC",
+      "chainId": 43113,
+      "txHash": "0x3a93b5a072b33997d47380ce115167a0ec97d58f007c89fde7210da827ed9b85",
+      "gasUsed": "84480"
+    },
+    {
+      "step": "calls",
+      "what": "Pay-now vendor redeems ONE batch (cumulative 30000)",
+      "chainId": 43113,
+      "txHash": "0x98d9dc3e9ee8437d5b9a52c8812fda0f076dd4bbf9a3fa1cb0d1c13473c6dda9",
+      "gasUsed": "192783"
+    },
+    {
+      "step": "calls",
+      "what": "Term vendor redeems ONE batch (cumulative 30000)",
+      "chainId": 43113,
+      "txHash": "0xf36ffbbc000983eb8bdcae5af0761264a8327dfc43492c09dd832a20341b55d4",
+      "gasUsed": "439434"
+    },
+    {
+      "step": "runaway",
+      "what": "Pay-now vendor redeems ONE batch (cumulative 70000)",
+      "chainId": 43113,
+      "txHash": "0x5e4241540aae17d93fabbbe371103ef5cecdaf8655fd3414607070f017df7bd5",
+      "gasUsed": "249119"
+    },
+    {
+      "step": "runaway",
+      "what": "Term vendor redeems ONE batch (cumulative 70000)",
+      "chainId": 43113,
+      "txHash": "0xa12595edd6f4d033c7907993cc08a94972b22e9999c44ff2b0d717fbca67a169",
+      "gasUsed": "85619"
+    },
+    {
+      "step": "unbrake",
+      "what": "approver.execute(treasury.unbrake(agent)) (passkey approval 1/1)",
+      "chainId": 43113,
+      "txHash": "0xb1cc5f5f67a9ac4b07aeedb24915eea0ac724172c78f9846826b02c68f22a634",
+      "gasUsed": "145249"
+    },
+    {
+      "step": "unbrake",
+      "what": "Pay-now vendor redeems the resumed call (cumulative 75000)",
+      "chainId": 43113,
+      "txHash": "0x49202d2d2befe8bbb10b4f3ed543cc7f3ed969e3023bd2c599a28769e2b1921a",
+      "gasUsed": "249131"
+    },
+    {
+      "step": "sell",
+      "what": "term vendor approves receivable #1 to the pool",
+      "chainId": 43113,
+      "txHash": "0x6425fb6af492355aa82ce875d1936388481e84cd93a0806ac86a25a7671cbbec",
+      "gasUsed": "48679"
+    },
+    {
+      "step": "sell",
+      "what": "term vendor sells receivable #1 to the pool",
+      "chainId": 43113,
+      "txHash": "0x3042e0a4601b078cf95ef6f4a5563529396b541016b8e0de7a91b7b68f6e006a",
+      "gasUsed": "460309"
+    },
+    {
+      "step": "keeper",
+      "what": "keeper tx to treasury",
+      "chainId": 43113,
+      "txHash": "0x9e67675a0d71f0e1b5bc3012c6352f858f0a16e25cae8287a3ef8d9f55d2b35b",
+      "gasUsed": "305854",
+      "note": "keeper --send"
+    },
+    {
+      "step": "rate",
+      "what": "approver.execute(treasury.rateVendor(payNowVendor, 90, quality)) -> ERC-8004 agent 376 (passkey approval 1/2)",
+      "chainId": 43113,
+      "txHash": "0x99047d724ccb444d3f7505323dd60499b1c3202c4b1b21fdd658003c1ef98fb0",
+      "gasUsed": "109240"
+    },
+    {
+      "step": "rate",
+      "what": "approver.execute(treasury.rateVendor(payNowVendor, 90, quality)) -> ERC-8004 agent 376 (passkey approval 2/2)",
+      "chainId": 43113,
+      "txHash": "0x06dc8f27f9587b62b6cac8be9f0b58bd4baa091544fdf99e3a0b2b940453b37a",
+      "gasUsed": "562612"
     }
   ]
 }

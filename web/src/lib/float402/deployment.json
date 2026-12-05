@@ -1,9 +1,9 @@
 {
   "chainId": 43113,
-  "deployBlock": 62121996,
-  "Float402Treasury": "0x4ED6F42198017Efe13ba0834E09F74B09ad16C31",
-  "Float402ReceivablePool": "0x339c5812d248B3f2c2a301b77c8369F180116178",
-  "VendorTreasury": "0x3C64e7a2F097F08D5E8be4531C44aCDC1AD44018",
+  "deployBlock": 62123613,
+  "Float402Treasury": "0xcdd6Ce42dCFb5598080Bc8FA90054B78f985D1f0",
+  "Float402ReceivablePool": "0x5d18396d5233154D2f20E9D8EAE14E501ceD4601",
+  "VendorTreasury": "0x108c9c993e21d7Bc7F8aBb78F0537E8A730bDCf3",
   "agents": [
     {
       "address": "0xEa0Ce5397744B26f3c773496eBb087D8674437e6",
@@ -12,7 +12,7 @@
   ],
   "vendors": [
     {
-      "address": "0x3C64e7a2F097F08D5E8be4531C44aCDC1AD44018",
+      "address": "0x108c9c993e21d7Bc7F8aBb78F0537E8A730bDCf3",
       "label": "Pay-now vendor",
       "pricePerCall": "5000"
     },
@@ -23,13 +23,18 @@
     }
   ],
   "receiptFeedUrl": null,
-  "Float402ControlReceiver": "0x424c98c3319f5372291298fa288cAE2B398AE953",
+  "feeBps": 30,
+  "protocolShareBps": 1000,
+  "termUnit": 60,
+  "termDays": 30,
+  "feeRecipient": "0xc3deEafb629d3c175dd0994685711549279d6ddC",
+  "Float402ControlReceiver": "0xB3edB595aB6Ce1DBE587F91a57D5D2572D7E8e07",
   "l1": {
     "chainId": 161901,
     "name": "ProofVault Policy",
     "governor": "0x1D7112843B0E48290b3F088005F620CB081048Dc",
     "orderTx": "0x2887b7dc6bca51abe2fcb783907609daea3edf035840dc7909d41f47739789cb",
-    "orderTxUrl": null,
+    "orderTxUrl": "https://float402.vercel.app/l1/tx/0x2887b7dc6bca51abe2fcb783907609daea3edf035840dc7909d41f47739789cb",
     "deliveryTx": null
   }
 }
