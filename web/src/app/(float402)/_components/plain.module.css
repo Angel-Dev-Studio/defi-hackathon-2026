@@ -1,0 +1,58 @@
+/* F-33: "Float402 in 30 seconds" (plain.tsx). Only the tokens of float402.module.css (.root) are used: ink, paper,
+   white surface, lime as the one accent. Every rule hangs off .plain so it outranks the .root :where() element resets. */
+
+/* three step cards: one subgrid row each for icon, tag, heading and text, so the headings and texts of the three
+   cards start on the same line and the cards are the same height */
+.plain .steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(4,auto);column-gap:1rem;row-gap:0}
+.plain .step{grid-row:span 4;display:grid;grid-template-rows:subgrid;row-gap:0;min-width:0;padding:1.4rem 1.5rem 1.6rem;border-radius:var(--r-lg);background:var(--surface);box-shadow:inset 0 0 0 1.5px var(--line)}
+.plain .top{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.plain .ic{flex:none;display:inline-flex;align-items:center;justify-content:center;width:3rem;height:3rem;border-radius:.85rem;background:var(--ink);color:var(--lime)}
+.plain .ic svg{width:1.55rem;height:1.55rem}
+.plain .no{font-family:var(--mono);font-stretch:87.5%;font-size:.85rem;font-weight:700;letter-spacing:-.01em;color:var(--muted)}
+.plain .tag{margin-top:1.15rem;font-size:.95rem;font-weight:700;color:var(--text-2)}
+.plain .head{margin-top:.25rem;font-family:var(--display);font-weight:800;font-size:1.4rem;line-height:1.15;letter-spacing:-.02em;color:var(--ink);text-wrap:balance}
+.plain .body{margin-top:.6rem;font-size:1rem;line-height:1.5;color:var(--text-2)}
+
+/* who it is for: the same three columns as the cards above */
+.plain .for{margin-top:clamp(1.8rem,3vw,2.4rem)}
+.plain .forTitle{margin-bottom:.8rem;font-family:var(--display);font-weight:800;font-size:1.2rem;letter-spacing:-.02em;color:var(--ink)}
+.plain .for ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem 1rem}
+.plain .for li{min-width:0;padding-top:.75rem;border-top:3px solid var(--ink);font-size:1rem;line-height:1.45;color:var(--text-2)}
+.plain .for li b{font-weight:800;color:var(--ink)}
+
+/* glossary: native details, closed by default (works without JS) */
+.plain .gloss{margin-top:clamp(1.8rem,3vw,2.4rem);border-radius:var(--r-lg);background:var(--surface);box-shadow:inset 0 0 0 1.5px var(--line)}
+.plain .gloss summary{position:relative;display:flex;flex-wrap:wrap;align-items:baseline;gap:.2rem .9rem;min-height:3.5rem;padding:1rem 3.4rem 1rem 1.5rem;cursor:pointer;list-style:none;border-radius:var(--r-lg)}
+.plain .gloss summary::-webkit-details-marker{display:none}
+.plain .gloss summary:hover{background:var(--well)}
+.plain .gloss[open] summary{border-radius:var(--r-lg) var(--r-lg) 0 0}
+.plain .gloss summary:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.plain .glossTitle{font-weight:800;font-size:1.05rem;color:var(--ink)}
+.plain .glossHint{font-size:.92rem;color:var(--muted)}
+.plain .chev{position:absolute;right:1.5rem;top:50%;width:.6rem;height:.6rem;margin-top:-.45rem;border:solid var(--ink);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s}
+.plain .gloss[open] .chev{transform:rotate(-135deg);margin-top:-.1rem}
+.plain .terms{margin:0;padding:.3rem 1.5rem 1.6rem;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.1rem 1.6rem}
+.plain .terms div{min-width:0;padding-top:.8rem;border-top:1.5px solid var(--line)}
+.plain .terms dt{font-weight:800;color:var(--ink)}
+.plain .terms dd{margin:.3rem 0 0;font-size:.95rem;line-height:1.45;color:var(--text-2)}
+
+.plain .note{margin-top:1.3rem;display:flex;align-items:flex-start;gap:.55rem;font-size:.95rem;line-height:1.4;color:var(--muted)}
+.plain .note svg{flex:none;width:1.15rem;height:1.15rem;margin-top:.08rem;color:var(--ink)}
+
+@media (max-width:980px){
+  .plain .terms{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:820px){
+  .plain .steps{grid-template-columns:1fr;grid-template-rows:none;row-gap:.9rem}
+  .plain .step{grid-row:auto;grid-template-rows:none}
+  .plain .for ul{grid-template-columns:1fr}
+}
+@media (max-width:600px){
+  .plain .step{padding:1.2rem 1.25rem 1.35rem}
+  .plain .ic{width:2.7rem;height:2.7rem;border-radius:.75rem}
+  .plain .ic svg{width:1.4rem;height:1.4rem}
+  .plain .tag{margin-top:.95rem}
+  .plain .gloss summary{padding-left:1.25rem}
+  .plain .terms{grid-template-columns:1fr;padding:.2rem 1.25rem 1.35rem;gap:.9rem}
+}
+@media (prefers-reduced-motion:reduce){.plain .chev{transition:none}}

@@ -10,6 +10,7 @@ import { readNote, useF402 } from "./data";
 import { LangToggle, useI18n } from "./i18n";
 import { Engines } from "./flow";
 import { Controls, Dev, End, Proof, WhyAvalanche } from "./home";
+import { Plain } from "./plain";
 import { Positioning } from "./positioning";
 import { MockBadge } from "./shell";
 import { c, Ext, Mark, Roll, utcTime } from "./ui";
@@ -127,6 +128,7 @@ export function Landing() {
         </div>
       </div>
 
+      <Plain />
       <Proof />
       <Positioning />
       <Engines />
