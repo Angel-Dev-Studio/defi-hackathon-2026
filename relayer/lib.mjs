@@ -1,4 +1,5 @@
-// Shared helpers: chain clients, Warp/Teleporter hand delivery through the Glacier signature aggregator.
+// Shared helpers: chain clients, Warp/Teleporter hand delivery through a signature aggregator
+// (public Glacier by default; AGGREGATOR_URL = own icm-services signature-aggregator).
 import { readFileSync, existsSync } from "node:fs";
 import {
   createPublicClient,
@@ -14,6 +15,38 @@ import { privateKeyToAccount } from "viem/accounts";
 export const WARP = "0x0200000000000000000000000000000000000005";
 export const TELEPORTER = "0x253b2784c75e510dD0fF1da844684a1aC0aa5fcf";
 export const AGGREGATOR = "https://glacier-api.avax.network/v1/signatureAggregator/fuji/aggregateSignatures";
+
+/**
+ * Which signature aggregator to ask. Default: the public Glacier API (camelCase JSON).
+ * AGGREGATOR_URL overrides it; a non-Glacier URL is treated as an ava-labs icm-services
+ * `signature-aggregator` (kebab-case JSON on POST /aggregate-signatures; a bare base URL gets that path).
+ */
+export function aggregatorEndpoint(env = process.env) {
+  const raw = (env.AGGREGATOR_URL || "").trim();
+  if (!raw || /glacier-api\.avax\.network/.test(raw)) return { url: raw || AGGREGATOR, kind: "glacier" };
+  const u = new URL(raw);
+  if (u.pathname === "/" || u.pathname === "") u.pathname = "/aggregate-signatures";
+  return { url: u.toString(), kind: "icm" };
+}
+
+/** Request body for the chosen aggregator kind. */
+export function aggregatorBody(kind, unsignedHex, signingSubnetId) {
+  if (kind === "icm") {
+    const body = { message: unsignedHex.replace(/^0x/, "") };
+    if (signingSubnetId) body["signing-subnet-id"] = signingSubnetId;
+    return body;
+  }
+  const body = { message: unsignedHex };
+  if (signingSubnetId) body.signingSubnetId = signingSubnetId;
+  return body;
+}
+
+/** Signed message (0x-prefixed) from either response shape. */
+export function signedFromResponse(j) {
+  const s = j.signedMessage ?? j["signed-message"];
+  if (typeof s !== "string" || !s) throw new Error("aggregator response has no signed message");
+  return s.startsWith("0x") ? s : "0x" + s;
+}
 
 export const warpAbi = parseAbi([
   "event SendWarpMessage(address indexed sourceAddress, bytes32 indexed unsignedMessageID, bytes message)",
@@ -74,19 +107,17 @@ export function packWarpIntoAccessList(hex) {
 }
 
 export async function aggregate(unsignedHex, signingSubnetId, log = console.log) {
-  const body = { message: unsignedHex };
-  if (signingSubnetId) body.signingSubnetId = signingSubnetId;
+  const { url, kind } = aggregatorEndpoint();
+  const body = aggregatorBody(kind, unsignedHex, signingSubnetId);
+  if (kind === "icm") log(`  aggregator: ${url}`);
   for (let attempt = 1; attempt <= 6; attempt++) {
-    const res = await fetch(AGGREGATOR, {
+    const res = await fetch(url, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     });
     const text = await res.text();
-    if (res.ok) {
-      const j = JSON.parse(text);
-      return j.signedMessage.startsWith("0x") ? j.signedMessage : "0x" + j.signedMessage;
-    }
+    if (res.ok) return signedFromResponse(JSON.parse(text));
     log(`  aggregator ${res.status} (attempt ${attempt}): ${text.slice(0, 200)}`);
     await new Promise((r) => setTimeout(r, 2000 * attempt));
   }

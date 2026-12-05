@@ -4,7 +4,8 @@
   "type": "module",
   "description": "Hand-delivery of Avalanche ICM (Teleporter v1) messages using the public Glacier signature aggregator. Backup for the managed relayer.",
   "scripts": {
-    "relay": "node relay.mjs"
+    "relay": "node relay.mjs",
+    "test": "node --test aggregator.test.mjs"
   },
   "dependencies": {
     "@noble/curves": "^1.9.7",

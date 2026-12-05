@@ -12,6 +12,8 @@
 //   node relay.mjs watch <src> <dst> [fromBlock]   [signingSubnetId]
 // <src>/<dst>: "fuji" (C-Chain), "l1" (L1_RPC_URL from ../.env) or a raw RPC URL.
 // Env (../.env): PRIVATE_KEY pays destination gas (never printed). DRY_RUN=1 simulates delivery only.
+// AGGREGATOR_URL (optional): own ava-labs icm-services signature-aggregator, e.g. http://localhost:18080
+// (POST /aggregate-signatures, kebab-case JSON). Unset = public Glacier aggregator (unchanged default).
 
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
