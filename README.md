@@ -2,7 +2,7 @@
 
 **A card network for AI agents, backed by collateral that keeps earning.** A company's treasury earns yield in ProofVault and backs on-chain credit for its AI agents: every agent spends under hourly and daily limits and a brake that a contract enforces, vendors are paid per call with x402 receipts settled in one transaction, and a vendor's term receivable can be sold for cash today into a liquidity pool.
 
-> **Live demo:** [float402.vercel.app](https://float402.vercel.app) · **Video:** __VIDEO__ · Avalanche Fuji C-Chain · 721 Foundry tests, 64 keeper tests, 26 x402 tests, 61 web tests (all passing, measured 5 Dec 2026)
+> **Live demo:** [float402.vercel.app](https://float402.vercel.app) · **Video:** __VIDEO__ · Avalanche Fuji C-Chain · 721 Foundry tests, 64 keeper tests, 26 x402 tests, 88 web tests, 4 relayer tests (all passing, measured 5 Dec 2026)
 
 AI agents spend. Businesses stay in control. Merchants get paid. Liquidity earns.
 
@@ -107,9 +107,10 @@ Maturity: with the demo term unit (one term day = 60 seconds, 30 term days = 30 
 | **Explorer** | Our L1 has no public block explorer: the Avalanche Builder Hub explorer answered "NOT FOUND" for the order transaction above (measured 5 Dec, 06:22). The live site has a read-only L1 viewer that reads the L1 RPC directly: [float402.vercel.app/l1](https://float402.vercel.app/l1) and `/l1/tx/<hash>`; it also shows a curl command that verifies a transaction without our site. |
 | **Role** | Control plane. A `PasskeyPolicyGovernor` on the L1 accepts an order only with a valid passkey signature (P-256 precompile on the L1) and sends it over ICM to `Float402ControlReceiver` on C-Chain. The receiver can call exactly four things on the treasury: brake an agent, lower its limits, revoke one agent-vendor permission, write an audit marker. It cannot unbrake, raise a limit, add a vendor or move money; those stay with the M-of-N passkey approver on C-Chain. If ICM never delivers, C-Chain keeps working and nothing locks (`test_icmNeverDelivers_cchainKeepsWorking`). |
 | **Why not only C-Chain** | The control plane is an institution-only permissioned L1: only allow-listed corporate keys can write policy, freeze orders and audit records, with its own gas token and no public mempool, while money and collateral stay on C-Chain. The L1 can only tighten C-Chain policy over ICM, never loosen it, and C-Chain keeps working if the L1 is down. |
-| **L1 order transaction** | [`0x2887b7dc6bca51abe2fcb783907609daea3edf035840dc7909d41f47739789cb`](https://float402.vercel.app/l1/tx/0x2887b7dc6bca51abe2fcb783907609daea3edf035840dc7909d41f47739789cb) (passkey-signed "freeze agent" order; L1 block 5, status success, governor #2 `0x1D7112843B0E48290b3F088005F620CB081048Dc`; verifiable with `eth_getTransactionReceipt` on the RPC above) |
+| **L1 order transaction** | [`0x2887b7dc6bca51abe2fcb783907609daea3edf035840dc7909d41f47739789cb`](https://float402.vercel.app/l1/tx/0x2887b7dc6bca51abe2fcb783907609daea3edf035840dc7909d41f47739789cb) (passkey-signed "freeze agent" order; L1 block 5, status success, governor #2 `0x1D7112843B0E48290b3F088005F620CB081048Dc`; historical evidence; verifiable with `eth_getTransactionReceipt` on the RPC above) |
+| **L1 governor #3 (CFO phone passkey)** | `0xD7EfC0763F70bC2472b591111238c7ed3E75234E` on chain 161901, keyed to the CFO's real phone passkey; the Fuji receiver's peer points to it (deployTx `0xfcb5426a19c7514201f5cb9068e48fafa3e83befd4af13e7c5c41f35eb5b5b2c`). <!-- CHIEF: CFO L1 order tx --> The CFO's own L1 order from the phone is not yet recorded here. |
 | **Delivery to C-Chain** | Not shown: the order is signed and recorded on the L1, but delivery to C-Chain over ICM did not work. The public signature aggregation API answered HTTP 500 for our L1 on every attempt (4 and 5 Dec). We then ran Ava Labs' own signature aggregator (`icm-services` 0.6.1, checksum verified): it signs a Fuji C-Chain message and a message from another L1 (Dispatch to Fuji, BLS signature valid), but it cannot reach our L1's single managed validator (connected stake 0 of 100; the validator is not visible to any Fuji peer, and five other single-validator managed L1s created on 4-5 Dec show the same), so no ICM signature can exist yet. The relayer accepts `AGGREGATOR_URL` for this aggregator. On C-Chain the same freeze is done by the passkey owner, and nothing waits on the L1. |
-| **Status** | Chain live (RPC answers chain ID 161901). Control-plane contracts built and tested (62 tests, `K7_ControlPlane.t.sol`, mock Teleporter). A real L1 order transaction is listed above and `l1Bonus` is `true` in `hackathon.json`. |
+| **Status** | Chain live (RPC answers chain ID 161901). Control-plane contracts built and tested (62 tests, `K7_ControlPlane.t.sol`, mock Teleporter). A real L1 order transaction is listed above and `l1Bonus` is `true` in `hackathon.json`. Wallet-less passkey relay is live on float402.vercel.app (`/api/relay/fuji`, `/api/relay/l1`): relayers pay gas only, the approver and governor verify the passkey on chain. |
 
 ## 4. Built at the event
 
@@ -209,7 +210,7 @@ flowchart LR
 | `x402/` | Agent client (402 → sign receipt → retry), vendor verifier, vendor proxy for OpenAI-compatible APIs, demo driver | TypeScript, viem |
 | `keeper/float402_keeper.py` | Brake on a rule-confirmed spike, rebalance, settle due receivables, keep the cash drawer in its band (dry run by default) | Python stdlib + Foundry `cast` |
 | ProofVault stack | Yield and collateral layer (below) | Solidity, Morpho Blue |
-| `web/` | Landing page and panel (treasury, payments and brake, vendor and pool, cost, passkey approvals); reads Fuji live | Next.js 15, viem |
+| `web/` | Landing page and panel (treasury, payments and brake, vendor and pool, cost, passkey approvals); reads Fuji live; English by default with an EN/TR toggle (`?lang=tr`); wallet-less passkey relay API (`/api/relay/fuji`, `/api/relay/l1`: relayers pay gas only, the passkey is verified on chain) | Next.js 15, viem |
 
 **ProofVault, the yield and collateral layer (built earlier in the hackathon).** An ERC-4626 USDC vault for institutions: the investment policy (reserve floor, per-market caps, stress budget, approved markets) lives in `PolicyRegistry`; every allocation into Morpho Blue is checked at the moment it happens, caps shrink with live utilization, a price gate compares each market's oracle with an independent feed, and anyone can `poke` the circuit breaker to pause a market and pull funds back to the reserve. Withdrawals are reserve-first. In Float402 the treasury's and the pool's idle money sit in ProofVault, so the collateral keeps earning under a policy that is itself enforced on chain. Tests: 216 (section 11).
 
@@ -278,7 +279,7 @@ cp .env.example .env                                  # your own Fuji-only keys
 (cd contracts && forge build && forge test)           # 721 tests
 (cd x402 && npm ci && npm test)                       # 26 tests
 python -I -B -m unittest discover -s keeper/tests     # 64 tests
-(cd web && npm ci && npm test)                        # 61 tests
+(cd web && npm ci && npm test)                        # 88 tests
 bash scripts/f402-rehearse-local.sh                   # fresh anvil: deploy, 19 on-chain checks, the whole demo incl. maturity
 (cd web && npm run dev)                               # http://localhost:3000 (add ?mock=1 for the labeled mock dataset)
 ```
@@ -336,9 +337,9 @@ Fuji deployment and the live demo follow the runbook `plan/kartlar/F-08.md` (dep
 | Treasury, receivables, pool, passkey approver, timelock, control-plane receiver | Works in tests (721/721) and in the local end-to-end rehearsal; Fuji addresses in section 3.1 |
 | x402 agent client and vendor proxy | Works (26 tests; live in the demo driver); the upstream API behind the proxy is a stub in the demo |
 | Keeper (sweep, refill, rebalance, settle, spike brake) | Works (64 tests; ran with `--send` in the rehearsal) |
-| Web panel | Works on live Fuji reads; mock dataset only in development, labeled |
+| Web panel | Works on live Fuji reads (88 tests); EN/TR toggle; wallet-less passkey relay live (gas only, passkey verified on chain); mock dataset only in development, labeled |
 | ProofVault stack on Fuji | Works: deployed, read back and checked on chain (4 Dec) |
-| L1 control plane | Contracts built and tested with a mock Teleporter; one real passkey-signed order on the L1 (section 3.3); ICM delivery: section 3.3 |
+| L1 control plane | Contracts built and tested with a mock Teleporter; one real passkey-signed order on the L1 (governor #2) and governor #3 keyed to the CFO phone passkey deployed (section 3.3); ICM delivery: section 3.3 |
 
 **What is mocked or simulated (also in `hackathon.json` → `mocked`):**
 - The upstream model API behind the two vendor proxies is a local stub returning a canned virtual try-on result; the x402 payment, limits, brake and settlement around it are real.
