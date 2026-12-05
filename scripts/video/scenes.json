@@ -1,0 +1,97 @@
+{
+  "_readme": "Scene manifest for scripts/video/make-video.mjs. 'narration' is a FALLBACK copy: when hazirlik/FLOAT402-VIDEO.md carries narration for the scene (a '> ' blockquote under that scene's heading/list item, or a 'Narration:' / 'VO:' line) that text wins. 'targetSec' is the minimum scene length; the scene grows (last frame held / page keeps idling) when the speech is longer. Shots: 'route' is appended to --base-url (and '?mock=1' with --mock); 'weight' splits the scene time; actions run at 'at' (0..1 of the shot): highlight {key} outlines [data-beat-key=key] and scrolls it into view, scroll {y}, click {selector} (tab links only, never anything that sends a transaction). 'explorer' shots point at the Fuji explorer; they are resolved from contracts/deployments/43113-float402*.json (addresses) and a driver log (--txs, chainId 43113); shots that cannot be resolved are skipped.",
+  "voice": "en-US-AndrewNeural",
+  "voiceRate": "+0%",
+  "maxTotalSec": 150,
+  "explorerBase": "https://testnet.snowscan.xyz",
+  "cards": {
+    "title": {
+      "seconds": 2,
+      "headline": "Float402",
+      "sub": "Collateral-backed credit and payments for AI agents",
+      "line": "Angel Dev Studio  |  Avalanche DeFi Hackathon 2026  |  Fuji testnet"
+    },
+    "end": {
+      "seconds": 3,
+      "headline": "Float402",
+      "repo": "github.com/Angel-Dev-Studio/defi-hackathon-2026",
+      "repoUrl": "https://github.com/Angel-Dev-Studio/defi-hackathon-2026",
+      "line": "Live demo: {liveDemo}"
+    }
+  },
+  "scenes": [
+    {
+      "id": "s1-card",
+      "onScreen": "Landing page (Give your agent a corporate card), then the Treasury panel: balances, ProofVault yield, the agent cards with budget and hourly limit.",
+      "title": "Issue the card: problem and setup",
+      "targetSec": 22,
+      "narration": "AI agents now spend money on their own, calling paid APIs with nobody watching. Writing the rule in the prompt is not enough. Float402 is a card network for agents. Our example company sets up its treasury: a budget for each agent, an hourly speed limit, and an approved vendor list. Idle funds keep earning yield in ProofVault.",
+      "shots": [
+        { "route": "/", "weight": 1.2, "actions": [{ "at": 0.55, "do": "highlight", "key": "hero" }] },
+        {
+          "route": "/panel",
+          "weight": 1.8,
+          "actions": [
+            { "at": 0.15, "do": "highlight", "key": "treasury-money" },
+            { "at": 0.6, "do": "highlight", "key": "agents" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s2-pay-brake",
+      "onScreen": "Payments panel: the 402 -> signed receipt -> 200 OK stream and the speed meter / brake, then the Approvals screen (passkey), then the unbrake transaction on the Fuji explorer when available.",
+      "title": "Live payment and the brake",
+      "targetSec": 42,
+      "narration": "An agent calls an LLM API. Our vendor proxy answers four oh two: pay first. The agent signs a cumulative receipt, and the answer comes back. Each call settles off chain, so a payment is fast and nearly free. If the agent speeds past its limit, the brake on chain stops it. Only the CFO can release it, with a passkey, a fingerprint on their own device.",
+      "shots": [
+        {
+          "route": "/panel/payments",
+          "weight": 2.4,
+          "actions": [
+            { "at": 0.1, "do": "highlight", "key": "receipt-stream" },
+            { "at": 0.55, "do": "highlight", "key": "speed-meter" }
+          ]
+        },
+        { "route": "/panel/passkey", "weight": 1.4, "actions": [{ "at": 0.2, "do": "highlight", "key": "passkey" }] },
+        {
+          "explorer": { "kind": "tx", "step": "unbrake", "label": "unbrake transaction" },
+          "weight": 0.8
+        }
+      ]
+    },
+    {
+      "id": "s3-vendor",
+      "onScreen": "Vendor panel: one batch redemption, the receivable sold to the pool, the reputation entry; then the redemption transaction on the Fuji explorer when available.",
+      "title": "The vendor side",
+      "targetSec": 46,
+      "narration": "Now the vendor's side. The vendor redeems a hundred receipts in a single transaction, and the revenue lands in its own Float402 treasury. A term receivable becomes an ERC-721 token. The vendor sells it to the liquidity pool and is paid immediately. When it closes, a payment-backed score is written to ERC-8004.",
+      "shots": [
+        {
+          "route": "/panel/vendor",
+          "weight": 3.4,
+          "actions": [
+            { "at": 0.05, "do": "highlight", "key": "redeem-batch" },
+            { "at": 0.4, "do": "highlight", "key": "receivable" },
+            { "at": 0.75, "do": "highlight", "key": "reputation" }
+          ]
+        },
+        {
+          "explorer": { "kind": "tx", "step": "calls", "whatIncludes": "redeems ONE batch", "label": "batch redemption transaction" },
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "s4-avalanche",
+      "onScreen": "Why Avalanche panel: measured cost per settlement and per call, then back to the landing page.",
+      "title": "Why Avalanche",
+      "targetSec": 22,
+      "narration": "Why Avalanche? We measured it. One settlement costs about four tenths of a cent on C-Chain mainnet. Spread over a batch of one hundred receipts, that is about 0.000044 dollars per call. Vendors get paid, agents stay in control, and liquidity providers earn yield.",
+      "shots": [
+        { "route": "/panel/cost", "weight": 1.6, "actions": [{ "at": 0.2, "do": "highlight", "key": "cost" }] },
+        { "route": "/", "weight": 0.8, "actions": [{ "at": 0.1, "do": "scroll", "y": 400 }] }
+      ]
+    }
+  ]
+}
