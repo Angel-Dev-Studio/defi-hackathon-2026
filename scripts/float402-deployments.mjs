@@ -8,6 +8,12 @@
 //   3. optionally writes the web config (web/src/lib/float402/deployment.json, the F-07 shape).
 //
 //   node scripts/float402-deployments.mjs <chainId> [--rpc <url>|RPC_URL env] [--web <path>] [--feed-url <url>] [--price-per-call <units>]
+//        [--l1 <path to the L1 governor JSON, default contracts/deployments/161901-float402.json>] [--l1-explorer <base url>]
+//
+// F-08b: also checks the K-06 control plane (treasury.controlPlane() == receiver, receiver.treasury(), receiver.owner() ==
+// approver, approver may call the receiver; once the L1 governor JSON exists: receiver.peer() == governor and peerChainId ==
+// the L1 blockchainID) and writes the web fields "Float402ControlReceiver" and "l1" (F-10 reads exactly this shape).
+// The L1 explorer base URL is not known in the repo: L1_EXPLORER_URL env or --l1-explorer, else orderTxUrl is null.
 //
 // Needs Foundry's `cast` on PATH. Never reads a key. Exit code 1 when an on-chain check fails.
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
@@ -30,6 +36,11 @@ const rpc = opt("--rpc", process.env.RPC_URL);
 const webPath = opt("--web", null);
 const feedUrl = opt("--feed-url", null);
 const pricePerCall = opt("--price-per-call", "5000");
+const l1Path = opt("--l1", join(root, "contracts", "deployments", "161901-float402.json"));
+const l1Explorer = (opt("--l1-explorer", process.env.L1_EXPLORER_URL) || "").replace(/\/$/, "") || null;
+const L1_CHAIN_ID = 161901;
+const L1_NAME = process.env.L1_NAME || "ProofVault Policy"; // the name registered in Builder Console (Glacier, 5 Dec)
+const l1 = l1Path && existsSync(l1Path) ? JSON.parse(readFileSync(l1Path, "utf8")) : null;
 
 const depPath = join(root, "contracts", "deployments", `${chainId}-float402.json`);
 const runPath = join(root, "contracts", "broadcast", "DeployFloat402.s.sol", String(chainId), "run-latest.json");
@@ -45,6 +56,7 @@ const ROLES = {
   Float402ReceivablePool: "ERC-4626 receivable pool: LPs fund advances on term-vendor receivables; owner is the TimelockController",
   PasskeyApprover: "M-of-N WebAuthn (passkey) approver: owner of the company treasury, only proposer of the timelock",
   TimelockController: "OpenZeppelin timelock that owns the pool (demo delay, no admin)",
+  Float402ControlReceiver: "K-06 L1 control plane, C-Chain end: receives passkey-signed orders from our L1 over ICM (Teleporter) and can only TIGHTEN the treasury (brake an agent, lower limits, revoke one vendor permission, audit marker); owned by the PasskeyApprover",
   MockERC20: "MOCK USDC (local rehearsal only)",
   TestVault: "MOCK ProofVault stand-in (local rehearsal only)",
   MockReputation: "MOCK ERC-8004 reputation registry (local rehearsal only)",
@@ -66,6 +78,7 @@ const SELECTORS = {};
 for (const sig of [
   "addKey(bytes32,bytes32)", "setOperational(address,bytes4,bool)", "setTargetAllowed(address,bool)", "setThresholds(uint256,uint256)",
   "unbrake(address)", "setAgent(address,(uint128,uint128,uint128,uint256))", "transferOwnership(address)", "schedule(address,uint256,bytes,bytes32,bytes32,uint256)",
+  "removeKey(bytes32,bytes32)", "setPeer(bytes32,address)", "setControlPlane(address)",
 ]) SELECTORS[cast("sig", sig)] = sig.split("(")[0];
 
 function stepLabel(tx) {
@@ -138,7 +151,32 @@ if (rpc) {
   check("pool seed: totalAssets() >= seed", BigInt(call(P, "totalAssets()(uint256)")) >= BigInt(dep.poolSeed) ? "true" : "false", "true");
   check("treasury.floatBalance() > 0", BigInt(call(T, "floatBalance()(uint256)")) > 0n ? "true" : "false", "true");
   check("treasury.receivables() == receivables", call(T, "receivables()(address)"), dep.Float402Receivables);
-  check("approver.keyCount() >= 3", BigInt(call(A, "keyCount()(uint256)")) >= 3n ? "true" : "false", "true");
+  const keys = BigInt(call(A, "keyCount()(uint256)"));
+  check("approver.keyCount() >= critThreshold + 1 (one key may be lost)", keys >= 3n ? "true" : "false", "true");
+  // K-06 control plane (F-08b deployments)
+  const R = dep.Float402ControlReceiver;
+  if (R) {
+    check("treasury.controlPlane() == receiver", call(T, "controlPlane()(address)"), R);
+    check("receiver.treasury() == treasury", call(R, "treasury()(address)"), T);
+    check("receiver.owner() == approver", call(R, "owner()(address)"), A);
+    check("receiver.teleporter() == Teleporter", call(R, "teleporter()(address)"), dep.teleporter);
+    check("approver.isTargetAllowed(receiver)", call(A, "isTargetAllowed(address)(bool)", R), "true");
+    if (dep.l1Agent && !/^0x0{40}$/.test(dep.l1Agent)) {
+      const cfg = cast("call", T, "agentConfig(address)(uint128,uint128,uint128,uint256)", dep.l1Agent, "--rpc-url", rpc).split("\n")[0].split(" ")[0];
+      check("L1-demo agent is active (dailyLimit > 0)", BigInt(cfg) > 0n ? "true" : "false", "true");
+    }
+    if (l1?.PasskeyPolicyGovernor) {
+      check("receiver.peer() == L1 governor", call(R, "peer()(address)"), l1.PasskeyPolicyGovernor);
+      if (l1.l1BlockchainId) check("receiver.peerChainId() == L1 blockchainID", call(R, "peerChainId()(bytes32)"), l1.l1BlockchainId);
+    } else {
+      console.log("note: no L1 governor JSON yet (scripts/f402-fuji-run.mjs l1): receiver.peer() is expected to be unset");
+    }
+  }
+  // informational (not a check): is the software setup key still an approver key? (`harden` removes it)
+  if (dep.setupKeyX) {
+    const setupKey = call(A, "isKey(bytes32,bytes32)(bool)", dep.setupKeyX, dep.setupKeyY);
+    console.log(`info: approver keys ${keys}; software setup key still registered: ${setupKey}${setupKey === "true" ? " (remove it with the 'harden' step)" : ""}`);
+  }
 }
 dep.onchainChecks = checks;
 writeFileSync(depPath, JSON.stringify(dep, null, 2) + "\n");
@@ -157,6 +195,16 @@ if (webPath) {
       { address: dep.termVendor, label: "Term vendor", pricePerCall: pricePerCall },
     ],
     receiptFeedUrl: feedUrl,
+    // F-08b: K-06 control plane + our L1 (F-10 reads exactly these keys; null = not there yet)
+    Float402ControlReceiver: dep.Float402ControlReceiver ?? null,
+    l1: {
+      chainId: l1?.chainId ?? L1_CHAIN_ID,
+      name: L1_NAME,
+      governor: l1?.PasskeyPolicyGovernor ?? null,
+      orderTx: l1?.orderTx ?? null,
+      orderTxUrl: l1?.orderTx && l1Explorer ? `${l1Explorer}/tx/${l1.orderTx}` : null,
+      deliveryTx: l1?.deliveryTx ?? null,
+    },
   };
   writeFileSync(webPath, JSON.stringify(web, null, 2) + "\n");
   console.log(`web config written: ${webPath}`);

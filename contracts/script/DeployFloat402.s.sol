@@ -8,6 +8,7 @@ import {TimelockController} from "@openzeppelin/contracts/governance/TimelockCon
 
 import {Float402Treasury} from "../src/float402/Float402Treasury.sol";
 import {Float402ReceivablePool} from "../src/float402/Float402ReceivablePool.sol";
+import {Float402ControlReceiver} from "../src/float402/Float402ControlReceiver.sol";
 import {PasskeyApprover} from "../src/float402/PasskeyApprover.sol";
 import {IFloat402Treasury} from "../src/float402/IFloat402Treasury.sol";
 import {IFloat402Credit} from "../src/float402/IFloat402Credit.sol";
@@ -23,10 +24,22 @@ import {MockReputation} from "../test/float402/mocks/ReputationMocks.sol";
 ///         The approver is driven with a software P-256 "setup key" (SETUP_P256_KEY) because WebAuthn assertions can only
 ///         come from a real passkey in a browser; the script signs the same assertion shape a browser produces.
 ///
+///         F-08b (K-05/K-06 base): also deploys the K-06 L1 control-plane receiver `Float402ControlReceiver`
+///         (Teleporter, owner = the PasskeyApprover from the start, treasury) and wires it while the deployer still owns the
+///         treasury: `treasury.setControlPlane(receiver)`; the approver allow-lists the receiver in the 1-of-1 phase, so the
+///         later `receiver.setPeer(L1 blockchainID, L1 governor)` is an ordinary CRITICAL approver call (2 approvals).
+///         A dedicated "L1-demo agent" (L1_AGENT_ADDRESS) is registered with small limits: the L1 freeze order targets it,
+///         so a delivered ICM order can never brake the main demo agent in the middle of the demo.
+///
 ///         Parameters are environment variable NAMES (values are never stored in the repository):
 ///           DEPLOYER_PRIVATE_KEY            non-local only; local uses anvil account 0
 ///           SETUP_P256_KEY                  uint256 scalar of the setup/CFO-demo key (non-local: required)
-///           CFO_PASSKEY_X / CFO_PASSKEY_Y   optional real CFO passkey public key (added as an extra key)
+///           CFO_PASSKEY_X / CFO_PASSKEY_Y   optional real CFO passkey public key (added as an extra key); may be left out
+///                                           and added after the deploy with the driver phase `add-cfo` (2 approvals)
+///           TELEPORTER_ADDRESS              ICM TeleporterMessenger (default 0x253b…5fcf, the same on Fuji and our L1)
+///           L1_AGENT_ADDRESS                the L1-demo agent (local default: anvil account 6; optional elsewhere)
+///           VENDOR_AGENT_ID                 OUR vendor agent on the ERC-8004 identity registry (scripts/f402-fuji-run.mjs agent-id);
+///                                           non-local without it: default 1 (not ours) and a WARNING
 ///           CEO_PASSKEY_X / CEO_PASSKEY_Y   CEO passkey public key (non-local: required)
 ///           BACKUP_PASSKEY_X / _Y           backup passkey public key (non-local: required)
 ///           ALLOW_PLACEHOLDER_KEYS=true     non-local only: accept the documented placeholder CEO/BACKUP/setup keys
@@ -41,6 +54,7 @@ contract DeployFloat402 is Script {
     string constant DEV_WORDS = "test test test test test test test test test test test junk"; // anvil default
     address constant FUJI_USDC = 0x4B0a3494DfE605bEDD545c5c16e6282Ad79e562a; // hackathon USDC (6 decimals), the ProofVault asset
     address constant FUJI_ERC8004_REPUTATION = 0x8004B663056A597Dffe9eCcC1965A193B7388713;
+    address constant TELEPORTER = 0x253b2784c75e510dD0fF1da844684a1aC0aa5fcf; // TeleporterMessenger v1 (Fuji C-Chain and our L1)
     address constant DEAD = 0x000000000000000000000000000000000000dEaD;
     string constant ORIGIN = "https://float402.app";
 
@@ -55,6 +69,10 @@ contract DeployFloat402 is Script {
     uint128 constant PER_RECEIPT_MAX = 100_000;
     uint32 constant TERM_DAYS = 1; // the term vendor is paid after one day (the shortest term)
     uint16 constant HOLDBACK_BPS = 1_000;
+    // the L1-demo agent: small limits (adds only 0.05 USDC to floatTarget); it exists to be frozen from the L1
+    uint128 constant L1_AGENT_DAILY = 50_000;
+    uint128 constant L1_AGENT_HOURLY = 50_000;
+    uint128 constant L1_AGENT_PER_RECEIPT = 5_000;
 
     struct Params {
         bool local;
@@ -64,10 +82,13 @@ contract DeployFloat402 is Script {
         address sentinel;
         address agent;
         address termVendor;
+        address l1Agent; // zero = no L1-demo agent
+        address teleporter;
         address usdc;
         address vault;
         address registry;
         uint256 vendorAgentId;
+        bool vendorAgentIdSet;
         uint256 delay;
         uint256 seed;
         uint256 fund;
@@ -90,6 +111,7 @@ contract DeployFloat402 is Script {
         Float402ReceivablePool pool;
         PasskeyApprover approver;
         TimelockController timelock;
+        Float402ControlReceiver receiver;
     }
 
     function run() external {
@@ -121,8 +143,14 @@ contract DeployFloat402 is Script {
         // -- 1. approver 1-of-1 (setup key); the company treasury is its first allowed target
         o.approver = new PasskeyApprover(sx, sy, address(o.treasury));
 
+        // -- 1b. K-06 control-plane receiver: owned by the approver from the start (setPeer later = critical approver call)
+        o.receiver = new Float402ControlReceiver(q.teleporter, address(o.approver), address(o.treasury));
+
         // initial configuration while the deployer still owns everything (nobody has deposited yet)
         _configureTreasury(q, o);
+        // K-06: the receiver becomes the treasury's tighten-only control plane (owner-only setter; the deployer is still the
+        // owner here, the same setup phase as setRoles / setAgent; after the handoff it would be a critical approver call)
+        o.treasury.setControlPlane(address(o.receiver));
         o.pool.setOperator(q.keeper);
         o.pool.setTreasury(address(o.treasury), true, q.maxExposure);
 
@@ -159,8 +187,9 @@ contract DeployFloat402 is Script {
         address[] memory executors = new address[](1); // address(0) = open executor
         o.timelock = new TimelockController(q.delay, proposers, executors, address(0));
 
-        // -- 4. the approver may call the timelock
+        // -- 4. the approver may call the timelock, and the control-plane receiver (for setPeer once the L1 governor exists)
         _one(q.setupKey, o.approver, address(o.approver), abi.encodeCall(IPasskeyApprover.setTargetAllowed, (address(o.timelock), true)));
+        _one(q.setupKey, o.approver, address(o.approver), abi.encodeCall(IPasskeyApprover.setTargetAllowed, (address(o.receiver), true)));
 
         // -- 5. the deployer hands the pool to the timelock (the last thing the deployer does on the pool)
         o.pool.transferOwnership(address(o.timelock));
@@ -187,6 +216,10 @@ contract DeployFloat402 is Script {
         q.agent = vm.envOr("AGENT_ADDRESS", q.local ? vm.addr(vm.deriveKey(DEV_WORDS, 5)) : address(0));
         q.termVendor = vm.envOr("TERM_VENDOR_ADDRESS", q.local ? vm.addr(vm.deriveKey(DEV_WORDS, 4)) : address(0));
         require(q.keeper != address(0) && q.agent != address(0) && q.termVendor != address(0), "set KEEPER/AGENT/TERM_VENDOR_ADDRESS");
+        q.l1Agent = vm.envOr("L1_AGENT_ADDRESS", q.local ? vm.addr(vm.deriveKey(DEV_WORDS, 6)) : address(0));
+        require(q.l1Agent != q.agent, "L1_AGENT_ADDRESS must differ from AGENT_ADDRESS");
+        q.teleporter = vm.envOr("TELEPORTER_ADDRESS", TELEPORTER);
+        require(q.teleporter != address(0), "TELEPORTER_ADDRESS");
 
         if (!q.local) {
             q.usdc = vm.envOr("USDC_ADDRESS", FUJI_USDC);
@@ -194,7 +227,11 @@ contract DeployFloat402 is Script {
             q.registry = vm.envOr("REPUTATION_REGISTRY", FUJI_ERC8004_REPUTATION);
             require(q.vault != address(0), "no ProofVault address: set PROOFVAULT_ADDRESS");
         }
+        q.vendorAgentIdSet = vm.envExists("VENDOR_AGENT_ID");
         q.vendorAgentId = vm.envOr("VENDOR_AGENT_ID", uint256(1));
+        if (!q.local && !q.vendorAgentIdSet) {
+            console2.log("WARNING: VENDOR_AGENT_ID not set: ratings would land on ERC-8004 agent 1, which is NOT ours");
+        }
         q.delay = vm.envOr("TIMELOCK_DELAY", uint256(120));
         q.seed = vm.envOr("POOL_SEED_USDC", uint256(10e6));
         q.fund = vm.envOr("TREASURY_FUND_USDC", uint256(100e6));
@@ -246,6 +283,11 @@ contract DeployFloat402 is Script {
         t.setAgentVendor(q.agent, q.termVendor, true);
         t.setVendorTerms(q.termVendor, IFloat402Credit.VendorTerms(TERM_DAYS, HOLDBACK_BPS, q.vendorAgentId));
         t.setReputationRegistry(o.registry);
+        // the L1-demo agent: may pay the pay-now vendor; the L1 freeze order brakes it (cause ControlPlane) when delivered
+        if (q.l1Agent != address(0)) {
+            t.setAgent(q.l1Agent, IFloat402Treasury.AgentConfig(L1_AGENT_DAILY, L1_AGENT_HOURLY, L1_AGENT_PER_RECEIPT, 0));
+            t.setAgentVendor(q.l1Agent, address(o.vendorTreasury), true);
+        }
     }
 
     function _verify(Params memory q, Out memory o) internal view {
@@ -266,6 +308,13 @@ contract DeployFloat402 is Script {
         require(o.pool.totalSupply() > 0 && o.pool.totalAssets() >= q.seed, "pool seed");
         require(o.treasury.floatBalance() == q.fund, "treasury funding");
         require(o.treasury.encumbered() == 0, "encumbered");
+        // K-06 control plane
+        require(o.treasury.controlPlane() == address(o.receiver), "controlPlane != receiver");
+        require(o.receiver.treasury() == address(o.treasury), "receiver.treasury");
+        require(o.receiver.owner() == address(o.approver), "receiver owner != approver");
+        require(address(o.receiver.teleporter()) == q.teleporter, "receiver teleporter");
+        require(o.receiver.peer() == address(0), "receiver peer must be unset at deploy");
+        require(o.approver.isTargetAllowed(address(o.receiver)), "receiver not an approver target");
     }
 
     function _log(Out memory o) internal view {
@@ -277,6 +326,7 @@ contract DeployFloat402 is Script {
         console2.log("Float402ReceivablePool", address(o.pool));
         console2.log("PasskeyApprover", address(o.approver));
         console2.log("TimelockController", address(o.timelock));
+        console2.log("Float402ControlReceiver", address(o.receiver));
     }
 
     // ------------------------------------------------------------------ deployments JSON (deploy tx hashes added by scripts/float402-deployments.mjs)
@@ -296,6 +346,11 @@ contract DeployFloat402 is Script {
         vm.serializeAddress(k, "Float402ReceivablePool", address(o.pool));
         vm.serializeAddress(k, "PasskeyApprover", address(o.approver));
         vm.serializeAddress(k, "TimelockController", address(o.timelock));
+        vm.serializeAddress(k, "Float402ControlReceiver", address(o.receiver));
+        vm.serializeAddress(k, "teleporter", q.teleporter);
+        vm.serializeAddress(k, "l1Agent", q.l1Agent);
+        vm.serializeBool(k, "vendorAgentIdSet", q.vendorAgentIdSet || q.local);
+        vm.serializeBool(k, "cfoKeyAtDeploy", q.cfoX != bytes32(0));
         vm.serializeAddress(k, "keeper", q.keeper);
         vm.serializeAddress(k, "sentinel", q.sentinel);
         vm.serializeAddress(k, "agent", q.agent);

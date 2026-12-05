@@ -1,0 +1,276 @@
+== 1. deploy (local anvil, chain 31337, with the CFO public key)
+  WARNING: placeholder key used for CEO_PASSKEY_X
+  WARNING: placeholder key used for BACKUP_PASSKEY_X
+  USDC 0x5FbDB2315678afecb367f032d93F642f64180aa3
+  ProofVault 0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0
+  Float402Treasury 0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9
+  Float402Receivables 0x856e4424f806D16E8CBC702B3c0F2ede5468eae5
+  VendorTreasury 0x5FC8d32690cc91D4c39d9d3abcBD16989F875707
+  Float402ReceivablePool 0x0165878A594ca255338adfa4d48449f69242Eb8F
+  PasskeyApprover 0xa513E6E4b8f2a923D98304ec87F64353C4D5C853
+  TimelockController 0x9E545E3C0baAB3E08CdfD552C960A1050f373042
+  Float402ControlReceiver 0x2279B7A0a67DB372996a5FaB50D91eAA73d2eBe6
+ONCHAIN EXECUTION COMPLETE & SUCCESSFUL.
+  Float402Treasury         0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9
+  Float402Receivables      0x856e4424f806D16E8CBC702B3c0F2ede5468eae5
+  Float402Treasury         0x5FC8d32690cc91D4c39d9d3abcBD16989F875707
+  Float402Receivables      0x61c36a8d610163660E21a8b7359e1Cac0C9133e1
+  Float402ReceivablePool   0x0165878A594ca255338adfa4d48449f69242Eb8F
+  PasskeyApprover          0xa513E6E4b8f2a923D98304ec87F64353C4D5C853
+  Float402ControlReceiver  0x2279B7A0a67DB372996a5FaB50D91eAA73d2eBe6
+  TimelockController       0x9E545E3C0baAB3E08CdfD552C960A1050f373042
+== 2. deploy tx hashes + on-chain end-state checks
+note: no L1 governor JSON yet (scripts/f402-fuji-run.mjs l1): receiver.peer() is expected to be unset
+info: approver keys 4; software setup key still registered: true (remove it with the 'harden' step)
+chain 31337: 10 contracts, 38 transactions, 24621561 gas, first block 1
+  MockERC20                0x5FbDB2315678afecb367f032d93F642f64180aa3  deployTx 0xc648ecd2fbdc6230b0dd8e7b4fb1a05d2cd04a2a50574014f84916c276a2337d
+  TestVault                0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0  deployTx 0x2920751c1d4b9f758391f3a53ae4b7d3644156c2ba4695aa6683ea5f4a001ac2
+  MockReputation           0xCf7Ed3AccA5a467e9e704C703E8D87F634fB0Fc9  deployTx 0x4fc51e91c6adeb5632a830180b16d068f5b8c5a990c2462d008d97928f30e012
+  Float402Treasury         0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9  deployTx 0x7d2688f5f541f1eb30a9b22a28c821b9e613e1bc90b3d6f2e36b58ab952b2390
+  Float402Receivables      0x856e4424f806D16E8CBC702B3c0F2ede5468eae5  deployTx 0x7d2688f5f541f1eb30a9b22a28c821b9e613e1bc90b3d6f2e36b58ab952b2390
+  VendorTreasury           0x5FC8d32690cc91D4c39d9d3abcBD16989F875707  deployTx 0x6491d25113cf246a82861657475015acb74fa4d1c7ccbccc0a075aeb1b1d1671
+  Float402ReceivablePool   0x0165878A594ca255338adfa4d48449f69242Eb8F  deployTx 0x23872e231ab80becffd61e7c8d72fda919bddf4bd145b58561dd191bf332a8d9
+  PasskeyApprover          0xa513E6E4b8f2a923D98304ec87F64353C4D5C853  deployTx 0x5b4873346dba85af2d2fd4ded98682ee049fb656d0f4419ef055db64c695fc61
+  Float402ControlReceiver  0x2279B7A0a67DB372996a5FaB50D91eAA73d2eBe6  deployTx 0x383bc6c6451ce275958f83f480abb19143238322d92e2ca46848c57101a909af
+  TimelockController       0x9E545E3C0baAB3E08CdfD552C960A1050f373042  deployTx 0x36fb802d3d68faefec51317df796fbb6baa5050b9fba0a4fa81d4e5c05b9de8f
+steps (gas):
+     526226  deploy MockERC20  0xc648ecd2fbdc6230b0dd8e7b4fb1a05d2cd04a2a50574014f84916c276a2337d
+      68391  MockERC20.mint  0xd5fc2d626e6ace80abc5de4c3732cf647f2fa47f0f037ee634dcff9bdc34b9f3
+    1069177  deploy TestVault  0x2920751c1d4b9f758391f3a53ae4b7d3644156c2ba4695aa6683ea5f4a001ac2
+     451841  deploy MockReputation  0x4fc51e91c6adeb5632a830180b16d068f5b8c5a990c2462d008d97928f30e012
+    5958282  deploy Float402Treasury  0x7d2688f5f541f1eb30a9b22a28c821b9e613e1bc90b3d6f2e36b58ab952b2390
+    5958282  deploy VendorTreasury  0x6491d25113cf246a82861657475015acb74fa4d1c7ccbccc0a075aeb1b1d1671
+    3497658  deploy Float402ReceivablePool  0x23872e231ab80becffd61e7c8d72fda919bddf4bd145b58561dd191bf332a8d9
+    2203382  deploy PasskeyApprover  0x5b4873346dba85af2d2fd4ded98682ee049fb656d0f4419ef055db64c695fc61
+     793506  deploy Float402ControlReceiver  0x383bc6c6451ce275958f83f480abb19143238322d92e2ca46848c57101a909af
+      70081  Float402Treasury.setRoles  0x57ea2b35f6eb9da92b53c53ec59b4d81d8837f79eabeffe5bd9def13311be062
+     166349  Float402Treasury.setAgent  0x8879244cf0bded5a958306dea0ebedba7c62bdc1b3809ac8e6d84714bffadba4
+      47845  Float402Treasury.setVendor  0xf80d992c63a5486d0735ef8b087f07946515da8a1c8c1874562ee8def2ea3e6a
+      48747  Float402Treasury.setAgentVendor  0xc9bff3f5eec7d5c86d70d85e65d8ce04901779b946f57e76517512c1a981836b
+      51780  Float402Treasury.setVendorTerms  0x9680a9198a29ff6af8a05dbf2daf06a39d6a13da4a2f38c8b862e6fbf79dfbd6
+      47845  Float402Treasury.setVendor  0xe0ec37ebe89c75ec8c1f6b1370ea03cb3167e1574763ead3b57cbfa4a725dd44
+      48747  Float402Treasury.setAgentVendor  0x85beff33932aac3a6949ba5c5ffa0949e63dfe138037f6d594a635496255e504
+      71716  Float402Treasury.setVendorTerms  0x42763ac34dc10574fc7a4da515d174d9aa9db24b2fce05bfcfba36933fadd184
+      47201  Float402Treasury.setReputationRegistry  0xeb8f90e7ddf75af830b66ec64a3eb2a29a829f0f9102d9de347de911e4338afb
+     149213  Float402Treasury.setAgent  0xf1d6a2c7e5341c7bf1e8ac744147610853abaec28314c902813271252603c6b0
+      48747  Float402Treasury.setAgentVendor  0xdba56c93162cd7f175abc9fde7bf86372eda6752c27b31ddc6d478ddd8fc6edd
+      47306  Float402Treasury.setControlPlane  0x97dd387315fc0ac977dd77398a31617c52e9d15cbaed64efed48e9aa8571743f
+      30055  Float402ReceivablePool.setOperator  0x32ee1110de2919a6bb3e57a051eb74b08f537e4980557133ed5c0525000701f5
+      70488  Float402ReceivablePool.setTreasury  0xf5a7bb2c9b739bd56aacf40b24179e85ed451847204fb5427e6a716a8addadfa
+      46318  MockERC20.approve  0xc8163e13003b858f96fb964ffe1348877307a2cad8a70b7bbbf25ea705978d56
+      59260  Float402Treasury.fund  0x4bccfca5e9850da6fa26a62d624ace41e86dfe8282ac409eb1c8f5eb8e0d6522
+      46330  MockERC20.approve  0x88b112fb9ea310c20153d4dcc732eb9f07f090357176aad41e307023dab46c9b
+     114099  Float402ReceivablePool.deposit  0x5cd7088fa62a6e380d518239bcaf7cabfbba6999f412e80639226e27d96ef6a3
+      28734  Float402Treasury.transferOwnership  0x75de5eeeb9f738243359a580d06801d57ab215dd58c77931868fa7596a7cc308
+     199247  approver.execute(addKey)  0xbbcf28ec01b3195bd6bbde2c726b0d230cb7f563bdbfc2a6d39976ea85e81068
+     182135  approver.execute(addKey)  0x2cab331088f793f755e7c722e5637169649023ea8bddc28974de170524521b45
+     182123  approver.execute(addKey)  0x4ae02c71ae4da889aaed22e268904818c71804ecad63825de8b3da9795bd6b49
+     134376  approver.execute(setOperational)  0x51bec13fa905db4a49d6d91436acc3fd97833d98294270d7e766e945431468ae
+     134376  approver.execute(setOperational)  0x13297905df67095cdc04517b30ba0f68493df2f28b34837c79e3db6cbb74fc13
+    1609588  deploy TimelockController  0x36fb802d3d68faefec51317df796fbb6baa5050b9fba0a4fa81d4e5c05b9de8f
+     133593  approver.execute(setTargetAllowed)  0xf7fc8917f6da8a1912f2eb7510c1577d647d53cd1a2c6b589c6811bf98a6552a
+     133593  approver.execute(setTargetAllowed)  0xc646de4137d7fb88a7c96e035f7633aea24b9584cb9014436844388cf069ba50
+      28777  Float402ReceivablePool.transferOwnership  0xc314e19ba4003ea03bd3363583b5c097051a2bce4ffcedbab573f84ea64d2d88
+     116147  approver.execute(setThresholds)  0x1bedd408e177777bec799f9d2c170fb3fe857667de6224258639445d354fca58
+ok   pool.owner() == timelock  (got 0x9E545E3C0baAB3E08CdfD552C960A1050f373042, want 0x9E545E3C0baAB3E08CdfD552C960A1050f373042)
+ok   treasury.owner() == approver  (got 0xa513E6E4b8f2a923D98304ec87F64353C4D5C853, want 0xa513E6E4b8f2a923D98304ec87F64353C4D5C853)
+ok   vendorTreasury.owner() == deployer  (got 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266, want 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266)
+ok   timelock.getMinDelay()  (got 120, want 120)
+ok   approver is PROPOSER  (got true, want true)
+ok   approver is CANCELLER  (got true, want true)
+ok   executor is open (address(0))  (got true, want true)
+ok   deployer is NOT timelock admin  (got false, want false)
+ok   approver is NOT timelock admin  (got false, want false)
+ok   approver.opThreshold()  (got 1, want 1)
+ok   approver.critThreshold()  (got 2, want 2)
+ok   approver.isTargetAllowed(timelock)  (got true, want true)
+ok   treasury.operator() == keeper  (got 0x70997970C51812dc3A010C7d01b50e0d17dc79C8, want 0x70997970C51812dc3A010C7d01b50e0d17dc79C8)
+ok   treasury.sentinel() == sentinel  (got 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC, want 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC)
+ok   pool.operator() == keeper  (got 0x70997970C51812dc3A010C7d01b50e0d17dc79C8, want 0x70997970C51812dc3A010C7d01b50e0d17dc79C8)
+ok   pool.treasuryAllowed(treasury)  (got true, want true)
+ok   pool seed: totalAssets() >= seed  (got true, want true)
+ok   treasury.floatBalance() > 0  (got true, want true)
+ok   treasury.receivables() == receivables  (got 0x856e4424f806D16E8CBC702B3c0F2ede5468eae5, want 0x856e4424f806D16E8CBC702B3c0F2ede5468eae5)
+ok   approver.keyCount() >= critThreshold + 1 (one key may be lost)  (got true, want true)
+ok   treasury.controlPlane() == receiver  (got 0x2279B7A0a67DB372996a5FaB50D91eAA73d2eBe6, want 0x2279B7A0a67DB372996a5FaB50D91eAA73d2eBe6)
+ok   receiver.treasury() == treasury  (got 0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9, want 0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9)
+ok   receiver.owner() == approver  (got 0xa513E6E4b8f2a923D98304ec87F64353C4D5C853, want 0xa513E6E4b8f2a923D98304ec87F64353C4D5C853)
+ok   receiver.teleporter() == Teleporter  (got 0x253b2784c75e510dD0fF1da844684a1aC0aa5fcf, want 0x253b2784c75e510dD0fF1da844684a1aC0aa5fcf)
+ok   approver.isTargetAllowed(receiver)  (got true, want true)
+ok   L1-demo agent is active (dailyLimit > 0)  (got true, want true)
+== 3. demo driver, all phases
+Float402 demo driver · chain 31337 (LOCAL FORK REHEARSAL: anvil, mocks, time travel) · phases: liquidity, calls, runaway, unbrake, sell, keeper, govern, maturity, rate
+  treasury 0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9
+  pool 0x0165878A594ca255338adfa4d48449f69242Eb8F
+  approver 0xa513E6E4b8f2a923D98304ec87F64353C4D5C853
+  timelock 0x9E545E3C0baAB3E08CdfD552C960A1050f373042
+  control-plane receiver 0x2279B7A0a67DB372996a5FaB50D91eAA73d2eBe6
+  vendor proxies: Pay-now vendor :8411 -> payTo VendorTreasury 0x5FC8d32690cc91D4c39d9d3abcBD16989F875707 · Term vendor :8412 -> payTo wallet 0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65
+  receipt feed (receiptFeedUrl): http://127.0.0.1:8402/receipts
+  [state] start
+    company treasury: float 100 USDC · idle in ProofVault 0 USDC · promised (receivables) 0 USDC · free 100 USDC
+    agent: hourly bucket available 0.1 USDC of 0.1 USDC (refills continuously) · brake cause none
+    pay-now vendor treasury USDC 0 USDC · term vendor wallet USDC 0 USDC
+    pool: totalAssets 10 USDC · liquid 10 USDC · exposure to company 0 USDC · open positions 0 · LP stake 0 USDC
+
+== liquidity: an LP deposits into the pool (after the timelock handoff)
+    tx 0x8187543561b84a8a8fb346ed4c527bbe4109c794ba26f2ed95ffbcdb9921665b  gas 34179  local mock USDC mint to the LP
+    tx 0x45f7156f7cb7adc40ae18016f659be0c6224fdf794a45f25e99a737fcad27513  gas 46330  LP approves the pool
+    tx 0x278238956e03f7d9ed33278da048c1fa9f47c293e14c3c0dd5df0904503d1c9c  gas 80177  LP deposits 1000 USDC
+
+== calls: the Drobe try-on agent pays per call (0.005 USDC), vendors redeem one batch per 5 calls
+    pay-now vendor: 2 attempts -> 2 served (upstream ran 2x), refused before service: none
+    term vendor: 2 attempts -> 2 served (upstream ran 2x), refused before service: none
+    pay-now vendor: 2 attempts -> 2 served (upstream ran 2x), refused before service: none
+    term vendor: 2 attempts -> 2 served (upstream ran 2x), refused before service: none
+    pay-now vendor: 2 attempts -> 2 served (upstream ran 2x), refused before service: none
+    term vendor: 2 attempts -> 2 served (upstream ran 2x), refused before service: none
+  vendors redeem in batches:
+    tx 0x31c4d5a36e157890b4f88c4fccc6622624170e59ce560f6ed7c09371392aa031  gas 177187  Pay-now vendor redeems ONE batch (cumulative 30000)
+      Redeemed: paid 0.03 USDC for 6 calls in one tx
+    tx 0xcd927888cadb58dd3783f5b5329477fd432c9064d6f37a27c6c02adee1ef1b38  gas 308378  Term vendor redeems ONE batch (cumulative 30000)
+      ReceivableCreated #1 amount 0.03 USDC due 2026-12-06T02:46:20.000Z
+      Redeemed: paid 0.03 USDC for 6 calls in one tx
+  [state] after the first batches
+    company treasury: float 99.97 USDC · idle in ProofVault 0 USDC · promised (receivables) 0.03 USDC · free 99.94 USDC
+    agent: hourly bucket available 0.040027 USDC of 0.1 USDC (refills continuously) · brake cause none
+    pay-now vendor treasury USDC 0.03 USDC · term vendor wallet USDC 0 USDC
+    pool: totalAssets 1010 USDC · liquid 1010 USDC · exposure to company 0 USDC · open positions 0 · LP stake 1000 USDC
+
+== runaway: runaway agent: spends fast across both vendors, hourly token bucket 0.10 USDC (refills 0.005 every 180 s)
+    bucket now 0.040055 USDC -> expected per vendor: 8 served + 6 refused (one more served per 180 s of refill during the run)
+    pay-now vendor: 14 attempts -> 8 served (upstream ran 8x), refused before service: 6 x insufficient_available
+    term vendor: 14 attempts -> 8 served (upstream ran 8x), refused before service: 6 x insufficient_available
+    -> upstream service ran 16x for 16 served calls: refused calls never reached the service
+  both vendors redeem what they served; the second one overruns the hour and trips the on-chain spend gate:
+    tx 0xbc9f60892751d3aae55a21b6f9d17d7df15c7017d46c5890ebb38c94c1847fd7  gas 122320  Pay-now vendor redeems ONE batch (cumulative 70000)
+      Redeemed: paid 0.04 USDC for 8 calls in one tx
+    tx 0xe20c3222bfb1c69fd85c30c34912c531a7871001b31cec00f2be2b08a5dffaf5  gas 82898  Term vendor redeems ONE batch (cumulative 70000)
+      AgentBraked: cause velocity, refused to pay 0.04 USDC
+  [state] after the velocity brake
+    company treasury: float 99.93 USDC · idle in ProofVault 0 USDC · promised (receivables) 0.03 USDC · free 99.9 USDC
+    agent: hourly bucket available 0.000111 USDC of 0.1 USDC (refills continuously) · brake cause velocity
+    pay-now vendor treasury USDC 0.07 USDC · term vendor wallet USDC 0 USDC
+    pool: totalAssets 1010 USDC · liquid 1010 USDC · exposure to company 0 USDC · open positions 0 · LP stake 1000 USDC
+  the agent keeps trying:
+    pay-now vendor: 3 attempts -> 0 served (upstream ran 0x), refused before service: 3 x agent_braked
+    term vendor: 3 attempts -> 0 served (upstream ran 0x), refused before service: 3 x agent_braked
+    -> upstream ran 0x for 0 served: braked agent is refused BEFORE service
+
+== unbrake: the CFO passkey lifts the brake (operational: one approval); the token bucket still holds
+    approvals by: setup (software P-256 keys)
+    tx 0xd5f2d262454f3007b3e7378fe51e62f830366679343eb91475213ce01bba42b2  gas 140415  approver.execute(treasury.unbrake(agent)) (passkey approval 1/1)
+      AgentUnbraked
+    hourly bucket right after the unbrake: 0.000166 USDC (it was emptied by the runaway; refills 0.000027 USDC per second)
+    pay-now vendor (bucket nearly empty): 2 attempts -> 0 served (upstream ran 0x), refused before service: 2 x insufficient_available
+  local: anvil jumps one hour ahead (the bucket refills completely; there is no clock-hour reset)
+    pay-now vendor: 3 attempts -> 3 served (upstream ran 3x), refused before service: none
+    term vendor: 3 attempts -> 3 served (upstream ran 3x), refused before service: none
+    tx 0x1182dc23329bfab218f70a773db9f1379af44e384c90f65e997aced4f2cedcfe  gas 239990  Term vendor redeems ONE batch (cumulative 85000)
+      ReceivableCreated #2 amount 0.055 USDC due 2026-12-06T03:48:06.000Z
+      Redeemed: paid 0.055 USDC for 11 calls in one tx
+  [state] after unbrake
+    company treasury: float 99.93 USDC · idle in ProofVault 0 USDC · promised (receivables) 0.085 USDC · free 99.845 USDC
+    agent: hourly bucket available 0.045 USDC of 0.1 USDC (refills continuously) · brake cause none
+    pay-now vendor treasury USDC 0.07 USDC · term vendor wallet USDC 0 USDC
+    pool: totalAssets 1010 USDC · liquid 1010 USDC · exposure to company 0 USDC · open positions 0 · LP stake 1000 USDC
+
+== sell: the term vendor sells its receivable to the pool
+    receivable #1: pool quote -> advance 0.026991 USDC now, entitled 0.027 USDC at maturity, discount 0.000009 USDC, holdback room 0.003 USDC
+    tx 0x2b0580a1072c484f731216e26d770162fbb097863926d774709b8f0114231bf5  gas 48679  term vendor approves receivable #1 to the pool
+    tx 0x56ed70b45924396b734a4645436ba1d99ff9022fa9dd4ffcbcd5ace23d7c8108  gas 336593  term vendor sells receivable #1 to the pool
+      Bought: face 0.03 USDC, advance paid 0.026991 USDC
+    term vendor wallet: 0 USDC -> 0.026991 USDC (cash today instead of waiting 1 day)
+  [state] after the sale
+    company treasury: float 99.93 USDC · idle in ProofVault 0 USDC · promised (receivables) 0.085 USDC · free 99.845 USDC
+    agent: hourly bucket available 0.045055 USDC of 0.1 USDC (refills continuously) · brake cause none
+    pay-now vendor treasury USDC 0.07 USDC · term vendor wallet USDC 0.026991 USDC
+    pool: totalAssets 1010 USDC · liquid 1009.973009 USDC · exposure to company 0.027 USDC · open positions 1 · LP stake 1000 USDC
+
+== keeper: the keeper rebalances and sweeps idle cash (python keeper/float402_keeper.py)
+  $ python keeper/float402_keeper.py   (cwd rehearsal dir with a throw-away .env (anvil test key))
+      Kuru koşu sweep 97880000
+  $ python keeper/float402_keeper.py --send  (cwd rehearsal dir with a throw-away .env (anvil test key))
+      Gönderim sweep 97880000
+    tx 0x3f91905216b05752966b92dd42c007baf6dcd33d0b07f6c4f4a95c7049e91bee  gas 130668  keeper tx to treasury  (keeper --send)
+  [state] after the keeper
+    company treasury: float 2.05 USDC · idle in ProofVault 97.88 USDC · promised (receivables) 0.085 USDC · free 99.845 USDC
+    agent: hourly bucket available 0.045083 USDC of 0.1 USDC (refills continuously) · brake cause none
+    pay-now vendor treasury USDC 0.07 USDC · term vendor wallet USDC 0.026991 USDC
+    pool: totalAssets 1010 USDC · liquid 1009.973009 USDC · exposure to company 0.027 USDC · open positions 1 · LP stake 1000 USDC
+
+== govern: pool governance: two passkeys schedule a change, the timelock delay passes, anyone executes
+    approvals by: setup + CEO (software P-256 keys)
+    tx 0xb3badbdc96fb07324aeb0be527f5876cb3b160f01f536a2a1d70b5af9b3b9ed7  gas 110309  approver.execute(timelock.schedule(pool.setParams(900,90))) (passkey approval 1/2)
+    tx 0xf02260a0586620affc268fdd42023eca841f387a69f453743254cdd050ca5a79  gas 402646  approver.execute(timelock.schedule(pool.setParams(900,90))) (passkey approval 2/2)
+      CallScheduled: ready in 120s, public on chain: an LP can redeem before it runs
+    pool base rate before: 800 bps
+    tx 0xdcaf182f0cdcba18c3a820f4c398e32507bb780e41e54d504a0c55003463ced8  gas 48056  anyone executes the matured timelock call
+    pool base rate after: 900 bps
+
+== maturity: LOCAL ONLY: time travel to maturity; keeper settles, pool collects, ERC-8004 feedback
+  [state] before maturity
+    company treasury: float 2.05 USDC · idle in ProofVault 97.88 USDC · promised (receivables) 0.085 USDC · free 99.845 USDC
+    agent: hourly bucket available 0.048638 USDC of 0.1 USDC (refills continuously) · brake cause none
+    pay-now vendor treasury USDC 0.07 USDC · term vendor wallet USDC 0.026991 USDC
+    pool: totalAssets 1010 USDC · liquid 1009.973009 USDC · exposure to company 0.027 USDC · open positions 1 · LP stake 1000 USDC
+  anvil time jumped 1 day(s) + 1 hour
+  $ python keeper/float402_keeper.py --send   (settles every due receivable)
+      Gönderim settle 1
+      Gönderim settle 2
+      Gönderim refill 85000
+    tx 0x3a5b86551f3decdff34eb4aa12489d2d75442993ea36099b9d3748b6b32eea95  gas 281931  keeper tx to treasury  (keeper --send)
+    tx 0xcf7b9d59b6cf515d952d3b163e50d9da1d3bae9d2421de130577256ae91e2248  gas 130185  keeper tx to treasury  (keeper --send)
+    tx 0x87d6fdd714c0e8acc504bd32b3d6fbbec1a6d5b91843d7ca1478c1a34482162b  gas 65677  keeper tx to treasury  (keeper --send)
+    tx 0x4f093bf536149fdaff509369ec644cfbf0b8001e755ba00e1e9f0f49acb654f6  gas 80203  anyone calls pool.collect(treasury, 1)
+      Collected: received 0.03 USDC, refund to seller 0.003 USDC
+  [state] after maturity
+    company treasury: float 2.05 USDC · idle in ProofVault 97.795 USDC · promised (receivables) 0 USDC · free 99.845 USDC
+    agent: hourly bucket available 0.1 USDC of 0.1 USDC (refills continuously) · brake cause none
+    pay-now vendor treasury USDC 0.07 USDC · term vendor wallet USDC 0.084991 USDC
+    pool: totalAssets 1010.000009 USDC · liquid 1010.000009 USDC · exposure to company 0 USDC · open positions 0 · LP stake 1000.000008 USDC
+    pool totalAssets 1010 USDC -> 1010.000009 USDC; open positions 1 -> 0; promised 0.085 USDC -> 0 USDC
+    ERC-8004 registry (mock): feedback calls 2, last value 100, tag settled (written by the treasury at settlement)
+
+== rate: manual ERC-8004 rating (two passkeys, only after a payment proof exists)
+    approvals by: setup + CEO (software P-256 keys)
+    tx 0x0ea02fb2cbd82902074ed4731fab4c24982558504af534eee2d21477603e5d07  gas 109228  approver.execute(treasury.rateVendor(payNowVendor, 90, quality)) -> ERC-8004 agent 1 (passkey approval 1/2)
+    tx 0x814aaf4286189504c9fd12dabc87b719744f161d37cac57616866e5ecc51292c  gas 415345  approver.execute(treasury.rateVendor(payNowVendor, 90, quality)) -> ERC-8004 agent 1 (passkey approval 2/2)
+    registry (mock): calls 3, last value 90
+
+receipt feed: 54 per-call receipts recorded (statuses: 200, 402)
+GET /receipts -> 54 entries (newest last)
+
+21 transactions recorded.
+step log: C:\Projeler\avalanche-defi-hack\is-F-08b\plan\raporlar\F-08b-prova-local-txs.json
+== 4. harden, then a rating approved by the keys that are left (CEO + backup)
+Float402 demo driver · chain 31337 (LOCAL FORK REHEARSAL: anvil, mocks, time travel) · phases: harden, rate
+  treasury 0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9
+  pool 0x0165878A594ca255338adfa4d48449f69242Eb8F
+  approver 0xa513E6E4b8f2a923D98304ec87F64353C4D5C853
+  timelock 0x9E545E3C0baAB3E08CdfD552C960A1050f373042
+  control-plane receiver 0x2279B7A0a67DB372996a5FaB50D91eAA73d2eBe6
+
+== harden: remove the software setup key from the approver (critical: two approvals)
+    approvals by: setup + CEO (software P-256 keys)
+    tx 0xfd2f9b1ca2075f38a8b78862744865a3b5e4f81a66f9787afe315ccd619d352b  gas 104496  approver.execute(approver.removeKey(setup key)) (passkey approval 1/2)
+    tx 0x37aa9015404e270ffd0e3ae119e56311a4dd5c8a81c8fd0078cb73662e998a7f  gas 373982  approver.execute(approver.removeKey(setup key)) (passkey approval 2/2)
+      KeyRemoved: the software setup key is no longer an approver key
+    approver keys: 3 (critical threshold 2); later approvals use CEO + backup (software) or the CFO passkey
+  [state] start
+    company treasury: float 2.05 USDC · idle in ProofVault 97.795 USDC · promised (receivables) 0 USDC · free 99.845 USDC
+    agent: hourly bucket available 0.1 USDC of 0.1 USDC (refills continuously) · brake cause none
+    pay-now vendor treasury USDC 0.07 USDC · term vendor wallet USDC 0.084991 USDC
+    pool: totalAssets 1010.000009 USDC · liquid 1010.000009 USDC · exposure to company 0 USDC · open positions 0 · LP stake 1000.000008 USDC
+
+== rate: manual ERC-8004 rating (two passkeys, only after a payment proof exists)
+    approvals by: CEO + backup (software P-256 keys)
+    tx 0xa89e5dcd53328a71266499abafb02c1ebc95cd07710145a8834cf34036f09ea3  gas 371841  approver.execute(treasury.rateVendor(payNowVendor, 90, quality)) -> ERC-8004 agent 1 (passkey approval 1/2)
+    tx 0x144c23e28e61eb0d593759b845b8a6db397a58fc4e681c47c486988c52ee5c46  gas 671745  approver.execute(treasury.rateVendor(payNowVendor, 90, quality)) -> ERC-8004 agent 1 (passkey approval 2/2)
+    registry (mock): calls 4, last value 90
+
+4 transactions recorded.
+step log: C:\Projeler\avalanche-defi-hack\is-F-08b\plan\raporlar\F-08b-prova-local-txs.json
+info: approver keys 3; software setup key still registered: false
+ok   approver.keyCount() >= critThreshold + 1 (one key may be lost)  (got true, want true)
+LOCAL REHEARSAL PASSED

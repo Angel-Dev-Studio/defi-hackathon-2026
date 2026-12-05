@@ -36,3 +36,9 @@ contracts/deployments/31337-float402.json
 contracts/deployments/31338-float402.json
 plan/raporlar/.keeper-rehearsal/
 contracts/broadcast/*/31337/
+
+# F-08b rehearsal artifacts (chain 31338 plays Fuji, 31339 plays the L1)
+contracts/deployments/31338-float402-demo.json
+contracts/deployments/31337-float402-demo.json
+contracts/deployments/31339-float402.json
+contracts/broadcast/*/31339/

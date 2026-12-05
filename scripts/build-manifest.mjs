@@ -1,13 +1,21 @@
 // Builds hackathon.json `deployments` and `demoTransactions` from Foundry broadcast files and
 // relayer/demo-log.json, so every address and hash comes from what actually happened on chain.
-// Usage: node scripts/build-manifest.mjs [--demo-select relayer/demo-select.json]
+// Usage: node scripts/build-manifest.mjs [--demo-select relayer/demo-select.json] [--out <path>]
+// --out writes the result somewhere else (the local rehearsal never rewrites hackathon.json). F402_MANIFEST_CHAINS
+// (rehearsal only, e.g. "31338" and F402_MANIFEST_L1_CHAIN "31339") replaces the real chains 43113/43114/161901.
+// L1 (F-08b): the second PasskeyPolicyGovernor (contracts/deployments/161901-float402.json) and its demo order are added
+// only when hackathon.json already has an `l1` block for that chain (setting l1Bonus / l1 is the owner's decision, K-06 step 8).
 import { readFileSync, writeFileSync, existsSync, readdirSync } from "node:fs";
-import { join, dirname } from "node:path";
+import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const manifestPath = join(root, "hackathon.json");
 const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+const outIdx = process.argv.indexOf("--out");
+const outPath = outIdx >= 0 ? resolve(process.argv[outIdx + 1]) : manifestPath;
+const f402Chains = (process.env.F402_MANIFEST_CHAINS || "43113,43114").split(",").map(Number);
+const l1ChainId = Number(process.env.F402_MANIFEST_L1_CHAIN || 161901);
 
 // ProofVault stack (DeployProofVault.s.sol, catalog K10). LienLink was the earlier idea; its scripts are no longer deployed.
 const ROLES = {
@@ -84,7 +92,7 @@ for (const script of ["DeployProofVault.s.sol"]) {
 }
 
 // Float402 stack (DeployFloat402.s.sol + scripts/float402-deployments.mjs): real chains only, never the local anvil rehearsal.
-for (const chainId of [43113, 43114]) {
+for (const chainId of f402Chains) {
   const f = join(root, "contracts", "deployments", `${chainId}-float402.json`);
   if (!existsSync(f)) continue;
   for (const d of JSON.parse(readFileSync(f, "utf8")).deployments ?? []) {
@@ -108,14 +116,42 @@ if (existsSync(logPath)) {
 }
 
 // Float402 demo driver log (x402/demo/driver.ts --log contracts/deployments/43113-float402-demo.json): real Fuji transactions only.
-const f402Log = join(root, "contracts", "deployments", "43113-float402-demo.json");
-if (existsSync(f402Log)) {
-  const extra = JSON.parse(readFileSync(f402Log, "utf8")).steps.filter((s) => s.txHash && s.chainId === 43113 && !/approve|mint/i.test(s.what));
-  demoTransactions = [...(demoTransactions ?? []), ...extra.map((s) => ({ what: s.what, chainId: s.chainId, txHash: s.txHash }))];
+// Approver approvals that only RECORD a vote are kept (they are the k-of-M story); token approvals and mock mints are not.
+for (const chainId of f402Chains) {
+  const f402Log = join(root, "contracts", "deployments", `${chainId}-float402-demo.json`);
+  if (!existsSync(f402Log)) continue;
+  const extra = JSON.parse(readFileSync(f402Log, "utf8")).steps.filter((s) => s.txHash && s.chainId === chainId && !/approves|mint/i.test(s.what));
+  const known = new Set((demoTransactions ?? []).map((d) => d.txHash.toLowerCase()));
+  demoTransactions = [...(demoTransactions ?? []), ...extra.filter((s) => !known.has(s.txHash.toLowerCase())).map((s) => ({ what: s.what, chainId: s.chainId, txHash: s.txHash }))];
+}
+
+// F-08b: our L1 (second PasskeyPolicyGovernor + the passkey-signed freeze order) and the ICM delivery on C-Chain, if any
+const l1File = join(root, "contracts", "deployments", `${l1ChainId}-float402.json`);
+if (existsSync(l1File)) {
+  const l1 = JSON.parse(readFileSync(l1File, "utf8"));
+  if (Number(manifest.l1?.chainId) !== l1ChainId && process.env.F402_MANIFEST_L1_FORCE !== "1") {
+    console.log(`note: ${l1File} exists but hackathon.json has no l1 block for chain ${l1ChainId}: L1 entries skipped (set l1Bonus/l1 first, owner decision)`);
+  } else {
+    if (l1.PasskeyPolicyGovernor && l1.deployTx && !deployments.some((d) => d.address.toLowerCase() === l1.PasskeyPolicyGovernor.toLowerCase())) {
+      deployments.push({
+        name: "PasskeyPolicyGovernor (Float402 control plane)",
+        role: "Our L1: passkey-signed tighten-only orders (freeze an agent, lower limits, revoke a vendor, audit marker) sent over ICM to the Float402ControlReceiver on C-Chain",
+        chainId: l1ChainId,
+        address: l1.PasskeyPolicyGovernor,
+        deployTx: l1.deployTx,
+        verified: false,
+      });
+    }
+    const known = new Set((demoTransactions ?? []).map((d) => d.txHash.toLowerCase()));
+    const add = (what, chainId, txHash) => txHash && !known.has(txHash.toLowerCase()) && (demoTransactions = [...(demoTransactions ?? []), { what, chainId, txHash }]);
+    add("L1: passkey-signed order 'freeze the L1-demo agent' (PasskeyPolicyGovernor.submit, PolicyOrderSent, sent over ICM)", l1ChainId, l1.orderTx);
+    add("C-Chain: ICM delivery of the L1 freeze order (Float402ControlReceiver -> treasury.brake, cause ControlPlane)", l1.deliveryChainId ?? f402Chains[0], l1.deliveryTx);
+  }
 }
 
 manifest.deployments = deployments.length ? deployments : manifest.deployments;
 manifest.demoTransactions = demoTransactions;
-writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
-console.log(`deployments: ${deployments.length} · demoTransactions: ${demoTransactions.length}`);
+writeFileSync(outPath, JSON.stringify(manifest, null, 2) + "\n");
+console.log(`written: ${outPath}`);
+console.log(`deployments: ${deployments.length} · demoTransactions: ${demoTransactions?.length ?? 0}`);
 for (const d of deployments) console.log(`  ${d.chainId} ${d.name} ${d.address} verified=${d.verified}`);
