@@ -42,14 +42,18 @@ abstract contract F47YieldSteps is Script {
         _;
     }
 
-    function _checkReceiver() internal view {
+    function _checkReceiverBase() internal view {
         require(REGISTRY.policyAdmin() == address(RECEIVER), "receiver is not policy admin");
         require(RECEIVER.registry() == address(REGISTRY), "receiver registry mismatch");
+        require(address(RECEIVER.teleporter()) == PasskeyChains.TELEPORTER, "receiver Teleporter mismatch");
+    }
+
+    function _checkReceiver() internal view virtual {
+        _checkReceiverBase();
         require(
             RECEIVER.peer() == address(GOVERNOR) && RECEIVER.peerChainId() == PasskeyChains.POLICY_L1_ID,
             "receiver peer mismatch"
         );
-        require(address(RECEIVER.teleporter()) == PasskeyChains.TELEPORTER, "receiver Teleporter mismatch");
     }
 
     function _checkGovernor() internal view {
@@ -88,8 +92,8 @@ abstract contract F47YieldSteps is Script {
 
     // Foundry runs the script in revm before broadcasting. Only the Avalanche Warp precompile is stubbed there.
     // Use --skip-simulation --slow for real submission so the real L1 estimates and executes the queued transactions.
-    function _mockWarp() internal {
-        vm.mockCall(WARP, abi.encodeWithSignature("getBlockchainID()"), abi.encode(PasskeyChains.POLICY_L1_ID));
+    function _mockWarp(bytes32 blockchainId) internal {
+        vm.mockCall(WARP, abi.encodeWithSignature("getBlockchainID()"), abi.encode(blockchainId));
         vm.mockCall(WARP, abi.encodePacked(bytes4(keccak256("sendWarpMessage(bytes)"))), abi.encode(bytes32(0)));
     }
 
@@ -150,8 +154,16 @@ abstract contract F47YieldSteps is Script {
 contract F47YieldLive is F47YieldSteps {
     using MarketParamsLib for MarketParams;
 
-    function deployMarket() external onlyFuji {
+    function _deploymentPath() internal pure virtual returns (string memory) {
+        return DEPLOYMENT;
+    }
+
+    function _checkReceiverBeforeMarket() internal view virtual {
         _checkReceiver();
+    }
+
+    function deployMarket() external onlyFuji {
+        _checkReceiverBeforeMarket();
         require(msg.sender == MORPHO.owner(), "sender must be Morpho owner");
         address borrower = vm.addr(vm.envUint("BORROWER_KEY"));
 
@@ -159,18 +171,18 @@ contract F47YieldLive is F47YieldSteps {
         MarketParams memory params = _deployMarket(borrower);
         vm.stopBroadcast();
 
-        string memory key = "f47";
+        string memory key = "market";
         vm.serializeUint(key, "chainId", block.chainid);
         vm.serializeAddress(key, "irm", params.irm);
         vm.serializeAddress(key, "collateral", params.collateralToken);
         vm.serializeAddress(key, "oracle", params.oracle);
         vm.serializeAddress(key, "borrower", borrower);
         // Forge writes this during simulation. status() validates the market actually exists on Fuji.
-        vm.writeJson(vm.serializeBytes32(key, "marketId", Id.unwrap(params.id())), DEPLOYMENT);
+        vm.writeJson(vm.serializeBytes32(key, "marketId", Id.unwrap(params.id())), _deploymentPath());
         _marketStatus(params);
     }
 
-    function orders() external {
+    function orders() external virtual {
         _checkGovernor();
         require(GOVERNOR.nonce() == vm.envUint("F47_RECEIVER_NEXT_NONCE"), "deliver and verify older orders first");
         (MarketParams memory params,) = _readDeployment();
@@ -179,7 +191,7 @@ contract F47YieldLive is F47YieldSteps {
         require(bytes32(x) == GOVERNOR.qx() && bytes32(y) == GOVERNOR.qy(), "passkey does not match governor");
 
         bytes[2] memory data = _orderData(params);
-        _mockWarp();
+        _mockWarp(PasskeyChains.POLICY_L1_ID);
         for (uint256 i; i < data.length; ++i) {
             // Read/sign the expected nonce before enabling broadcast, so only submit is queued.
             (uint256 nonce, PasskeyPolicyGovernor.WebAuthnAuth memory auth) = _assertion(data[i], key);
@@ -211,8 +223,9 @@ contract F47YieldLive is F47YieldSteps {
         console2.log("policy admin", REGISTRY.policyAdmin());
         console2.log("vault share price (1e18)", _sharePrice());
         console2.log("vault totalAssets (USDC base units)", VAULT.totalAssets());
-        if (!vm.keyExistsJson(vm.readFile(DEPLOYMENT), ".marketId")) {
-            console2.log("F-47 market deployment pending");
+        string memory path = _deploymentPath();
+        if (!vm.exists(path) || !vm.keyExistsJson(vm.readFile(path), ".marketId")) {
+            console2.log("market deployment pending");
             return;
         }
         (MarketParams memory params,) = _readDeployment();
@@ -221,7 +234,7 @@ contract F47YieldLive is F47YieldSteps {
     }
 
     function _readDeployment() internal view returns (MarketParams memory params, address borrower) {
-        string memory json = vm.readFile(DEPLOYMENT);
+        string memory json = vm.readFile(_deploymentPath());
         require(vm.parseJsonUint(json, ".chainId") == PasskeyChains.FUJI_CHAIN_ID, "wrong deployment chain");
         params = MarketParams(
             USDC,
@@ -286,7 +299,7 @@ contract F47YieldRehearsal is F47YieldSteps {
         PasskeyPolicyGovernor fixture =
             new PasskeyPolicyGovernor(address(GOVERNOR.teleporter()), GOVERNOR.owner(), bytes32(x), bytes32(y));
         vm.etch(address(GOVERNOR), address(fixture).code);
-        _mockWarp();
+        _mockWarp(PasskeyChains.POLICY_L1_ID);
         for (uint256 i; i < orderData.length; ++i) payloads[i] = _sendOnFork(orderData[i], key);
     }
 

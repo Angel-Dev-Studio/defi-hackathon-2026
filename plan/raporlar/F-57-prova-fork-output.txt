@@ -1,0 +1,323 @@
+F-57 — 5 Aralık 2026, İstanbul
+Kart kapsamı: kamuya açık RPC okumaları ve iki yerel Anvil kopyası. Aşağıdaki Forge işlemleri 127.0.0.1 dışında yayınlanmadı. Dispatch kopyasında Warp çağrısı için yerel test kodu kullanıldı. Fuji kopyasında Teleporter adresi taklit edilerek Dispatch'teki gerçek Teleporter olayından alınan yük alıcıya iletildi. Sabit %20 borç APR'si, test teminatı ve sabit oracle F-47 senaryosundan alındı.
+
+Kamuya açık RPC ve Glacier
+Dispatch RPC = https://subnets.avax.network/dispatch/testnet/rpc
+Dispatch eth_chainId = 779672, Teleporter eth_getCode boş değil (13013 byte)
+Teleporter = 0x253b2784c75e510dD0fF1da844684a1aC0aa5fcf
+Teleporter.blockchainID() = Warp.getBlockchainID() = 0x9f3be606497285d0ffbb5ac9ba24aa60346a9b1812479ed66cb329f394a4b1c7
+Dispatch CB58 blockchain ID = 2D8RG4UpSXbPbvPCAWppNJyqTG2i2CAXSkTgmTBBvs7GKNZjsY
+Fuji P-Chain platform.validatedBy (https://avalanche-fuji-p-chain-rpc.publicnode.com) = 7WtoAMPhrmh5KosDUsFL9yTcvw7YSxiKHPpdfs4JsgW47oZT5
+Yayımlanmış ağ ayarı: https://academy.avax.network/academy/avalanche-l1/interchain-messaging/08-avalanche-warp-messaging/04-awm-relayer
+Fuji C-Chain RPC = https://avalanche-fuji-c-chain-rpc.publicnode.com (resmî C-Chain RPC bu oturumdaki denemelerde HTTP 429 döndürdü)
+Fuji eth_chainId = 43113, Warp.getBlockchainID() = 0x7fc93d85c6d62c5b2ac0b519c87010ea5294012d1e407030d6acd0021cac10d5
+Dispatch P-256 (0x0100) geçerli tek kullanımlık test imzasıyla 0x0000000000000000000000000000000000000000000000000000000000000001 döndürdü.
+
+Public Dispatch Teleporter SendCrossChainMessage, blok 34978:
+Tx=0x78ad6a98c4898d5d0d87f46478c34820ae3023e449bc6b07ba78e85507fd77d3
+Message ID=0xc43b15efe7c81bc0fd6147f2d7b10df372613f74a3f76225192eae5a237d048a
+$env:DRY_RUN='1'; node relayer/relay.mjs tx https://subnets.avax.network/dispatch/testnet/rpc https://avalanche-fuji-c-chain-rpc.publicnode.com 0x78ad6a98c4898d5d0d87f46478c34820ae3023e449bc6b07ba78e85507fd77d3 7WtoAMPhrmh5KosDUsFL9yTcvw7YSxiKHPpdfs4JsgW47oZT5
+warp log tx 0x78ad6a98c4898d5d0d87f46478c34820ae3023e449bc6b07ba78e85507fd77d3 block 34978
+dry-run: delivery reverts: Execution reverted with reason: TeleporterMessenger: message already received.
+Fuji Teleporter.messageReceived(messageId) = true. Bozuk imzayla aynı eth_call sonucu alındı, dolayısıyla bu yanıt tek başına imzayı doğrulamıyor.
+Glacier BLS doğrulaması, P-Chain doğrulayıcılarıyla (verify-warp.mjs, yukarıdaki P-Chain yedeğiyle):
+{"direction":"779672 -> 43113","aggregatorMs":771,"pChainHeight":"308934","validators":2,"signers":2,"signedWeightPct":100,"corrupted":false,"blsSignatureValid":true}
+{"direction":"779672 -> 43113","aggregatorMs":751,"pChainHeight":"308934","validators":2,"signers":2,"signedWeightPct":100,"corrupted":true,"blsSignatureValid":false}
+
+F-47'nin eski rotası
+Fuji alıcı sahibi = Morpho sahibi = tahsis yetkilisi = 0xc3deEafb629d3c175dd0994685711549279d6ddC
+Fuji alıcısı 0x1B9e73edF77CCaE2D7514d6252d8Bf9aE28C20b0; nextNonce=0. Eski L1 (161901) yöneticisi 0x04B4B6A230D83fD914859b00BC3d0DB53D31064b; nonce=1.
+Eski emir 0: tx=0x547db3b76b4be242893517798c5c6d1cf6677021ccbfdd576281cdd3210f3d39, messageId=0x865e9548dcd8dbe9293452bc9f171e436f4096b50a3a9c1b0d4e6daffe8bb2d8, Fuji messageReceived=false.
+Emir içeriği setMarketCap(0x8727a7045acc1557082fa6951c81721bdd1f0d0f8da6f299c3510109887138ba, 4500). Yeni kaynak kabul edilince bu eski emir UnknownSource ile reddedildi. Aynı eşleşmeyi yeniden ayarlamak sırayı değiştirmedi. Eski kaynağa dönünce nextNonce yeniden 0 oldu.
+
+Canlı gaz hesabı
+14:53:55 (+03:00) bakiyeleri: dağıtıcı 0,675525835578671200 AVAX ve 1,999968500000000000 DIS; borçlu 0 AVAX.
+eth_gasPrice: Fuji 160 wei; Dispatch 1.500.000.000 wei.
+Fuji dağıtıcı gazı: 2.084.552 limit + iki röle için 2.000.000 x 2 = 6.084.552 gaz. 200 wei kabulüyle 0,0000000012169104 AVAX.
+Fuji borçlu gazı: 337.816 limit. 200 wei kabulüyle 0,0000000000675632 AVAX. Borçluya AVAX aktarımının gazı ayrı, standart transferde 21.000 gaz.
+Dispatch: 2.231.397 limit (yönetici dağıtımı ve eşleştirmesi) + emir başına ihtiyatlı 700.000 limit = 3.631.397 gaz. 3 gwei kabulüyle 0,010894191 DIS.
+Canlı Warp/Teleporter ve gaz fiyatları farklı olabilir. Fuji rölesinin 2.000.000 sınırı relayer/lib.mjs'den, diğer limitler yerel makbuzlardan alındı.
+
+Kabul kontrolleri
+forge test --use [SHA-256 doğrulanmış solc-0.8.39.exe] --skip MorphoBuild.sol
+Ran 39 test suites: 781 tests passed, 0 failed, 0 skipped. Morpho ve AdaptiveCurveIrm için mevcut 0.8.19 çıktıları kullanıldı.
+npm.cmd test --prefix relayer: 4 passed, 0 failed.
+İki Solidity betiği forge fmt --check: çıkış 0. Raporun 7 PowerShell komut bloğu sözdizimi denetiminden geçti. Raporun uygulama makbuzu filtresi iki yerel emir olayında da geçti.
+node scripts/check-submission.mjs: 52 sorun, 1 uyarı. Varsayılan Fuji RPC'si HTTP 429 döndürdü. Salt okunur yedek RPC ile tanı çalıştırmasında demo videosu bağlantısı iki yerde eksik kaldı (README ve hackathon.json). 2 uyarı, Git denetimi atlandı ve fabrika üzerinden üretilen alacak fişi adresi için makbuz adresi farkı bildirildi.
+
+Yerel Anvil prova çıktısı (makbuzlar kopyalara aittir)
+
+Anvil reset to pinned upstream block 62139620: https://avalanche-fuji-c-chain-rpc.publicnode.com
+Anvil reset to pinned upstream block 34983: https://subnets.avax.network/dispatch/testnet/rpc
+forge deployMarket() http://127.0.0.1:8657
+No files changed, compilation skipped
+Script ran successfully.
+
+== Logs ==
+  market id
+  0xa4ca27e4744c54696ee7a1a4021c43bd4a484dbda7bb9689655ae0bc51946720
+  asset approved false
+  market approved false
+  market paused false
+  market supply incl. interest (USDC base units) 0
+  market borrow incl. interest (USDC base units) 0
+
+## Setting up 1 EVM.
+
+==========================
+
+Chain 43113
+
+Estimated max fee per gas: 0.00000017 gwei
+Estimated base fee per gas: 0.00000001 gwei
+Estimated max priority fee per gas: 0.00000015 gwei
+
+Estimated total gas used for script: 1394904
+
+Estimated amount required: 0.00000000023713368 ETH
+
+==========================
+
+
+==========================
+
+ONCHAIN EXECUTION COMPLETE & SUCCESSFUL.
+ 
+Deployed contracts (chain 43113):
+  F44FixedRateIrm  0xD88DC5f14A32e50393F5c5291C7d642eea8FEe05
+  F44Collateral    0x924DC9bdb6A4803c9b9D39D1E285429959D4eadf
+  F44FixedOracle   0xF0BFcbAAB3c9d53b735867907eA0b9ddBdf0CE3E
+
+Transactions saved to: C:/Projeler/avalanche-defi-hack/is-F-57/contracts/broadcast\F57YieldDispatch.s.sol\43113\deployMarket-latest.json
+
+
+forge deployDispatchGovernor() http://127.0.0.1:8658
+No files changed, compilation skipped
+Script ran successfully.
+
+== Logs ==
+  Dispatch governor (verify both receipts) 0x04B4B6A230D83fD914859b00BC3d0DB53D31064b
+
+## Setting up 1 EVM.
+
+==========================
+
+Chain 779672
+
+Estimated max fee per gas: 2.5 gwei
+Estimated base fee per gas: 1 gwei
+Estimated max priority fee per gas: 0.5 gwei
+
+Estimated total gas used for script: 2231397
+
+Estimated amount required: 0.0055784925 ETH
+
+==========================
+
+
+==========================
+
+ONCHAIN EXECUTION COMPLETE & SUCCESSFUL.
+
+Deployed contracts (chain 779672):
+  PasskeyPolicyGovernor  0x04B4B6A230D83fD914859b00BC3d0DB53D31064b
+
+Transactions saved to: C:/Projeler/avalanche-defi-hack/is-F-57/contracts/broadcast\F57YieldDispatch.s.sol\779672\deployDispatchGovernor-latest.json
+
+
+forge dispatchStatus() http://127.0.0.1:8658
+No files changed, compilation skipped
+Script ran successfully.
+
+== Logs ==
+  Dispatch governor 0x04B4B6A230D83fD914859b00BC3d0DB53D31064b
+  Dispatch governor owner 0xc3deEafb629d3c175dd0994685711549279d6ddC
+  Dispatch governor nonce 0
+forge setReceiverPeerDispatch() http://127.0.0.1:8657
+No files changed, compilation skipped
+Script ran successfully.
+
+## Setting up 1 EVM.
+
+==========================
+
+Chain 43113
+
+Estimated max fee per gas: 0.000000166 gwei
+Estimated base fee per gas: 0.000000008 gwei
+Estimated max priority fee per gas: 0.00000015 gwei
+
+Estimated total gas used for script: 54688
+
+Estimated amount required: 0.000000000009078208 ETH
+
+==========================
+
+
+==========================
+
+ONCHAIN EXECUTION COMPLETE & SUCCESSFUL.
+
+Transactions saved to: C:/Projeler/avalanche-defi-hack/is-F-57/contracts/broadcast\F57YieldDispatch.s.sol\43113\setReceiverPeerDispatch-latest.json
+
+
+PeerNonceReset: old nextNonce=0; new peer chain verified; receiver and governor both at nonce 0
+Old Policy L1 peer rejected (UnknownSource)
+forge orders() http://127.0.0.1:8658
+No files changed, compilation skipped
+Script ran successfully.
+
+== Logs ==
+  Dispatch order nonce (verify receipt) 0
+
+SKIPPING ON CHAIN SIMULATION.
+
+
+==========================
+
+ONCHAIN EXECUTION COMPLETE & SUCCESSFUL.
+
+Transactions saved to: C:/Projeler/avalanche-defi-hack/is-F-57/contracts/broadcast\F57YieldDispatch.s.sol\779672\orders-latest.json
+
+
+Expected rejection [orders()]: deliver and verify earlier Dispatch order first
+PolicyOrderSent nonce=0 tx=0x7739367268973e353c347ab105ef90282bdb8d4680a96ad179063b0f39e31ed6 messageId=0x73aaee7010f574097c7205d63b1b39c252296ca40dd664e2fff7ac8c3dbfd7a0 gasUsed=405079 gasLimit=592642
+PolicyOrderApplied nonce=0 tx=0x19eb73e388bb96214ea0627ea0bfa44ef5f970e821d7959e84e1d4b7c8d6e111 selector=0x28182cf1 gasUsed=84260
+Expected rejection [fund()]: both Dispatch orders must be delivered
+forge orders() http://127.0.0.1:8658
+No files changed, compilation skipped
+Script ran successfully.
+
+== Logs ==
+  Dispatch order nonce (verify receipt) 1
+
+SKIPPING ON CHAIN SIMULATION.
+
+
+==========================
+
+ONCHAIN EXECUTION COMPLETE & SUCCESSFUL.
+
+Transactions saved to: C:/Projeler/avalanche-defi-hack/is-F-57/contracts/broadcast\F57YieldDispatch.s.sol\779672\orders-latest.json
+
+
+PolicyOrderSent nonce=1 tx=0x7ff8cb166b721748c13f22dcaffcb683e47294f824f6e7bde07d770c1a9961c9 messageId=0x606d354760187d68695658db80b78feb3fa78f17dca8526f3268eab20130b84f gasUsed=391528 gasLimit=575043
+PolicyOrderApplied nonce=1 tx=0xa2acb520570451fa548a58edd7cc6168118ad270ebc22c5c2a3d9471c619e782 selector=0x77163e4a gasUsed=125523
+forge fund() http://127.0.0.1:8657
+No files changed, compilation skipped
+Script ran successfully.
+
+== Logs ==
+  allocated (USDC base units) 39139000
+  borrowed (USDC base units) 31311200
+
+## Setting up 1 EVM.
+
+==========================
+
+Chain 43113
+
+Estimated max fee per gas: 0.000000166 gwei
+Estimated base fee per gas: 0.000000008 gwei
+Estimated max priority fee per gas: 0.00000015 gwei
+
+Estimated total gas used for script: 972776
+
+Estimated amount required: 0.000000000161480816 ETH
+
+==========================
+
+
+==========================
+
+ONCHAIN EXECUTION COMPLETE & SUCCESSFUL.
+
+Transactions saved to: C:/Projeler/avalanche-defi-hack/is-F-57/contracts/broadcast\F57YieldDispatch.s.sol\43113\fund-latest.json
+
+
+Expected rejection [fund()]: market already funded
+offsetSeconds=0 block=0x3b42cf0 timestamp=1796470800
+forge status() http://127.0.0.1:8657
+No files changed, compilation skipped
+Script ran successfully.
+
+== Logs ==
+  receiver nextNonce 2
+  policy admin 0x1B9e73edF77CCaE2D7514d6252d8Bf9aE28C20b0
+  vault share price (1e18) 1000000000000000000
+  vault totalAssets (USDC base units) 195695000
+  market id
+  0xa4ca27e4744c54696ee7a1a4021c43bd4a484dbda7bb9689655ae0bc51946720
+  asset approved true
+  market approved true
+  market paused false
+  market supply incl. interest (USDC base units) 39139000
+  market borrow incl. interest (USDC base units) 31311200
+offsetSeconds=3600 block=0x3b42cf1 timestamp=1796474400
+forge status() http://127.0.0.1:8657
+No files changed, compilation skipped
+Script ran successfully.
+
+== Logs ==
+  receiver nextNonce 2
+  policy admin 0x1B9e73edF77CCaE2D7514d6252d8Bf9aE28C20b0
+  vault share price (1e18) 1000003643424698416
+  vault totalAssets (USDC base units) 195695713
+  market id
+  0xa4ca27e4744c54696ee7a1a4021c43bd4a484dbda7bb9689655ae0bc51946720
+  asset approved true
+  market approved true
+  market paused false
+  market supply incl. interest (USDC base units) 39139714
+  market borrow incl. interest (USDC base units) 31311914
+offsetSeconds=86400 block=0x3b42cf2 timestamp=1796557200
+forge status() http://127.0.0.1:8657
+No files changed, compilation skipped
+Script ran successfully.
+
+== Logs ==
+  receiver nextNonce 2
+  policy admin 0x1B9e73edF77CCaE2D7514d6252d8Bf9aE28C20b0
+  vault share price (1e18) 1000087687472405082
+  vault totalAssets (USDC base units) 195712160
+  market id
+  0xa4ca27e4744c54696ee7a1a4021c43bd4a484dbda7bb9689655ae0bc51946720
+  asset approved true
+  market approved true
+  market paused false
+  market supply incl. interest (USDC base units) 39156161
+  market borrow incl. interest (USDC base units) 31328361
+43113 deployMarket #0 from=0xc3deeafb629d3c175dd0994685711549279d6ddc gasUsed=192900 gasLimit=250770 effectiveGasPrice=159 wei
+43113 deployMarket #1 from=0xc3deeafb629d3c175dd0994685711549279d6ddc gasUsed=546867 gasLimit=710927 effectiveGasPrice=158 wei
+43113 deployMarket #2 from=0xc3deeafb629d3c175dd0994685711549279d6ddc gasUsed=87356 gasLimit=113562 effectiveGasPrice=158 wei
+43113 deployMarket #3 from=0xc3deeafb629d3c175dd0994685711549279d6ddc gasUsed=47639 gasLimit=65800 effectiveGasPrice=158 wei
+43113 deployMarket #4 from=0xc3deeafb629d3c175dd0994685711549279d6ddc gasUsed=173570 gasLimit=253845 effectiveGasPrice=158 wei
+43113 setReceiverPeerDispatch #0 from=0xc3deeafb629d3c175dd0994685711549279d6ddc gasUsed=37394 gasLimit=54688 effectiveGasPrice=158 wei
+779672 deployDispatchGovernor #0 from=0xc3deeafb629d3c175dd0994685711549279d6ddc gasUsed=1641792 gasLimit=2134329 effectiveGasPrice=1375437500 wei
+779672 deployDispatchGovernor #1 from=0xc3deeafb629d3c175dd0994685711549279d6ddc gasUsed=70276 gasLimit=97068 effectiveGasPrice=1295951277 wei
+43113 fund #0 from=0xc3deeafb629d3c175dd0994685711549279d6ddc gasUsed=434161 gasLimit=634960 effectiveGasPrice=158 wei
+43113 fund #1 from=0x7e5f4552091a69125d5dfcb7b8c2659029395bdf gasUsed=46378 gasLimit=67827 effectiveGasPrice=158 wei
+43113 fund #2 from=0x7e5f4552091a69125d5dfcb7b8c2659029395bdf gasUsed=87296 gasLimit=120577 effectiveGasPrice=158 wei
+43113 fund #3 from=0x7e5f4552091a69125d5dfcb7b8c2659029395bdf gasUsed=115567 gasLimit=149412 effectiveGasPrice=158 wei
+forge setReceiverPeerDispatch() http://127.0.0.1:8657
+No files changed, compilation skipped
+Script ran successfully.
+Same peer was a no-op; nextNonce still 2
+Rollback to old peer passed: nextNonce=0 tx=0xb6c0e4fa0fe54c65fca6313cf2762dbba5ac4527ba78eaa62805a5edd62af606 gasUsed=35394
+forge status() http://127.0.0.1:8657
+No files changed, compilation skipped
+Script ran successfully.
+
+== Logs ==
+  receiver nextNonce 0
+  policy admin 0x1B9e73edF77CCaE2D7514d6252d8Bf9aE28C20b0
+  vault share price (1e18) 1000087692582397646
+  vault totalAssets (USDC base units) 195712161
+  market id
+  0xa4ca27e4744c54696ee7a1a4021c43bd4a484dbda7bb9689655ae0bc51946720
+  asset approved true
+  market approved true
+  market paused false
+  market supply incl. interest (USDC base units) 39156162
+  market borrow incl. interest (USDC base units) 31328362
+F-57 fork rehearsal succeeded
