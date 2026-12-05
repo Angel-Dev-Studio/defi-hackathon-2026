@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { I18nProvider } from "@/app/(float402)/_components/i18n";
 
 export const metadata: Metadata = {
   title: "ProofVault | Policy-governed USDC vault",
@@ -6,5 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function ProofVaultLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return children;
+  return <I18nProvider>{children}</I18nProvider>;
 }

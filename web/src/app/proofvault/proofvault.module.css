@@ -153,3 +153,16 @@
   .addresses { grid-template-columns: repeat(2, 1fr); }
   .nav { display: none; }
 }
+
+/* F-28: language switch + narrow screens */
+.langSw { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 999px; flex: none; }
+.langSw button { appearance: none; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 11px; font-weight: 600; letter-spacing: .04em; padding: 4px 10px; border-radius: 999px; cursor: pointer; }
+.langSw button[aria-pressed="true"] { background: var(--accent); color: #062019; }
+.langSw button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (max-width: 700px) {
+  .shell { padding: 0 16px 48px; }
+  .topbar { flex-wrap: wrap; padding: 12px 0; }
+  .walletBox { flex-wrap: wrap; width: 100%; }
+  .walletBox .button { flex: 1 1 100%; white-space: normal; }
+  .chip { white-space: normal; }
+}
