@@ -244,7 +244,7 @@ Security model in one paragraph: no single key can move the company's money (two
 
 **Invariants** (random call sequences, `K2_Invariants.t.sol`): cash + vault covers encumbered, encumbered equals live receivables, spend never exceeds budgets, pool total assets equals its parts, pool share price never below par, no token created or lost, only passkeys change admin state.
 
-**Static analysis:** Slither on the Float402 contracts at the K-01 stage: no real high or medium finding (low and informational findings triaged). Not re-run after K-02…K-06.
+**Static analysis:** Slither on the Float402 contracts, re-run on 5 Dec at commit 2334f05: 0 high, 23 medium, 0 real after manual triage of every finding (zero-initialised accumulators and flags, ignored ERC-4626 return values where the next transfer reverts on shortfall, `== 0` sentinels, one exact division); low findings are owner-only configuration or events after external calls. Triage table: `plan/raporlar/F-22-slither.md`. Not an audit.
 
 **Known limits:** two vendors can see the same free money at the same moment (no on-chain reservation; exposure is bounded by each vendor's redeem threshold and the agent's buckets); an LP's share of open receivables cannot be withdrawn during a timelock delay (liquidity is cash only, terms up to 90 days); restrictive emergency changes to the pool also wait for the delay; the risk premium trusts the treasury's vendor statistics.
 
