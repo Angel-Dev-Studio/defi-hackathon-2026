@@ -59,6 +59,7 @@ export const en = {
   "land.openPanel": "Open the panel",
   "land.watch": "Watch the 2-minute video",
   "land.code": "Read the code",
+  "land.intro": "New to this? Float402 in 30 seconds",
   "land.stageLabel": "{company}'s agent card and its receipt, one line per paid API call",
   "land.yourAgent": "your agent",
   "land.aDay": "a day",
