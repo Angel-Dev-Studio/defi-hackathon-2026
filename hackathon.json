@@ -188,6 +188,7 @@
     "Upstream model API behind the two vendor proxies: a local stub returning a canned virtual try-on result (the x402 payment, limits, brake and settlement around it are real on Fuji)",
     "Maturity uses a demo term unit: on Fuji one term day is 60 seconds (30 term days = 30 minutes), set by the deployer and frozen after the first receivable; settlement and the automatic ERC-8004 settled feedback happen on Fuji (tx 0x32c561776786382322be0413d9d8fd302de7c0a9a7d01106caa8d175006b8be3)",
     "CEO and backup keys of the demo company are software P-256 test keys; only the CFO key is a real passkey",
+    "L1 order transaction 0x2887b7dc…89cb was passkey-signed against governor #2 (historical evidence); governor #3 0xD7EfC0763F70bC2472b591111238c7ed3E75234E is keyed to the CFO phone passkey and deployed, the CFO's own L1 order is not yet recorded; ICM delivery to C-Chain is not shown",
     "The L1 has no public block explorer; the L1 explorer link is a read-only viewer on our own site that reads the L1 RPC directly (it also shows a curl command to verify without our site)",
     "USDC is the hackathon test USDC (0x4B0a3494DfE605bEDD545c5c16e6282Ad79e562a), not Circle USDC",
     "The example company shown in the panel ('Drobe') is a demo label, not a customer",
