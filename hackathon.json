@@ -180,7 +180,7 @@
       "name": "Float402Treasury",
       "role": "Company treasury (demo company Drobe): per-agent limits, hourly spend gate and brake, receipts redeemed in batches, receivables, collateral rule; owned by the PasskeyApprover",
       "chainId": 43113,
-      "address": "0xcdd6Ce42dCFb5598080Bc8FA90054B78f985D1f0",
+      "address": "0xcdd6ce42dcfb5598080bc8fa90054b78f985d1f0",
       "deployTx": "0xb121940dc0c1655e4cbc6cb795906322a26698f50f7f1f64ff47f03e781cb258",
       "verified": false
     },
@@ -188,7 +188,7 @@
       "name": "Float402Receivables",
       "role": "ERC-721 receivables minted by the company treasury (created inside the treasury constructor)",
       "chainId": 43113,
-      "address": "0xD18c59187f41cB2464400cEf1a4B0DEf880771F4",
+      "address": "0xd18c59187f41cb2464400cef1a4b0def880771f4",
       "deployTx": "0xb121940dc0c1655e4cbc6cb795906322a26698f50f7f1f64ff47f03e781cb258",
       "verified": false
     },
@@ -196,7 +196,7 @@
       "name": "VendorTreasury",
       "role": "The pay-now vendor's own Float402 treasury: its API revenue lands here",
       "chainId": 43113,
-      "address": "0x108c9c993e21d7Bc7F8aBb78F0537E8A730bDCf3",
+      "address": "0x108c9c993e21d7bc7f8abb78f0537e8a730bdcf3",
       "deployTx": "0x48c5ea0192952fb29ba2adb7ecd432a6f56af80e2b1e08d395fd83795d0c94de",
       "verified": false
     },
@@ -204,7 +204,7 @@
       "name": "Float402ReceivablePool",
       "role": "ERC-4626 receivable pool: LPs fund advances on term-vendor receivables; owner is the TimelockController",
       "chainId": 43113,
-      "address": "0x5d18396d5233154D2f20E9D8EAE14E501ceD4601",
+      "address": "0x5d18396d5233154d2f20e9d8eae14e501ced4601",
       "deployTx": "0xf1f2b69286c347106da5362542a322da42357dc2e25bf5c7cab39c7ff4507a6a",
       "verified": false
     },
@@ -212,7 +212,7 @@
       "name": "PasskeyApprover",
       "role": "M-of-N WebAuthn (passkey) approver: owner of the company treasury, only proposer of the timelock",
       "chainId": 43113,
-      "address": "0xe6BF59A329CBE6A472Ab9434070D041D3C0098eF",
+      "address": "0xe6bf59a329cbe6a472ab9434070d041d3c0098ef",
       "deployTx": "0x1e0ec65f24b56d99750b5645bb168768dd19cfbed8f4a88b11960c1611e637de",
       "verified": false
     },
@@ -220,7 +220,7 @@
       "name": "Float402ControlReceiver",
       "role": "K-06 L1 control plane, C-Chain end: receives passkey-signed orders from our L1 over ICM (Teleporter) and can only TIGHTEN the treasury (brake an agent, lower limits, revoke one vendor permission, audit marker); owned by the PasskeyApprover",
       "chainId": 43113,
-      "address": "0xB3edB595aB6Ce1DBE587F91a57D5D2572D7E8e07",
+      "address": "0xb3edb595ab6ce1dbe587f91a57d5d2572d7e8e07",
       "deployTx": "0x445dac73267ddf9be893193192216c022fb6abfa5810671cc146a0eb5841c669",
       "verified": false
     },
@@ -228,7 +228,7 @@
       "name": "TimelockController",
       "role": "OpenZeppelin timelock that owns the pool (demo delay, no admin)",
       "chainId": 43113,
-      "address": "0x8AD2368fBEE67E9ABDA7e42AFb8aE5dfFF32B100",
+      "address": "0x8ad2368fbee67e9abda7e42afb8ae5dfff32b100",
       "deployTx": "0xbcf43cf88f0c338d1c171627597addae4b3d1c016cc012da951d4ddfe9603c11",
       "verified": false
     },
@@ -236,7 +236,7 @@
       "name": "PasskeyPolicyGovernor (Float402 control plane)",
       "role": "Our L1: passkey-signed tighten-only orders (freeze an agent, lower limits, revoke a vendor, audit marker) sent over ICM to the Float402ControlReceiver on C-Chain",
       "chainId": 161901,
-      "address": "0x1D7112843B0E48290b3F088005F620CB081048Dc",
+      "address": "0x1d7112843b0e48290b3f088005f620cb081048dc",
       "deployTx": "0xc6c10f953de7928034bd4bd01e35a9e26307624714e5c48c5d06acabb5f72119",
       "verified": false
     },
@@ -244,7 +244,7 @@
       "name": "PasskeyPolicyGovernor #3 (Float402 control plane, CFO passkey)",
       "role": "Our L1: the same governor keyed to the CFO's real browser passkey; the panel signs the freeze order with the passkey and a gasless relayer sends it (the governor verifies the WebAuthn signature on chain)",
       "chainId": 161901,
-      "address": "0xD7EfC0763F70bC2472b591111238c7ed3E75234E",
+      "address": "0xd7efc0763f70bc2472b591111238c7ed3e75234e",
       "deployTx": "0xfcb5426a19c7514201f5cb9068e48fafa3e83befd4af13e7c5c41f35eb5b5b2c",
       "verified": false
     }
