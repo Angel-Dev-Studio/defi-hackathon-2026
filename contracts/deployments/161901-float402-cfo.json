@@ -1,0 +1,19 @@
+{
+  "PasskeyPolicyGovernor": "0xD7EfC0763F70bC2472b591111238c7ed3E75234E",
+  "chainId": 161901,
+  "owner": "0xc3deEafb629d3c175dd0994685711549279d6ddC",
+  "peer": "0xB3edB595aB6Ce1DBE587F91a57D5D2572D7E8e07",
+  "peerChain": "0x7fc93d85c6d62c5b2ac0b519c87010ea5294012d1e407030d6acd0021cac10d5",
+  "qx": "0x82440dc83d6650104ff24c70b76186fb7aa3f90931d56a31a5ee771e040eed59",
+  "qy": "0x7ca8a402e3043c6c0654e20610d239e9daa59e1776f97444c403312df714576d",
+  "teleporter": "0x253b2784c75e510dD0fF1da844684a1aC0aa5fcf",
+  "role": "CFO passkey (browser), F-12",
+  "deployTx": "0xfcb5426a19c7514201f5cb9068e48fafa3e83befd4af13e7c5c41f35eb5b5b2c",
+  "deployBlock": 6,
+  "l1BlockchainId": "0xc15adb659a1a7b92fc9a159d4620865838807d588e11b22ad9aef8701d9b8723",
+  "cBlockchainId": "0x7fc93d85c6d62c5b2ac0b519c87010ea5294012d1e407030d6acd0021cac10d5",
+  "peerSetTx": "0x36694435f563939f9dd38ad18dc969e51c311b7ab49056af09597bf8f20239db",
+  "relayerAllowTx": "0x475a9ec940cb2b85528c0c742bde958c91b5f6947b994d7e9f1692b57ed4a75e",
+  "relayerFundTx": "0xe5d53f865b8ab83faf64892a52b6dd7329f81a79f223e7190221ab5071473615",
+  "relayer": "0x3161A5d6877a1d5C98Af4A8D3480b3e40f2b6c58"
+}

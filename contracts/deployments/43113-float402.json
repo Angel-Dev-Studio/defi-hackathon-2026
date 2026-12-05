@@ -510,15 +510,15 @@
     },
     {
       "what": "receiver.peer() == L1 governor",
-      "got": "0x0000000000000000000000000000000000000000",
-      "want": "0x1D7112843B0E48290b3F088005F620CB081048Dc",
-      "ok": false
+      "got": "0xD7EfC0763F70bC2472b591111238c7ed3E75234E",
+      "want": "0xD7EfC0763F70bC2472b591111238c7ed3E75234E",
+      "ok": true
     },
     {
       "what": "receiver.peerChainId() == L1 blockchainID",
-      "got": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "got": "0xc15adb659a1a7b92fc9a159d4620865838807d588e11b22ad9aef8701d9b8723",
       "want": "0xc15adb659a1a7b92fc9a159d4620865838807d588e11b22ad9aef8701d9b8723",
-      "ok": false
+      "ok": true
     },
     {
       "what": "treasury.protocol() == deployer",

@@ -177,6 +177,50 @@
       "chainId": 43113,
       "txHash": "0x06dc8f27f9587b62b6cac8be9f0b58bd4baa091544fdf99e3a0b2b940453b37a",
       "gasUsed": "562612"
+    },
+    {
+      "step": "add-cfo",
+      "what": "approver.execute(approver.addKey(CFO passkey)) (passkey approval 1/2)",
+      "chainId": 43113,
+      "txHash": "0x0016557dbb28f871afe8ed415eee4cf564012380679744a9f455331e11682f51",
+      "gasUsed": "104484"
+    },
+    {
+      "step": "add-cfo",
+      "what": "approver.execute(approver.addKey(CFO passkey)) (passkey approval 2/2)",
+      "chainId": 43113,
+      "txHash": "0x550aa388fe34e599cc54b60da8fa6a51697828976c8338844560b4481ea7fef0",
+      "gasUsed": "422908"
+    },
+    {
+      "step": "keeper",
+      "what": "keeper tx to treasury",
+      "chainId": 43113,
+      "txHash": "0x32c561776786382322be0413d9d8fd302de7c0a9a7d01106caa8d175006b8be3",
+      "gasUsed": "254626",
+      "note": "keeper --send"
+    },
+    {
+      "step": "keeper",
+      "what": "keeper tx to treasury",
+      "chainId": 43113,
+      "txHash": "0xc81562a2fb9cdab49003a6cc72f35c3be7f6498727d08d8450a3150be89cdcb6",
+      "gasUsed": "270943",
+      "note": "keeper --send"
+    },
+    {
+      "step": "wire-l1",
+      "what": "approver.execute(receiver.setPeer(L1, governor)) (passkey approval 1/2)",
+      "chainId": 43113,
+      "txHash": "0xad0d4c741ff7622371e4038e38d986e64d23af83d90363caaa3cb1295b0e3d04",
+      "gasUsed": "109081"
+    },
+    {
+      "step": "wire-l1",
+      "what": "approver.execute(receiver.setPeer(L1, governor)) (passkey approval 2/2)",
+      "chainId": 43113,
+      "txHash": "0xbef7e5bc84f5b6e5aeff8a4b31cfeb1ae676743e901f5f63ddb279c7450a801f",
+      "gasUsed": "404005"
     }
   ]
 }
