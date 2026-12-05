@@ -1,1 +1,35 @@
-{"chainId": 43113, "deployBlock": null, "Float402Treasury": null, "Float402ReceivablePool": null, "VendorTreasury": null, "Float402ControlReceiver": null, "l1": {"chainId": 161901, "name": null, "governor": null, "orderTx": null, "orderTxUrl": null, "deliveryTx": null}, "agents": [], "vendors": [], "receiptFeedUrl": null}
+{
+  "chainId": 43113,
+  "deployBlock": 62121996,
+  "Float402Treasury": "0x4ED6F42198017Efe13ba0834E09F74B09ad16C31",
+  "Float402ReceivablePool": "0x339c5812d248B3f2c2a301b77c8369F180116178",
+  "VendorTreasury": "0x3C64e7a2F097F08D5E8be4531C44aCDC1AD44018",
+  "agents": [
+    {
+      "address": "0xEa0Ce5397744B26f3c773496eBb087D8674437e6",
+      "label": "Drobe try-on agent"
+    }
+  ],
+  "vendors": [
+    {
+      "address": "0x3C64e7a2F097F08D5E8be4531C44aCDC1AD44018",
+      "label": "Pay-now vendor",
+      "pricePerCall": "5000"
+    },
+    {
+      "address": "0x0FdcA33ff218731BdC38bc9B4951AdB19d9b1508",
+      "label": "Term vendor",
+      "pricePerCall": "5000"
+    }
+  ],
+  "receiptFeedUrl": null,
+  "Float402ControlReceiver": "0x424c98c3319f5372291298fa288cAE2B398AE953",
+  "l1": {
+    "chainId": 161901,
+    "name": "ProofVault Policy",
+    "governor": "0x1D7112843B0E48290b3F088005F620CB081048Dc",
+    "orderTx": "0x2887b7dc6bca51abe2fcb783907609daea3edf035840dc7909d41f47739789cb",
+    "orderTxUrl": null,
+    "deliveryTx": null
+  }
+}
