@@ -237,7 +237,7 @@
 .q-q.q-tr{right:.5rem;top:.4rem;text-align:right}
 .q-q.q-bl{left:.5rem;bottom:.4rem}
 .q-q.q-br{right:.5rem;bottom:.4rem;text-align:right}
-.q-pt{--ic:2.4rem;position:absolute;z-index:1;display:flex;flex-direction:column;align-items:center;gap:.12rem;text-align:center;white-space:nowrap;transform:translate(-50%,calc(var(--ic) / -2))}
+.q-pt{--ic:2.4rem;position:absolute;z-index:1;display:flex;flex-direction:column;align-items:center;gap:0;text-align:center;white-space:nowrap;transform:translate(-50%,calc(var(--ic) / -2))}
 .q-pt.flip{flex-direction:column-reverse;transform:translate(-50%,calc(-100% + var(--ic) / 2))}
 .q-ic{display:inline-flex;align-items:center;justify-content:center;width:var(--ic);height:var(--ic);border-radius:50%;background:var(--ink-2);color:#fff;font-family:var(--display);font-weight:800;font-size:.82rem;letter-spacing:-.02em;box-shadow:0 0 0 3px var(--surface)}
 .q-pt[data-id="coinbase"] .q-ic{background:#1E4A63}
@@ -245,7 +245,7 @@
 .q-pt[data-id="nevermined"] .q-ic{background:#56707C}
 .q-pt[data-id="t54"] .q-ic{background:#2B5A55}
 .q-pt[data-id="morpho"] .q-ic{background:#4E5F7A}
-.q-name,.q-score{padding:0 .25rem;border-radius:4px;background:var(--surface);line-height:1.15}
+.q-name,.q-score{padding:.08rem .25rem;border-radius:4px;background:var(--surface);line-height:1.15}
 .q-name{font-size:.9rem;font-weight:800;color:var(--ink)}
 .q-score{font-size:.72rem;color:var(--muted)}
 .q-pt.self{--ic:3.3rem;z-index:2}
@@ -893,6 +893,28 @@
   .icm span{white-space:normal;right:0}
   .av-num .hero-n{font-size:min(4.6rem,17vw)}
   .stamp-x{bottom:auto;top:-1.4rem;left:auto;right:-.4rem}
+}
+
+/* F-24: hero card and receipt on phones. The receipt narrows so the card name stays left of it, and the 402 stamp
+   moves up onto the receipt slot at every width so it no longer covers the route line (site-test finding, 390 px). */
+.hero-stamp{top:-3.9rem}
+@media (max-height:820px) and (min-width:981px){
+  .hero-stamp{width:4.4rem;height:4.4rem;top:-3.6rem;font-size:.68rem}
+  .hero-stamp b{font-size:1.2rem}
+}
+@media (max-width:980px){
+  .stage{margin-top:2.2rem}
+  .hero-stamp{top:-3.8rem}
+}
+@media (max-width:600px){
+  .stage{height:21.5rem}
+  .stage .card-obj{width:58%;top:18%}
+  .stage .card-obj .name{font-size:min(1.15rem,4.1vw)}
+  .hero-rc{width:46%;right:.3rem}
+  .hero-rc .paper{padding:1rem .85rem 1.5rem}
+  .hero-rc .rc-total{font-size:1.75rem}
+  .hero-stamp{width:4.1rem;height:4.1rem;top:-3.6rem;right:-.1rem;font-size:.66rem}
+  .hero-stamp b{font-size:1.15rem}
 }
 
 /* =========================================================
