@@ -1,0 +1,4 @@
+eth-infinitism/account-abstraction v0.7.0 (EntryPoint v0.7), vendored unmodified for card F-37.
+Source: https://codeload.github.com/eth-infinitism/account-abstraction/tar.gz/refs/tags/v0.7.0
+Tarball sha256: 1b18684fb632f271eb5d1e77ae44e27cf62a1e9fcb2d6a2b0289c1312619d776
+Copied: contracts/core, contracts/interfaces, contracts/utils, contracts/package.json, LICENSE (GPL-3.0). Nothing edited.
