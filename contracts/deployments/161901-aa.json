@@ -1,0 +1,45 @@
+{
+  "entryPoint": {
+    "address": "0x91fe9d67045abed0d9de8f999c1128e09bfe3fbd",
+    "deployTx": "0x5bea39d02a6f34dcffe97ded28be4ccd0a2130da85b45bba823e3e51784dc206",
+    "block": 13,
+    "gasUsed": 3254341,
+    "version": "eth-infinitism account-abstraction v0.7.0, unmodified",
+    "canonical": "0x0000000071727De22E5E9d8BAf0edAc6f37da032",
+    "note": "not at the canonical address: no Arachnid CREATE2 deployer on the L1"
+  },
+  "chainId": 161901,
+  "card": "F-37",
+  "deployer": "0xc3deEafb629d3c175dd0994685711549279d6ddC",
+  "bundler": "0x3161A5d6877a1d5C98Af4A8D3480b3e40f2b6c58",
+  "policyNoteLog": {
+    "address": "0x66d8f786d876dd7924cbf6b766aa41924da48061",
+    "deployTx": "0x45b9495f9b31bffcb3548e953845f73ab1c115d4e78c437d4a03e55daac8f4b9",
+    "block": 14,
+    "gasUsed": 239872
+  },
+  "account": {
+    "address": "0xce3af65cce2014c7dc94b0a2e0e0d317aace8f23",
+    "deployTx": "0x6ff78870f3f2966d727bd17a234f52c0d5225cd9d07007f875110ee8d5465e14",
+    "block": 15,
+    "gasUsed": 1249832,
+    "qx": "0x3de9923d9d8ab0d1e9e52a8a1886184438b0a3bab8829c940a46068d1436cd4d",
+    "qy": "0x7e198c947b1b9ade70e0b631c4baf62e366e980f7072cf87292ddea1d2dcc5e9",
+    "keyKind": "software P-256 key (WebAuthn-shaped assertions), not a phone passkey"
+  },
+  "paymaster": {
+    "address": "0xe9a00df8f5dc957a74b63d03dce9f6a3658177c1",
+    "deployTx": "0x6c7dd04948f2957d980026743fe0d82e7e7c69c626f0af6f820ef270a5bdba54",
+    "block": 16,
+    "gasUsed": 656710,
+    "sponsoredAccount": "0xce3af65cce2014c7dc94b0a2e0e0d317aace8f23",
+    "maxCostPerOp": "10000000000000000"
+  },
+  "paymasterDeposits": [
+    {
+      "tx": "0xee234c5c3a8445a53c78d3cb856cf7b478cffed039c7aec2ea2e140979f1ee91",
+      "block": 17,
+      "value": "50000000000000000"
+    }
+  ]
+}

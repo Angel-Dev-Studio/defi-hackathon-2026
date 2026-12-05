@@ -16,11 +16,12 @@
 //
 // Usage (dry run is the default and sends nothing):
 //   AA_P256_KEY=<decimal scalar> node scripts/l1-aa-demo.mjs --env-dir <dir with .env + .env.float402> [--go]
-//       [--rpc <url>] [--state <json>] [--note "<text>"]
+//       [--rpc <url>] [--state <json>] [--note "<text>"] [--deploy-only]
 //   dry run: read-only checks, predicted addresses, deploy gas estimates; once deployed it also builds and signs the
 //            userOp and simulates handleOps with eth_call (no transaction).
 //   --go:    deploys what is missing (deployer key), tops up the paymaster deposit, then bundles ONE userOp (relayer key).
 //            Re-running with --go after a complete deploy sends one more userOp (the next account nonce).
+//   --deploy-only: stop after the deploys and the paymaster deposit (no userOp).
 //   --rpc:   default the L1 RPC; a 127.0.0.1 RPC (e.g. `anvil --fork-url <L1 RPC>`) is a rehearsal and needs --state.
 // Secrets: PRIVATE_KEY (deployer) from <env-dir>/.env, L1_RELAYER_PRIVATE_KEY from <env-dir>/.env.float402,
 // AA_P256_KEY (the demo account's software P-256 key) from the environment. None is ever printed or written.
@@ -279,6 +280,11 @@ async function main() {
       save();
       say(`  paymaster deposit +${formatEther(value)} PVLT · tx ${hash}`);
     }
+  }
+
+  if (flag("--deploy-only")) {
+    say("\n--deploy-only: stopping before the userOp.");
+    return;
   }
 
   // ---------------------------------------------------------------- build and sign the userOp
