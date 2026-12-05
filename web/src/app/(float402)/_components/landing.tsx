@@ -8,6 +8,7 @@ import { usdc } from "@/lib/float402/format";
 import { COMPANY, REPO_URL, VIDEO_URL } from "@/lib/float402/site";
 import { readNote, useF402 } from "./data";
 import { LangToggle, useI18n } from "./i18n";
+import { Positioning } from "./positioning";
 import { MockBadge } from "./shell";
 import { c, Ext, Mark, Roll, utcTime } from "./ui";
 
@@ -115,6 +116,8 @@ export function Landing() {
           </div>
         </div>
       </div>
+
+      <Positioning />
 
       <footer className={c("foot")}>
         <p>{t("land.footer", { company: COMPANY })}</p>

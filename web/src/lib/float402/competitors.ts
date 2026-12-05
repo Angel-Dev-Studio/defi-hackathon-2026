@@ -160,18 +160,19 @@ export const COMPETITORS: readonly Position[] = [
     y: 1,
     reason: {
       y: {
-        en: "Trustline guardrails: agents submit transactions to t54's risk engine for a real-time decision before execution.",
-        tr: "Trustline korumaları: ajanlar işlemleri yürütmeden önce gerçek zamanlı karar için t54'ün risk motoruna gönderir.",
+        en: "Trustline's risk engine allows, reviews or denies each agent action before execution; Claw Credit settles custodially. No on-chain limit described.",
+        tr: "Trustline'ın risk motoru her ajan işlemine yürütmeden önce izin verir, incelemeye alır ya da reddeder; Claw Credit emanetçi olarak öder. Zincirde limit anlatılmıyor.",
       },
       x: {
-        en: "Claw Credit gives agents a credit line underwritten by t54's risk engine. No yield on collateral or early vendor pay seen.",
-        tr: "Claw Credit, ajanlara t54'ün risk motorunun değerlendirdiği bir kredi limiti verir. Teminat getirisi ya da satıcıya erken ödeme görülmedi.",
+        en: "Claw Credit gives agents a credit line from behaviour and repayment history, so x402 calls need no prefunding. No yield or early vendor pay seen.",
+        tr: "Claw Credit, ajanlara davranış ve geri ödeme geçmişine göre kredi limiti verir; x402 çağrıları için önceden para yatırmak gerekmez. Getiri ya da satıcıya erken ödeme görülmedi.",
       },
     },
     sources: [
+      { url: "https://docs.t54.ai/docs/products/claw-credit", quote: "Claw Credit gives OpenClaw agents controlled credit access for x402 services, powered by Trustline underwriting." },
+      { url: "https://docs.t54.ai/docs/trustline/risk-engine", quote: "Trustline then determines whether the action should be allowed, reviewed, denied, or recorded for future underwriting." },
       { url: "https://t54.ai/docs/trustline/overview", quote: "a risk and underwriting engine that evaluates agent-mediated financial actions before they become irreversible outcomes" },
       { url: "https://claw.credit", quote: "Your agent earns its first agent-native credit line." },
-      { url: "https://t54.ai", quote: "Underwritten by t54's agent-native risk engine." },
     ],
     checked: CHECKED,
     verified: true,
