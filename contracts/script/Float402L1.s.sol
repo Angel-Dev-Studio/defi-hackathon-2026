@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import {Script, console2} from "forge-std/Script.sol";
 import {Base64} from "@openzeppelin/contracts/utils/Base64.sol";
+import {P256} from "@openzeppelin/contracts/utils/cryptography/P256.sol";
 import {PasskeyPolicyGovernor} from "../src/proofvault/l2/PasskeyPolicyGovernor.sol";
 
 /// @notice F-08b / K-06: the L1 half of the Float402 control plane, on our permissioned L1 (chain 161901).
@@ -23,6 +24,7 @@ import {PasskeyPolicyGovernor} from "../src/proofvault/l2/PasskeyPolicyGovernor.
 ///         Usage (from contracts/):
 ///           forge script script/Float402L1.s.sol --sig "deployGovernor()" --rpc-url <L1 rpc> --broadcast
 ///           forge script script/Float402L1.s.sol --sig "freezeCalldata()" --rpc-url <L1 rpc>      (NO --broadcast: it sends nothing)
+///           forge script script/Float402L1.s.sol --sig "deployCfoGovernor()" --rpc-url <L1 rpc> --broadcast   (F-12, CFO passkey)
 ///         Why the order is not broadcast by forge: `submit` calls TeleporterMessenger.sendCrossChainMessage, which calls the
 ///         Avalanche Warp precompile 0x0200…0005. Foundry's EVM (revm) has no such precompile, so forge's LOCAL execution of
 ///         `submit` always reverts (measured on 5 Dec: StackUnderflow inside sendWarpMessage). freezeCalldata() therefore only
@@ -47,6 +49,29 @@ contract Float402L1 is Script {
     }
 
     function deployGovernor() external {
+        (bytes32 qx, bytes32 qy) = _publicKey();
+        _deployGovernor(qx, qy, _l1Path());
+    }
+
+    /// @notice F-12: governor #3, keyed to the CFO's REAL browser passkey (L1_PASSKEY_QX / L1_PASSKEY_QY, the public key from
+    ///         /panel/passkey), so the panel can sign the L1 freeze order with the passkey itself (no software key, no CLI
+    ///         signature). Same contract and peer (the Float402ControlReceiver) as governor #2; written to
+    ///         deployments/<chainId>-float402-cfo.json, so governor #2's file and governor #1 stay untouched. The key is an
+    ///         immutable of PasskeyPolicyGovernor, hence a new contract instead of a key rotation.
+    ///         scripts/f402-fuji-run.mjs l1-cfo runs this, then allow-lists the L1 relayer and re-points the receiver.
+    function deployCfoGovernor() external {
+        require(vm.envExists("L1_PASSKEY_QX") && vm.envExists("L1_PASSKEY_QY"), "L1_PASSKEY_QX / L1_PASSKEY_QY (CFO passkey) required");
+        bytes32 qx = vm.envBytes32("L1_PASSKEY_QX");
+        bytes32 qy = vm.envBytes32("L1_PASSKEY_QY");
+        require(P256.isValidPublicKey(qx, qy), "CFO passkey: not a valid P-256 public key");
+        if (vm.envExists("PASSKEY_TEST_KEY")) {
+            (uint256 sx,) = vm.publicKeyP256(vm.envUint("PASSKEY_TEST_KEY"));
+            require(bytes32(sx) != qx, "that is the software test key, not the CFO passkey");
+        }
+        _deployGovernor(qx, qy, string.concat("./deployments/", vm.toString(block.chainid), "-float402-cfo.json"));
+    }
+
+    function _deployGovernor(bytes32 qx, bytes32 qy, string memory outPath) internal {
         _expectL1();
         string memory cPath = vm.envOr("FLOAT402_DEPLOYMENT", string("./deployments/43113-float402.json"));
         address receiver = vm.parseJsonAddress(vm.readFile(cPath), ".Float402ControlReceiver");
@@ -54,7 +79,6 @@ contract Float402L1 is Script {
         require(cId != bytes32(0) && receiver != address(0), "C_BLOCKCHAIN_ID / receiver");
         address teleporter = vm.envOr("TELEPORTER_ADDRESS", TELEPORTER);
         require(teleporter.code.length > 0, "no TeleporterMessenger on this L1");
-        (bytes32 qx, bytes32 qy) = _publicKey();
         uint256 pk = vm.envUint("DEPLOYER_PRIVATE_KEY");
         address me = vm.addr(pk);
 
@@ -76,7 +100,7 @@ contract Float402L1 is Script {
         vm.serializeBytes32(k, "qx", qx);
         vm.serializeBytes32(k, "qy", qy);
         vm.serializeBytes32(k, "peerChain", cId);
-        vm.writeJson(vm.serializeAddress(k, "peer", receiver), _l1Path());
+        vm.writeJson(vm.serializeAddress(k, "peer", receiver), outPath);
     }
 
     /// @notice The demo L1 transaction, PREPARED (not sent): a passkey-signed "freeze agent X" order to the C-Chain receiver.
