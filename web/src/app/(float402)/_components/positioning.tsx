@@ -38,8 +38,10 @@ function Marker({ p, left, top, flip }: { p: Position; left: number; top: number
   );
 }
 
-export function Positioning() {
-  const { t, lang } = useI18n();
+/** The quadrant itself (axes, corner titles, one marker per product), shared by the home page and the /pitch deck (F-39).
+ *  `plot` overrides the plot row height (the deck fits it into one 720 px slide). */
+export function Quadrant({ labelledBy, plot }: { labelledBy: string; plot?: string }) {
+  const { t } = useI18n();
   const ordered = ROWS.flatMap((y) => [...AXIS_LEVELS].reverse().flatMap((x) => inCell(x, y)));
   const placed = ROWS.flatMap((y) => AXIS_LEVELS.flatMap((x) => {
     const cell = inCell(x, y);
@@ -49,6 +51,34 @@ export function Positioning() {
   const aria = t("pos.chart", {
     list: ordered.map((p) => t(p.verified ? "pos.item" : "pos.itemUnverified", { name: p.name, y: t(Y_KEY[p.y]), x: t(X_KEY[p.x]) })).join("; "),
   });
+  return (
+    <div className={c("q-scroll")} tabIndex={0} role="region" aria-labelledby={labelledBy}>
+      <div className={c("q-grid")} style={plot ? { gridTemplateRows: `auto ${plot} auto auto` } : undefined}>
+        <span className={c("q-end", "q-up")} aria-hidden="true">▲ {t("pos.endUp")}</span>
+        <span className={c("q-end", "q-left")} aria-hidden="true">◀ {t("pos.endLeft")}</span>
+        <div className={c("q-plot")} role="img" aria-label={aria}>
+          <span className={c("q-tint")} aria-hidden="true" />
+          <i className={c("q-ax", "q-ax-x")} aria-hidden="true" />
+          <i className={c("q-ax", "q-ax-y")} aria-hidden="true" />
+          <span className={c("q-q", "q-tl")} aria-hidden="true">{t("pos.qTL")}</span>
+          <span className={c("q-q", "q-tr")} aria-hidden="true">{t("pos.qTR")}</span>
+          <span className={c("q-q", "q-bl")} aria-hidden="true">{t("pos.qBL")}</span>
+          <span className={c("q-q", "q-br")} aria-hidden="true">{t("pos.qBR")}</span>
+          {placed.map(({ id, left, top, p, flip }) => <Marker key={id} p={p} left={left} top={top} flip={flip} />)}
+        </div>
+        <span className={c("q-end", "q-right")} aria-hidden="true">{t("pos.endRight")} ▶</span>
+        <span className={c("q-end", "q-down")} aria-hidden="true">▼ {t("pos.endDown")}</span>
+        <div className={c("q-ticks")} aria-hidden="true">
+          {AXIS_LEVELS.map((x) => <span key={x}><b>{x}</b> {t(X_KEY[x])}</span>)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function Positioning() {
+  const { t, lang } = useI18n();
+  const ordered = ROWS.flatMap((y) => [...AXIS_LEVELS].reverse().flatMap((x) => inCell(x, y)));
   const hollow = COMPETITORS.some((p) => !p.verified);
   // F-29: every row starts closed (native <details>, works without JS); the button drives them all.
   const [open, setOpen] = useState<Record<string, boolean>>({});
@@ -67,27 +97,7 @@ export function Positioning() {
         </div>
 
         <p className={c("q-swipe")} aria-hidden="true">{t("pos.swipe")} →</p>
-        <div className={c("q-scroll")} tabIndex={0} role="region" aria-labelledby="pos-title">
-          <div className={c("q-grid")}>
-            <span className={c("q-end", "q-up")} aria-hidden="true">▲ {t("pos.endUp")}</span>
-            <span className={c("q-end", "q-left")} aria-hidden="true">◀ {t("pos.endLeft")}</span>
-            <div className={c("q-plot")} role="img" aria-label={aria}>
-              <span className={c("q-tint")} aria-hidden="true" />
-              <i className={c("q-ax", "q-ax-x")} aria-hidden="true" />
-              <i className={c("q-ax", "q-ax-y")} aria-hidden="true" />
-              <span className={c("q-q", "q-tl")} aria-hidden="true">{t("pos.qTL")}</span>
-              <span className={c("q-q", "q-tr")} aria-hidden="true">{t("pos.qTR")}</span>
-              <span className={c("q-q", "q-bl")} aria-hidden="true">{t("pos.qBL")}</span>
-              <span className={c("q-q", "q-br")} aria-hidden="true">{t("pos.qBR")}</span>
-              {placed.map(({ id, left, top, p, flip }) => <Marker key={id} p={p} left={left} top={top} flip={flip} />)}
-            </div>
-            <span className={c("q-end", "q-right")} aria-hidden="true">{t("pos.endRight")} ▶</span>
-            <span className={c("q-end", "q-down")} aria-hidden="true">▼ {t("pos.endDown")}</span>
-            <div className={c("q-ticks")} aria-hidden="true">
-              {AXIS_LEVELS.map((x) => <span key={x}><b>{x}</b> {t(X_KEY[x])}</span>)}
-            </div>
-          </div>
-        </div>
+        <Quadrant labelledBy="pos-title" />
 
         <figcaption className={c("q-foot")}>
           {t("pos.levels")} {t("pos.foot")}
