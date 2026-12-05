@@ -166,7 +166,18 @@ test("l1State: deployment.json's order link wins over the site.ts constant, whic
   assert.equal(cleanTx(null), null);
 });
 
-test("deployment.json carries the F-10 keys, all null before the deploy (the web treats a missing key as null too)", () => {
-  assert.equal(deployment.Float402ControlReceiver, null);
-  assert.deepEqual(deployment.l1, { chainId: 161901, name: null, governor: null, orderTx: null, orderTxUrl: null, deliveryTx: null });
+test("deployment.json carries the F-10 keys with null-or-valid values (pre- and post-deploy)", () => {
+  const nullOr = (v: unknown, ok: (x: string) => boolean) => v === null || (typeof v === "string" && ok(v));
+  const addr = (x: string) => /^0x[0-9a-fA-F]{40}$/.test(x);
+  const hash = (x: string) => /^0x[0-9a-fA-F]{64}$/.test(x);
+  assert.ok("Float402ControlReceiver" in deployment);
+  assert.ok(nullOr(deployment.Float402ControlReceiver, addr));
+  const l1 = deployment.l1 as Record<string, unknown>;
+  assert.deepEqual(Object.keys(l1).sort(), ["chainId", "deliveryTx", "governor", "name", "orderTx", "orderTxUrl"]);
+  assert.equal(l1.chainId, 161901);
+  assert.ok(nullOr(l1.governor, addr));
+  assert.ok(nullOr(l1.orderTx, hash));
+  assert.ok(nullOr(l1.deliveryTx, hash));
+  assert.ok(nullOr(l1.orderTxUrl, (x) => /^https?:\/\/\S+$/.test(x)));
+  assert.ok(nullOr(l1.name, (x) => x.length > 0));
 });

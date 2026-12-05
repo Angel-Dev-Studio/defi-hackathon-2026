@@ -96,6 +96,7 @@ export function PanelShell({ children }: { children: ReactNode }) {
         <nav aria-label="Links">
           <Ext className={c("btn", "btn-line", "btn-sm")} href={REPO_URL}>GitHub</Ext>
           <Link className={c("btn", "btn-line", "btn-sm")} href="/proofvault">ProofVault</Link>
+          <Link className={c("btn", "btn-line", "btn-sm")} href="/l1">L1 viewer</Link>
         </nav>
       </footer>
     </>
