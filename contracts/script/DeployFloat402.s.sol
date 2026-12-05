@@ -17,6 +17,7 @@ import {IPasskeyApprover} from "../src/float402/IPasskeyApprover.sol";
 import {MockERC20} from "../test/proofvault/mocks/MockTokens.sol";
 import {TestVault} from "../test/float402/mocks/Float402Mocks.sol";
 import {MockReputation} from "../test/float402/mocks/ReputationMocks.sol";
+import {LocalIdentityRegistry} from "./F402RehearsalMocks.sol";
 
 /// @notice F-08: deploys and wires the whole Float402 demo on any chain (31337 local anvil rehearsal, 43113 Fuji).
 ///         Follows the K-03/K-04 recipe exactly (K5_Timelock.t.sol::setUp): approver 1-of-1 -> keys -> operational selectors ->
@@ -98,6 +99,7 @@ contract DeployFloat402 is Script {
 
     struct Params {
         bool local;
+        bool localIcm;
         uint256 deployerKey;
         address deployer;
         address keeper;
@@ -136,6 +138,7 @@ contract DeployFloat402 is Script {
         address usdc;
         address vault;
         address registry;
+        address identityRegistry;
         Float402Treasury treasury;
         Float402Treasury vendorTreasury;
         Float402ReceivablePool pool;
@@ -157,12 +160,18 @@ contract DeployFloat402 is Script {
         o.usdc = q.usdc;
         o.vault = q.vault;
         o.registry = q.registry;
-        if (q.local) {
+        if (q.local || q.localIcm) {
             MockERC20 m = new MockERC20("USD Coin (local mock)", "USDC", 6);
             m.mint(q.deployer, 10_000e6);
             o.usdc = address(m);
             o.vault = address(new TestVault(IERC20(address(m))));
             o.registry = address(new MockReputation());
+            if (q.localIcm) {
+                LocalIdentityRegistry identity = new LocalIdentityRegistry();
+                o.identityRegistry = address(identity);
+                q.vendorAgentId = identity.register("Float402 local ICM demo vendor");
+                q.vendorAgentIdSet = true;
+            }
         }
 
         // -- 0. contracts, owned by the deployer for now
@@ -247,6 +256,8 @@ contract DeployFloat402 is Script {
 
     function _params() internal view returns (Params memory q) {
         q.local = block.chainid == 31337;
+        q.localIcm = vm.envExists("F402_LOCAL_DEPLOYMENT_DIR");
+        if (q.localIcm) require(block.chainid == 1337, "local ICM requires C-Chain 1337");
         bool placeholders = q.local || vm.envOr("ALLOW_PLACEHOLDER_KEYS", false);
         q.deployerKey = q.local ? vm.deriveKey(DEV_WORDS, 0) : vm.envUint("DEPLOYER_PRIVATE_KEY");
         q.deployer = vm.addr(q.deployerKey);
@@ -260,7 +271,7 @@ contract DeployFloat402 is Script {
         q.teleporter = vm.envOr("TELEPORTER_ADDRESS", TELEPORTER);
         require(q.teleporter != address(0), "TELEPORTER_ADDRESS");
 
-        if (!q.local) {
+        if (!q.local && !q.localIcm) {
             q.usdc = vm.envOr("USDC_ADDRESS", FUJI_USDC);
             q.vault = vm.envOr("PROOFVAULT_ADDRESS", _recordedProofVault());
             q.registry = vm.envOr("REPUTATION_REGISTRY", FUJI_ERC8004_REPUTATION);
@@ -268,7 +279,7 @@ contract DeployFloat402 is Script {
         }
         q.vendorAgentIdSet = vm.envExists("VENDOR_AGENT_ID");
         q.vendorAgentId = vm.envOr("VENDOR_AGENT_ID", uint256(1));
-        if (!q.local && !q.vendorAgentIdSet) {
+        if (!q.local && !q.localIcm && !q.vendorAgentIdSet) {
             console2.log("WARNING: VENDOR_AGENT_ID not set: ratings would land on ERC-8004 agent 1, which is NOT ours");
         }
         q.delay = vm.envOr("TIMELOCK_DELAY", uint256(120));
@@ -297,7 +308,7 @@ contract DeployFloat402 is Script {
         require(termDays >= 1 && termDays <= 365, "TERM_DAYS: 1 .. 365");
         q.termDays = uint32(termDays);
         // F-25: PRICE_FEED_ADDRESS (default: the Fuji Chainlink USDC/USD feed; local: none; 0x0 = no gate)
-        q.priceFeed = vm.envOr("PRICE_FEED_ADDRESS", q.local ? address(0) : FUJI_USDC_USD_FEED);
+        q.priceFeed = vm.envOr("PRICE_FEED_ADDRESS", q.local || q.localIcm ? address(0) : FUJI_USDC_USD_FEED);
         q.gateDeviationBps = uint16(vm.envOr("PRICE_GATE_DEVIATION_BPS", uint256(PRICE_GATE_DEVIATION_BPS)));
         q.gateStaleness = uint32(vm.envOr("PRICE_GATE_STALENESS", uint256(PRICE_GATE_STALENESS)));
         q.feeRecipient = vm.envOr("FEE_RECIPIENT", q.deployer);
@@ -413,9 +424,10 @@ contract DeployFloat402 is Script {
         vm.serializeUint(k, "chainId", block.chainid);
         vm.serializeAddress(k, "deployer", q.deployer);
         vm.serializeAddress(k, "USDC", o.usdc);
-        vm.serializeBool(k, "usdcIsMock", q.local);
+        vm.serializeBool(k, "usdcIsMock", q.local || q.localIcm);
         vm.serializeAddress(k, "ProofVault", o.vault);
-        vm.serializeBool(k, "proofVaultIsMock", q.local);
+        vm.serializeBool(k, "proofVaultIsMock", q.local || q.localIcm);
+        if (q.localIcm) vm.serializeAddress(k, "IdentityRegistry", o.identityRegistry);
         vm.serializeAddress(k, "ReputationRegistry", o.registry);
         vm.serializeAddress(k, "Float402Treasury", address(o.treasury));
         vm.serializeAddress(k, "Float402Receivables", o.treasury.receivables());
@@ -454,7 +466,8 @@ contract DeployFloat402 is Script {
         vm.serializeBytes32(k, "setupKeyX", _x(q.setupKey));
         vm.serializeBytes32(k, "setupKeyY", _y(q.setupKey));
         string memory json = vm.serializeBool(k, "placeholderKeys", q.local || vm.envOr("ALLOW_PLACEHOLDER_KEYS", false));
-        vm.writeJson(json, string.concat("./deployments/", vm.toString(block.chainid), "-float402.json"));
+        string memory dir = vm.envOr("F402_LOCAL_DEPLOYMENT_DIR", string("./deployments"));
+        vm.writeJson(json, string.concat(dir, "/", vm.toString(block.chainid), "-float402.json"));
     }
 
     // ------------------------------------------------------------------ passkey helpers (the same assertion shape a browser produces)
