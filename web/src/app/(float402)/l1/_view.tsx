@@ -18,7 +18,7 @@ export function L1Page({ title, children }: { title: ReactNode; children: ReactN
       <header className={s.bar}>
         <Link className={s.brand} href="/" aria-label="Float402"><Mark />Float402</Link>
         <div className={s.org}><b>{L1_NAME}</b><span><Tr k="l1.sub" p={{ chain: L1_CHAIN_ID }} /></span></div>
-        <nav className={s.tabs} aria-label="Links">
+        <nav className={s.tabs} aria-label={L1_NAME}>
           <Link href="/l1"><Tr k="l1.overview" /></Link>
           <Link href="/panel"><Tr k="l1.panel" /></Link>
         </nav>

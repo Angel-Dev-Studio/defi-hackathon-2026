@@ -1,6 +1,8 @@
 // F-42: what a screen may say before the client has read the chain. The server render (and the first client paint) has no
 // data mode and no snapshot yet, so it must never claim "Not deployed yet" for something the deployment config names.
-export const LOADING_NOTE = "Loading on-chain data…";
+import { DEFAULT_LANG, translate, type Lang } from "../i18n/index.ts";
+
+export const LOADING_NOTE = translate(DEFAULT_LANG, "common.loadingChain");
 
 export type ReadStateInput = {
   mode: "live" | "mock" | null;
@@ -10,12 +12,12 @@ export type ReadStateInput = {
 };
 
 /** One line for a live read state, or null when there is nothing to say (mock, or data is there). */
-export function readNoteFor({ mode, deployed, snapStatus }: ReadStateInput): string | null {
+export function readNoteFor({ mode, deployed, snapStatus }: ReadStateInput, lang: Lang = DEFAULT_LANG): string | null {
   if (mode === "mock") return null;
-  if (!deployed) return "Not deployed yet";
-  if (mode === null) return LOADING_NOTE;
-  if (snapStatus === "error") return "Read unavailable · retrying";
-  if (snapStatus !== "success") return "Reading Fuji…";
+  if (!deployed) return translate(lang, "common.notDeployed");
+  if (mode === null) return translate(lang, "common.loadingChain");
+  if (snapStatus === "error") return translate(lang, "common.readUnavailable");
+  if (snapStatus !== "success") return translate(lang, "common.readingFuji");
   return null;
 }
 

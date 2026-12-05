@@ -18,7 +18,7 @@ import { relaySend, relayStatus, useRelayStatus, type RelayKind, type RelayRespo
 import { KEY_LABELS } from "@/lib/float402/site";
 import { send, txError } from "@/lib/float402/tx";
 import { translate, type PluralBase, type TKey, type TParams } from "@/lib/i18n";
-import { useI18n } from "./i18n";
+import { entityLabel, useI18n } from "./i18n";
 import { c, CheckIcon, FingerprintPaths, KeyIcon, Tx } from "./ui";
 
 type T = (key: TKey | PluralBase, params?: TParams) => string;
@@ -115,7 +115,10 @@ export function describeAction(target: Address, data: Hex, snap: Snapshot, t: T 
   try {
     if (target.toLowerCase() !== snap.treasury.address.toLowerCase()) return { title: t("act.call", { to: `${target.slice(0, 8)}…` }), sub: t("act.other") };
     const d = decodeFunctionData({ abi: treasuryAbi as Abi, data });
-    const name = (a: unknown) => snap.agents.find((x) => x.address.toLowerCase() === String(a).toLowerCase())?.label ?? String(a).slice(0, 10);
+    const name = (a: unknown) => {
+      const row = snap.agents.find((x) => x.address.toLowerCase() === String(a).toLowerCase());
+      return row ? entityLabel(row.label, t) : String(a).slice(0, 10);
+    };
     switch (d.functionName) {
       case "unbrake": return { title: t("sheet.unbrake", { agent: name(d.args?.[0]) }), sub: t("sheet.unbrakeSub") };
       case "ownerWithdraw": return { title: t("act.withdraw", { v: fmt(d.args?.[1]) }), sub: t("act.withdrawSub") };
@@ -192,8 +195,8 @@ export async function freezeFromL1(o: {
     throw new Error(t("sheet.noWebauthn"));
   }
   const st = await relayStatus("l1", true); // fresh: the order is signed over the governor's current nonce
-  if (!st.enabled) throw new Error(`L1 relay: ${st.reason ?? "off"}`);
-  if (!st.governor || !st.receiver || !st.chainId || st.nonce === null || st.nonce === undefined) throw new Error("L1 relay: governor status incomplete");
+  if (!st.enabled) throw new Error(t("appr.relayNotReady"));
+  if (!st.governor || !st.receiver || !st.chainId || st.nonce === null || st.nonce === undefined) throw new Error(t("sheet.l1RelayIncomplete"));
   const nonce = BigInt(st.nonce);
   const data = freezeOrderData(o.agent);
   const hash = governorActionHash(BigInt(st.chainId), st.governor, nonce, st.receiver, data);
@@ -268,7 +271,7 @@ export function Sheet(p: SheetProps) {
   async function go() {
     if (via === "checking") return;
     if (via === "none") {
-      setSt({ step: "failed", message: relayOnly ? t("sheet.relayNotReady", { network, reason: rs?.reason ?? "off" }) : t(rs?.reason ? "sheet.noWalletReason" : "sheet.noWallet", { reason: rs?.reason ?? "" }) });
+      setSt({ step: "failed", message: relayOnly ? t("sheet.relayNotReady", { network }) : t("sheet.noWallet") });
       return;
     }
     if (p.live && via === "wallet" && !account) {
@@ -282,7 +285,7 @@ export function Sheet(p: SheetProps) {
       setDoneVia(via);
       setSt({ step: "confirmed", hash: (r.hash ?? "0x") as Hash, executed: r.executed });
     } catch (e) {
-      setSt({ step: "failed", message: txError(e) });
+      setSt({ step: "failed", message: txError(e, t) });
     }
   }
 

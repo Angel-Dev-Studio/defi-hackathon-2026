@@ -13,11 +13,9 @@ const T = tr as Record<string, string>;
 const deployment = JSON.parse(readFileSync(new URL("./deployment.json", import.meta.url), "utf8")) as Record<string, unknown> & { l1?: { orderTx?: string | null; deliveryTx?: string | null } };
 const css = readFileSync(new URL("../../app/(float402)/float402.module.css", import.meta.url), "utf8");
 
-test("the headline is B in both languages", () => {
-  assert.equal(E["land.h1"], "Your agents spend. Your capital keeps earning.");
-  assert.equal(T["land.h1"], "Ajanların harcar. Sermayen kazanmaya devam eder.");
-  // the hero splits it into two lines at the sentence break
-  for (const s of [E["land.h1"], T["land.h1"]]) assert.equal(s.split(/(?<=\.)\s+/).length, 2);
+test("the headline names the product in both languages", () => {
+  assert.equal(E["land.h1"], "Company cards for AI agents");
+  assert.equal(T["land.h1"], "Yapay zekâ ajanları için şirket kartları");
 });
 
 test("eight sections in order: positioning right after the proof strip, engines and money flow are one section", () => {

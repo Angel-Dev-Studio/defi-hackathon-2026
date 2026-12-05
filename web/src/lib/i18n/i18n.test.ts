@@ -86,7 +86,7 @@ test("translate: interpolation, plural pairs, fallback", () => {
   assert.equal(translate("tr", "calls", { n: 5 }), "5 çağrı");
   assert.equal(translate("tr", "ven.demoUnit", { s: "60" }), "Demo: 1 vade günü = 60 sn");
   assert.equal(translate("en", "ven.demoUnit", { s: "60" }), "Demo: 1 term day = 60 s");
-  assert.equal(translate("tr", "tre.paysNet", { vendor: "Term vendor", days: 30 }), "Term vendor satıcısına Net 30 vadeyle öder");
+  assert.equal(translate("tr", "tre.paysNet", { vendor: "Vadeli satıcı", days: 30 }), "30 vade günü sonra ödeme · Vadeli satıcı");
 });
 
 test("numbers are not localized: amounts passed in as text come out untouched in both languages", () => {

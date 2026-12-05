@@ -15,18 +15,18 @@ export default async function Page({ params }: Props) {
   const n = Number(number);
 
   let block: L1BlockView | null = null;
-  let error: string | null = null;
+  let readFailed = false;
   try {
     block = await loadBlock(n, serverFetch);
-  } catch (e) {
-    error = e instanceof Error ? e.message : "L1 RPC failed";
+  } catch {
+    readFailed = true;
   }
 
   return (
     <L1Page title={<Tr k="l1.blockTitle" p={{ n }} />}>
       <Search />
-      {error ? <Problem title={<Tr k="l1.rpcDown" />}>{error}. <Tr k="l1.reload" /></Problem> : null}
-      {!error && !block ? <Problem title={<Tr k="l1.noBlock" />}><Tr k="l1.noBlockBody" p={{ n }} /></Problem> : null}
+      {readFailed ? <Problem title={<Tr k="l1.rpcDown" />}><Tr k="l1.reload" /></Problem> : null}
+      {!readFailed && !block ? <Problem title={<Tr k="l1.noBlock" />}><Tr k="l1.noBlockBody" p={{ n }} /></Problem> : null}
       {block ? (
         <Card>
           <Rows rows={[

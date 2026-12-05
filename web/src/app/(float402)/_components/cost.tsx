@@ -10,7 +10,7 @@ import { callsIn, usdc } from "@/lib/float402/format";
 import { l1State } from "@/lib/float402/l1";
 import { ERC8004_FUJI_REPUTATION, L1_CONTROL_PLANE } from "@/lib/float402/site";
 import { useF402 } from "./data";
-import { useI18n } from "./i18n";
+import { entityLabel, useI18n } from "./i18n";
 import { Addr, c, Ext, Roll, Tx } from "./ui";
 
 const PER_REDEEM = redeemCostE8(MEASURED.redeemGasMedian, MEASURED.gasPriceWei, MEASURED.avaxUsdE8);
@@ -48,6 +48,7 @@ export function CostScreen() {
     return () => { stop = true; };
   }, [redeem, gas?.tx]);
   const vendor = redeem && snap ? snap.vendors.find((v) => v.address === redeem.vendor) : undefined;
+  const agent = redeem && snap ? snap.agents.find((a) => a.address === redeem.agent) : undefined;
   const liveCalls = redeem && vendor?.pricePerCall ? callsIn(redeem.amount, vendor.pricePerCall) : null;
   const liveCost = gas && redeem && gas.tx === redeem.tx ? redeemCostE8(gas.gas, MEASURED.gasPriceWei, MEASURED.avaxUsdE8) : null;
   const rep = (f.live ? f.activity.items : []).find((x): x is Extract<Activity, { kind: "reputation" }> => x.kind === "reputation");
@@ -67,7 +68,8 @@ export function CostScreen() {
     <main className={c("view")} data-screen="cost" aria-labelledby="a-h">
       <div className={c("avg")}>
         <div className={c("av-l")}>
-          <h1 id="a-h">{r("cost.h1", { w: <span className={c("nw")}>{t("cost.machineScale")}</span> })}</h1>
+          <h1 id="a-h">{t("cost.h1")}</h1>
+          <p className={c("cost-sub")}>{t("cost.sub")}</p>
           <div className={c("av-num")} data-beat-key="cost">
             <p className={c("hero-n")}><Roll text={heroText} /></p>
             <p className={c("hk")}>{end ? t("cost.perCall") : t("cost.perRedeem")}</p>
@@ -122,7 +124,7 @@ export function CostScreen() {
                 ) : redeem ? (
                   <>
                     <div className={c("cnt")}><b>{liveCalls !== null ? String(liveCalls) : "1"}</b><span>{liveCalls !== null ? t("cost.paidCallsLabel") : t("cost.receipt")}</span></div>
-                    <div className={c("rt")}>{snap?.agents.find((a) => a.address === redeem.agent)?.label ?? t("common.agent")} {t("cost.to")} {vendor?.label ?? t("common.vendor")}</div>
+                    <div className={c("rt")}>{agent ? entityLabel(agent.label, t) : t("common.agent")} {t("cost.to")} {vendor ? entityLabel(vendor.label, t) : t("common.vendor")}</div>
                     <ol>
                       <li><span>{t("cost.paidBefore")}</span><span>{usdc(redeem.cumulative - redeem.amount)}</span></li>
                       <li className={c("fold")}><span>{t("cost.everyFolded")}</span></li>

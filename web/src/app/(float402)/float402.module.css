@@ -171,8 +171,6 @@
    One accent: lime, always paired with ink (on ink, or as a fill under ink text). Full-width sections, no idle half-columns.
    ========================================================= */
 .display.h1b{font-size:min(5.6rem,9.2vh,10.6vw);max-width:11.5em;line-height:.98}
-.h1b > span{display:block}
-.h1b .earn{background:linear-gradient(var(--lime),var(--lime)) 0 90%/100% .22em no-repeat;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 
 .sec{padding:clamp(3rem,6vw,5rem) var(--gut);border-top:1.5px solid var(--line);min-width:0}
 .sec-head{max-width:46rem;margin-bottom:clamp(1.5rem,3vw,2.3rem)}
@@ -510,7 +508,9 @@
 .meter.bad i{background:var(--brake)}
 
 /* ---------- Payments ---------- */
-.pg{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.62fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:1.2rem}
+.app:has(> .payments-view){height:auto;min-height:100vh}
+.payments-view{overflow:visible}
+.pg{display:grid;grid-template-columns:minmax(0,1.62fr) minmax(0,1fr);align-items:start;gap:1.2rem}
 .pg-left{display:flex;flex-direction:column;gap:1.2rem;min-height:0;min-width:0}
 .hm{position:relative;overflow:hidden;flex:none}
 .hm-top{display:flex;justify-content:space-between;align-items:center;gap:1rem}
@@ -547,15 +547,15 @@
 .pipe-k.warn{color:var(--warn)}
 .pipe-k.bad{color:var(--brake)}
 
-.log{flex:1;min-height:0;overflow:hidden}
-.log ol{flex:1;min-height:0;overflow:hidden;list-style:none;margin:.6rem 0 0;padding:0;-webkit-mask:linear-gradient(#000 62%,#0000);mask:linear-gradient(#000 62%,#0000)}
-.log li{display:grid;grid-template-columns:5.4rem 8.4rem minmax(0,1fr) 4.6rem;gap:.8rem;align-items:center;height:2.7rem;border-bottom:1.5px solid var(--well);font-size:.96rem;overflow:hidden;transition:height .6s var(--ease-settle),opacity .6s,background-color 1.4s}
-.log li.enter{height:0;opacity:0}
+.log ol{list-style:none;margin:.6rem 0 0;padding:0}
+.log li{display:grid;grid-template-columns:5.4rem minmax(8rem,10rem) minmax(0,1fr) auto;gap:.8rem;align-items:center;min-height:2.7rem;padding:.38rem 0;border-bottom:1.5px solid var(--well);font-size:.96rem}
+.log li:last-child{border-bottom:0}
 .log li.fresh{background:linear-gradient(90deg,var(--lime-soft),#fff0 70%)}
 .log li.refused.fresh{background:linear-gradient(90deg,var(--brake-soft),#fff0 70%)}
 .log time{color:var(--muted);font-family:var(--mono);font-stretch:87.5%;font-size:.82rem}
-.log .lw{font-weight:700}
-.flow{display:flex;align-items:center;gap:.45rem;min-width:0;white-space:nowrap;overflow:hidden}
+.log .lw{font-weight:700;overflow-wrap:anywhere}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .45rem;min-width:0}
+.flow em{overflow-wrap:anywhere}
 .flow em{font-style:normal;font-size:.88rem;font-weight:600;padding:.2rem .55rem;border-radius:var(--r-pill);background:var(--well);color:var(--text-2)}
 .flow em.c402{font-family:var(--mono);font-stretch:87.5%;background:var(--ink);color:#fff}
 .flow em.ok{background:var(--lime);color:var(--ink)}
@@ -565,7 +565,10 @@
 .log .amt{text-align:right;font-weight:700}
 .log .refused .amt{color:var(--muted);font-weight:500}
 
-.pg-right{display:flex;flex-direction:column;min-height:0;padding:0 .6rem}
+.pg-right{display:flex;flex-direction:column;min-width:0;padding:0 .7rem}
+.payment-party{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:0 .4rem}
+.payment-party .xl{flex:none;white-space:nowrap}
+.live-rc .rc-route{display:block}
 .live-rc{flex:1;min-height:0;display:flex;flex-direction:column}
 .live-rc .paper{flex:1;min-height:0;display:flex;flex-direction:column}
 .live-rc .rc-lines{flex:1;min-height:5rem}
@@ -725,7 +728,8 @@
 /* ---------- Why Avalanche (/panel/cost) ---------- */
 .avg{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.28fr);gap:clamp(1.5rem,3vw,3.5rem);align-items:stretch;padding-top:.4rem}
 .av-l{display:flex;flex-direction:column;min-height:0}
-.av-l h1{font-family:var(--display);font-weight:800;font-size:min(3.6rem,6vh);line-height:1;letter-spacing:-.04em;max-width:9em}
+.av-l h1{font-family:var(--display);font-weight:800;font-size:min(3.6rem,6vh);line-height:1;letter-spacing:-.04em;max-width:15em}
+.cost-sub{margin-top:.55rem;font-size:1.1rem;color:var(--text-2);max-width:35em}
 .av-num{margin:auto 0}
 .av-num .hero-n{font-size:min(7.6rem,12.4vh);letter-spacing:-.05em}
 .av-num .hk{font-size:1.25rem;font-weight:700;margin-top:.7rem}
@@ -817,7 +821,7 @@
   .hm-others{margin-top:.6rem}
   .track{margin-top:.7rem}
   .node b{margin-top:.45rem}
-  .log li{height:2.35rem}
+  .log li{min-height:2.35rem}
   .rcpt .paper{padding:1.1rem 1.2rem 1.6rem}
   .rc-label{margin-top:.6rem}
   .rc-total{font-size:2.5rem}
@@ -1069,6 +1073,8 @@
 .rc-route > .xl{flex:none;white-space:nowrap}
 
 /* vendor: live redeem chip and empty states sit at the top, not floating in the middle of a tall panel */
+.vendor-head{flex-wrap:wrap}
+.vendor-head .xl{white-space:nowrap}
 .slips:not(:has(.slip)){flex:none;min-height:6.5rem}
 .v-sell .empty{flex:none;justify-content:flex-start;margin-top:.9rem}
 .calc{align-items:end}
@@ -1098,10 +1104,9 @@
   .collateral-status,.crow{grid-template-columns:minmax(0,1fr)}
   .node{padding:0 .15rem}
   .node small{white-space:normal;overflow:visible;overflow-wrap:anywhere;font-size:.8rem}
-  .log li{grid-template-columns:4.6rem minmax(0,1fr) auto;row-gap:.35rem;height:auto;min-height:2.7rem;padding:.55rem 0}
-  .log li .flow{grid-column:1/-1;grid-row:2;flex-wrap:wrap;white-space:normal;row-gap:.3rem}
+  .log li{grid-template-columns:4.6rem minmax(0,1fr) auto;row-gap:.35rem;min-height:2.7rem;padding:.55rem 0}
+  .log li .flow{grid-column:1/-1;grid-row:2}
   .log li .amt{grid-column:3;grid-row:1}
-  .log li.enter{height:0;min-height:0;padding:0}
   .dev{flex-wrap:wrap}
   .dev .btn{flex:1 1 100%}
   .l1rows{grid-template-columns:minmax(0,1fr);gap:0}

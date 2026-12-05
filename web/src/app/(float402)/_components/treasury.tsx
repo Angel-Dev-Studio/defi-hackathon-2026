@@ -6,11 +6,12 @@ import type { Address } from "viem";
 import { shortAddress } from "@/lib/format";
 import type { AgentView, Snapshot, VendorView } from "@/lib/float402/chain";
 import type { Activity } from "@/lib/float402/events";
+import { isDeployed } from "@/lib/float402/config";
 import { brakeCauseText, pct, shareBps, usdc, usdcExact } from "@/lib/float402/format";
 import { COMPANY } from "@/lib/float402/site";
 import { readNote, useF402 } from "./data";
-import { useI18n } from "./i18n";
-import type { Lang, TParams, PluralBase, TKey } from "@/lib/i18n";
+import { entityLabel, useI18n } from "./i18n";
+import { translate, type Lang, type TParams, type PluralBase, type TKey } from "@/lib/i18n";
 import { Addr, BrakeIcon, c, Empty, KeyIcon, Mark, Roll, Tx, utcDateTime, utcTime } from "./ui";
 
 type T = (key: TKey | PluralBase, params?: TParams) => string;
@@ -27,7 +28,8 @@ export function agentState(a: AgentView): "active" | "idle" | "braked" | "off" {
 export function vendorLine(a: AgentView, vendors: VendorView[], t: T): string {
   const v = vendors.find((x) => a.allowedVendors.some((y) => y.toLowerCase() === x.address.toLowerCase()));
   if (!v) return t("tre.noVendor");
-  return v.termsDays === 0 ? t("tre.paysPerCall", { vendor: v.label }) : t("tre.paysNet", { vendor: v.label, days: v.termsDays });
+  const vendor = entityLabel(v.label, t);
+  return v.termsDays === 0 ? t("tre.paysPerCall", { vendor }) : t("tre.paysNet", { vendor, days: v.termsDays });
 }
 
 function StatusTile({ label, children, tone }: {
@@ -64,33 +66,32 @@ function BudgetUse({ period, agent, available, limit, braked }: {
   );
 }
 
-function label(addr: Address, snap: Snapshot): string {
-  return snap.agents.find((a) => a.address.toLowerCase() === addr.toLowerCase())?.label
-    ?? snap.vendors.find((v) => v.address.toLowerCase() === addr.toLowerCase())?.label
-    ?? `${addr.slice(0, 6)}…${addr.slice(-4)}`;
-}
-
 /** One audit-log line per treasury event (redeems live on the Payments screen). */
 export function auditText(x: Activity, snap: Snapshot, r: (key: TKey, params?: Record<string, React.ReactNode>) => React.ReactNode, lang: Lang): React.ReactNode | null {
   const u = (v: bigint) => usdc(v);
+  const label = (address: Address) => {
+    const matches = (item: { address: Address }) => item.address.toLowerCase() === address.toLowerCase();
+    const party = snap.agents.find(matches) ?? snap.vendors.find(matches);
+    return party ? entityLabel(party.label, (key, params) => translate(lang, key, params)) : shortAddress(address);
+  };
   switch (x.kind) {
     case "swept": return r("audit.swept", { amount: u(x.assets) });
     case "refilled": return r("audit.refilled", { amount: u(x.assets) });
     case "rebalanced": return r("audit.rebalanced", { amount: u(x.assets) });
     case "funded": return r("audit.funded", { amount: u(x.assets) });
-    case "receivableCreated": return r("audit.created", { rid: String(x.rid), vendor: label(x.vendor, snap), amount: u(x.amount), due: utcDateTime(x.dueAt, lang) });
+    case "receivableCreated": return r("audit.created", { rid: String(x.rid), vendor: label(x.vendor), amount: u(x.amount), due: utcDateTime(x.dueAt, lang) });
     case "receivableSettled": return r("audit.settled", { rid: String(x.rid), amount: u(x.paid) });
-    case "agentSet": return r("audit.agentSet", { agent: label(x.agent, snap), daily: u(x.dailyLimit), hourly: u(x.hourlyLimit) });
-    case "braked": return r(x.cause === 4 ? "audit.frozen" : "audit.braked", { agent: label(x.agent, snap) });
-    case "unbraked": return r("audit.unbraked", { agent: label(x.agent, snap) });
+    case "agentSet": return r("audit.agentSet", { agent: label(x.agent), daily: u(x.dailyLimit), hourly: u(x.hourlyLimit) });
+    case "braked": return r(x.cause === 4 ? "audit.frozen" : "audit.braked", { agent: label(x.agent) });
+    case "unbraked": return r("audit.unbraked", { agent: label(x.agent) });
     case "paused": return r("audit.paused");
     case "resumed": return r("audit.resumed");
-    case "vendorSet": return r(x.allowed ? "audit.vendorAllowed" : "audit.vendorRemoved", { vendor: label(x.vendor, snap) });
+    case "vendorSet": return r(x.allowed ? "audit.vendorAllowed" : "audit.vendorRemoved", { vendor: label(x.vendor) });
     case "bought": return r("audit.bought", { rid: String(x.rid), amount: u(x.advance) });
     // F-27: treasury v3 session reservations (per-call sized amounts: every decimal, not truncated to cents)
-    case "reserved": return r("audit.reserved", { amount: usdcExact(x.amount), vendor: label(x.vendor, snap), agent: label(x.agent, snap), until: utcDateTime(x.expiry, lang) });
-    case "reservationUsed": return r("audit.reservationUsed", { amount: usdcExact(x.used), vendor: label(x.vendor, snap), remaining: usdcExact(x.remaining) });
-    case "reservationReleased": return r("audit.reservationReleased", { amount: usdcExact(x.amount), vendor: label(x.vendor, snap) });
+    case "reserved": return r("audit.reserved", { amount: usdcExact(x.amount), vendor: label(x.vendor), agent: label(x.agent), until: utcDateTime(x.expiry, lang) });
+    case "reservationUsed": return r("audit.reservationUsed", { amount: usdcExact(x.used), vendor: label(x.vendor), remaining: usdcExact(x.remaining) });
+    case "reservationReleased": return r("audit.reservationReleased", { amount: usdcExact(x.amount), vendor: label(x.vendor) });
     default: return null;
   }
 }
@@ -98,7 +99,7 @@ export function auditText(x: Activity, snap: Snapshot, r: (key: TKey, params?: R
 export function TreasuryScreen() {
   const f = useF402();
   const { t, r, lang } = useI18n();
-  const note = readNote(f);
+  const note = readNote(f, lang);
   const mock = f.mode === "mock" ? f.mock : null;
   const snap: Snapshot | undefined = mock ? mock.snapshot() : f.snap.data;
   // mock beat: the keeper's sweep (220.00 cash above need -> ProofVault)
@@ -135,7 +136,7 @@ export function TreasuryScreen() {
     <main className={c("view")} data-screen="treasury" aria-labelledby="t-h">
       <div className={c("vhead")}>
         <div>
-          <h1 id="t-h">{t("land.h1")}</h1>
+          <h1 id="t-h">{t("tre.h1")}</h1>
           <p>{t("tre.sub", { company: COMPANY })}</p>
         </div>
         <Link className={c("btn", "btn-ink")} href="/panel/passkey"><KeyIcon />{t("tre.editRules")}</Link>
@@ -144,7 +145,7 @@ export function TreasuryScreen() {
       <div className={c("tg")}>
         <section className={c("pn", "t-coll")} data-beat-key="treasury-money" aria-labelledby="t-bal">
           <div className={c("pn-h")}><h2 id="t-bal">{t("tre.collateral")}</h2>{tr ? <span className={c("k")}>Float402Treasury <Addr value={tr.address} live={f.live} /></span> : null}</div>
-          {!tr ? <Empty title={note ?? t("common.notDeployed")}>{note === "Not deployed yet" ? t("tre.noAddress") : null}</Empty> : (
+          {!tr ? <Empty title={note ?? t("common.notDeployed")}>{!isDeployed ? t("tre.noAddress") : null}</Empty> : (
             <>
               <div className={c("collateral-summary")}>
                 <div>
@@ -229,15 +230,15 @@ export function TreasuryScreen() {
                         </span>
                       </div>
                       <div className={c("virtual-card-id")}>
-                        <h3 title={a.label}>{a.label}</h3>
+                        <h3>{entityLabel(a.label, t)}</h3>
                         <span className={c("mono")} title={a.address}>{shortAddress(a.address)}</span>
                       </div>
                     </div>
                     <div className={c("agent-budget")}>
                       <p className={c("overview-label")}>{t("tre.availableToday")}</p>
                       <p className={c("budget-amount")}><b>{usdc(a.dailyAvailable)}</b> <span>USDC</span></p>
-                      <BudgetUse period="daily" agent={a.label} available={a.dailyAvailable} limit={a.dailyLimit} braked={st === "braked"} />
-                      <BudgetUse period="hourly" agent={a.label} available={a.hourlyAvailable} limit={a.hourlyLimit} braked={st === "braked"} />
+                      <BudgetUse period="daily" agent={entityLabel(a.label, t)} available={a.dailyAvailable} limit={a.dailyLimit} braked={st === "braked"} />
+                      <BudgetUse period="hourly" agent={entityLabel(a.label, t)} available={a.hourlyAvailable} limit={a.hourlyLimit} braked={st === "braked"} />
                       <span className={c("vendor-chip")}>{vendorLine(a, snap.vendors, t)}</span>
                       {st === "braked" ? <span className={c("causeNote")}>{brakeCauseText(a.brakeCause, t)}</span> : null}
                     </div>

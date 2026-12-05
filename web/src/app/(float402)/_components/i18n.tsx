@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { DEFAULT_LANG, STORAGE_KEY, dictionaries, interpolate, isLang, parseLang, pickKey, translate, type Lang, type PluralBase, type TKey, type TParams } from "@/lib/i18n";
 import { en } from "@/lib/i18n/en";
+import { COMPANY } from "@/lib/float402/site";
 import { c } from "./ui";
 
 type Key = TKey | PluralBase;
@@ -62,6 +63,31 @@ export function useI18n(): I18n {
   return v;
 }
 export function useT(): I18n["t"] { return useI18n().t; }
+
+// The chain and the deployment config keep their original labels and addresses.
+const ENTITY_KEYS = new Map<string, TKey>([
+  [`${COMPANY.toLowerCase()} try-on agent`, "entity.drobeAgent"],
+  ["l1 demo agent", "entity.l1Agent"],
+  ["pay-now vendor", "entity.payNowVendor"],
+  ["term vendor", "entity.termVendor"],
+  ["try-on-agent", "entity.tryOnAgent"],
+  ["research-agent", "entity.researchAgent"],
+  ["catalog-agent", "entity.catalogAgent"],
+  ["try-on api", "entity.tryOnService"],
+  ["search api", "entity.searchService"],
+  ["data api", "entity.dataService"],
+  ["try-on render", "entity.tryOnRender"],
+  ["batch render", "entity.batchRender"],
+]);
+
+export function entityLabel(label: string, t: I18n["t"]): string {
+  const name = label.toLowerCase();
+  const key = ENTITY_KEYS.get(name);
+  if (key) return t(key, { company: COMPANY });
+  const numbered = /^(agent|vendor) (\d+)$/.exec(name);
+  if (numbered) return t(numbered[1] === "agent" ? "entity.agentNumber" : "entity.vendorNumber", { n: numbered[2] });
+  return label;
+}
 
 /** Server components (the L1 viewer) render text through this client component. */
 export function Tr({ k, p }: { k: Key; p?: TParams }) {

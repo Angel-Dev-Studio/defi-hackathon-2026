@@ -10,7 +10,7 @@ import { brakeCauseText, usdc } from "@/lib/float402/format";
 import { useRelayStatus, type RelayResponse } from "@/lib/float402/relay-client";
 import { COMPANY, L1_CONTROL_PLANE } from "@/lib/float402/site";
 import { readNote, useF402 } from "./data";
-import { useI18n } from "./i18n";
+import { entityLabel, useI18n } from "./i18n";
 import { dateLocale, type TKey } from "@/lib/i18n";
 import {
   approveWithPasskey, bytesToB64url, describeAction, freezeFromL1, keyLabel, Sheet, unbrakeData, useLocalKey, usePendingApprovals,
@@ -120,7 +120,7 @@ function Setup() {
 export function ApprovalsScreen() {
   const f = useF402();
   const { t, lang } = useI18n();
-  const note = readNote(f);
+  const note = readNote(f, lang);
   const mock = f.mode === "mock" ? f.mock : null;
   const snap = mock ? mock.snapshot() : f.snap.data;
   const [localKey] = useLocalKey();
@@ -145,10 +145,11 @@ export function ApprovalsScreen() {
     }
     for (const a of snap.agents.filter((x) => x.brakeCause !== 0)) {
       const required = ap.unbrakeOperational ? ap.opThreshold : ap.critThreshold;
+      const agent = entityLabel(a.label, t);
       items.push({
-        key: `unbrake-${a.address}`, critical: !ap.unbrakeOperational, title: t("sheet.unbrake", { agent: a.label }), sub: t("sheet.unbrakeSub"), count: 0n, required, approvedQx: [],
+        key: `unbrake-${a.address}`, critical: !ap.unbrakeOperational, title: t("sheet.unbrake", { agent }), sub: t("sheet.unbrakeSub"), count: 0n, required, approvedQx: [],
         line: `${brakeCauseText(a.brakeCause, t)} · ${t("appr.hourlyLimit", { v: usdc(a.hourlyLimit) })}`,
-        facts: [[t("sheet.change"), t("sheet.liftBrake")], [t("sheet.agent"), <>{a.label} <Addr value={a.address} live /></>], [t("appr.cause"), brakeCauseText(a.brakeCause, t)], [t("sheet.hourlyLimit"), t("sheet.unchanged", { v: usdc(a.hourlyLimit) })], [t("sheet.availNow"), `${usdc(a.hourlyAvailable)} USDC`]],
+        facts: [[t("sheet.change"), t("sheet.liftBrake")], [t("sheet.agent"), <>{agent} <Addr value={a.address} live /></>], [t("appr.cause"), brakeCauseText(a.brakeCause, t)], [t("sheet.hourlyLimit"), t("sheet.unchanged", { v: usdc(a.hourlyLimit) })], [t("sheet.availNow"), `${usdc(a.hourlyAvailable)} USDC`]],
         target: snap.treasury.address, data: unbrakeData(a.address),
       });
     }
@@ -156,7 +157,7 @@ export function ApprovalsScreen() {
   const done = mock
     ? mock.approvals.done.map((d) => ({ id: d.title, title: d.title, line: d.line, tx: d.tx as string }))
     : (f.live ? f.activity.items : []).filter((x): x is Extract<Activity, { kind: "executed" }> => x.kind === "executed").slice(0, 2)
-      .map((x) => ({ id: x.id, title: SELECTOR_NAMES[x.selector] ? t(SELECTOR_NAMES[x.selector]) : t("appr.ownerAction", { sel: x.selector }), line: `nonce ${String(x.nonce)} · ${utcTime(x.time, false)} UTC`, tx: x.tx as string }));
+      .map((x) => ({ id: x.id, title: SELECTOR_NAMES[x.selector] ? t(SELECTOR_NAMES[x.selector]) : t("appr.ownerAction", { sel: x.selector }), line: `${t("appr.actionNonce", { n: String(x.nonce) })} · ${utcTime(x.time, false)} UTC`, tx: x.tx as string }));
 
   // F-12: the L1 freeze order (live only; needs the governor and the receiver in deployment.json)
   const l1Ready = f.live && !!l1Deployment.governor && !!controlReceiverAddress;
@@ -210,7 +211,7 @@ export function ApprovalsScreen() {
                   <p className={c("qh")}>{t("appr.l1Head")}</p>
                   {l1Agent ? (
                     <button className={c("qi")} type="button" aria-pressed={sel === L1_KEY} onClick={() => setSel(L1_KEY)}>
-                      <b>{t("appr.l1Freeze")}</b><span>{t("appr.l1Line", { addr: shortAddress(l1Agent.address), chain: l1Deployment.chainId ?? "–" })}</span><span className={c("chip", "chip-line")}>{t("appr.onePasskey")}</span>
+                      <b>{t("appr.l1Freeze")}</b><span>{t("appr.l1Line", { agent: t("entity.l1Agent"), addr: shortAddress(l1Agent.address), chain: l1Deployment.chainId ?? "–" })}</span><span className={c("chip", "chip-line")}>{t("appr.onePasskey")}</span>
                     </button>
                   ) : <p className={c("qnone")}>{f.activity.status === "success" ? t("appr.noL1Agent") : t("appr.readingAgents")}</p>}
                 </>
@@ -239,13 +240,13 @@ export function ApprovalsScreen() {
                 sub={t("appr.l1Sub")}
                 facts={[
                   [t("appr.fOrder"), t("appr.fOrderV")],
-                  [t("sheet.agent"), <>{t("appr.l1DemoAgent")} <Addr key="a" value={l1Agent.address} live /></>],
-                  [t("appr.fOurL1"), `${l1Name} · chain ${l1Deployment.chainId ?? "–"}`],
-                  ["Governor", <span key="g" className={c("mono")}>{shortAddress(l1Deployment.governor)}{l1Status?.nonce ? ` · ${t("appr.nextOrder", { n: l1Status.nonce })}` : ""}</span>],
+                  [t("sheet.agent"), <>{t("entity.l1Agent")} <Addr key="a" value={l1Agent.address} live /></>],
+                  [t("appr.fOurL1"), `${l1Name} · ${t("l1.chainId")} ${l1Deployment.chainId ?? "–"}`],
+                  [t("l1.governor"), <span key="g" className={c("mono")}>{shortAddress(l1Deployment.governor)}{l1Status?.nonce ? ` · ${t("appr.nextOrder", { n: l1Status.nonce })}` : ""}</span>],
                   [t("appr.fGovKey"), l1KeyMatch === null ? t("appr.keyChecked") : l1KeyMatch ? t("appr.keyThis") : t("appr.keyOther")],
                   [t("appr.fReaches"), t("appr.fReachesV")],
                 ]}
-                note={l1Status && !l1Status.enabled ? <>{t("appr.relayNotReady", { reason: l1Status.reason ?? "off" })}</> : null}
+                note={l1Status && !l1Status.enabled ? t("appr.relayNotReady") : null}
                 doneTitle={t("appr.l1Done")}
                 renderDone={(hash) => (
                   <>{t("sheet.signedOn")} · {t("appr.l1Tx")} <span className={c("mono")}>{shortAddress(hash)}</span>

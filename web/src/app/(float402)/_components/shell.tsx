@@ -97,7 +97,7 @@ export function PanelShell({ children }: { children: ReactNode }) {
           <p>{t("shell.footer", { company: COMPANY })}</p>
           <ul aria-label={t("shell.contracts")}>
             {contracts.map(([name, a]) => (
-              <li key={name}><span>{name}</span>{a ? <Addr value={a} live={f.live} /> : <span className={c("dash")}>{addressSlot(a, { fromConfig: !CHAIN_DERIVED.has(name), deployed: isDeployed, snapLoaded: snap !== undefined }) === "loading" ? t("common.loadingChain") : t("common.notDeployed")}</span>}</li>
+              <li key={name}><span>{name === "Pool timelock" ? t("shell.poolDelay") : name}</span>{a ? <Addr value={a} live={f.live} /> : <span className={c("dash")}>{addressSlot(a, { fromConfig: !CHAIN_DERIVED.has(name), deployed: isDeployed, snapLoaded: snap !== undefined }) === "loading" ? t("common.loadingChain") : t("common.notDeployed")}</span>}</li>
             ))}
           </ul>
         </div>

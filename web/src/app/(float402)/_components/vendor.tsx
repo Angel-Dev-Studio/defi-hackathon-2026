@@ -10,8 +10,8 @@ import { COMPANY } from "@/lib/float402/site";
 import { send, txError } from "@/lib/float402/tx";
 import deployment from "@/lib/float402/deployment.json";
 import { readNote, useF402 } from "./data";
-import { useI18n } from "./i18n";
-import { c, Empty, Roll, Tx, utcDate, utcDateTime, utcTime } from "./ui";
+import { entityLabel, useI18n } from "./i18n";
+import { Addr, c, Empty, Roll, Tx, utcDate, utcDateTime, utcTime } from "./ui";
 
 const DAY = 86_400n;
 /** Seconds in one "term day" on this deployment (60 on the Fuji demo, 86400 in production). */
@@ -49,7 +49,7 @@ function Calculator() {
 export function VendorScreen() {
   const f = useF402();
   const { t, r, lang } = useI18n();
-  const note = readNote(f);
+  const note = readNote(f, lang);
   const mock = f.mode === "mock" ? f.mock : null;
   const snap = mock ? mock.snapshot() : f.snap.data;
   const items: Activity[] = useMemo(() => (f.live ? f.activity.items : []), [f.live, f.activity.items]);
@@ -65,6 +65,8 @@ export function VendorScreen() {
   /* ---------- live reads ---------- */
   const payNow = snap?.vendors.find((v) => v.termsDays === 0 && v.pricePerCall !== null) ?? snap?.vendors.find((v) => v.termsDays === 0);
   const termVendor = snap?.vendors.find((v) => v.termsDays > 0);
+  const payNowName = payNow ? entityLabel(payNow.label, t) : t("common.vendorCap");
+  const termVendorName = termVendor ? entityLabel(termVendor.label, t) : t("ven.theVendor");
   const redeem = items.find((x): x is Extract<Activity, { kind: "redeemed" }> => x.kind === "redeemed" && (!payNow || x.vendor === payNow.address));
   const [gas, setGas] = useState<{ tx: Hash; gas: bigint } | null>(null);
   useEffect(() => {
@@ -95,7 +97,7 @@ export function VendorScreen() {
       for (const s of steps) await send(account, s);
       f.refresh();
     } catch (e) {
-      setErr(txError(e));
+      setErr(txError(e, t));
     } finally {
       setBusy(null);
     }
@@ -114,6 +116,7 @@ export function VendorScreen() {
   function mockSettle() { setStage(3); setSay(t("ven.sayDone")); }
 
   const MV = mock?.vendor;
+  const usedGas = MV?.redeem.gasUsed ?? (gas && gas.tx === redeem?.tx ? gas.gas : null);
   const redeemed = mock ? stage >= 1 : !!redeem;
   const sold = mock ? stage >= 2 : !!(rcv && snap?.pool && rcv.holder.toLowerCase() === snap.pool.address.toLowerCase());
   const settled = mock ? stage >= 3 : false;
@@ -132,31 +135,31 @@ export function VendorScreen() {
     <main className={c("view")} data-screen="vendor" aria-labelledby="v-h">
       <div className={c("vhead")}>
         <div>
-          <h1 id="v-h">{t("land.s3")} {t("land.s4")}</h1>
+          <h1 id="v-h">{t("ven.h1")}</h1>
           <p>{t("ven.sub")}</p>
         </div>
       </div>
 
       <div className={c("vg")}>
         <section className={c("pn", "v-redeem", redeemed && "redeemed")} data-beat-key="redeem-batch" aria-labelledby="v-r">
-          <div className={c("pn-h")}><h2 id="v-r">{payNow ? t("ven.collects", { vendor: payNow.label }) : t("ven.collectsGeneric")}</h2><span className={c("k")}>{t("ven.paidPerCall")}</span></div>
+          <div className={c("pn-h", "vendor-head")}><h2 id="v-r">{payNow ? t("ven.collects", { vendor: payNowName }) : t("ven.collectsGeneric")}</h2><span className={c("k")}>{payNow ? <Addr value={payNow.address} live={f.live} /> : t("ven.paidPerCall")}</span></div>
           {!snap ? <Empty title={note ?? t("common.notDeployed")} /> : (
             <>
               <div className={c("slips")} aria-hidden="true">
                 {mock ? Array.from({ length: 12 }, (_, i) => 11 - i).map((i) => (
                   <span key={i} className={c("slip", i === 0 && "top")} style={{ transform: redeemed ? "translate(0,0) scale(.92)" : `translate(${i * 3}px,${-i * 4.5}px)` }}>
-                    {i === 0 ? <><b>Receipt #{MV!.redeem.lastNo.toLocaleString("en-US")}</b><span>cumulative {usdc(MV!.redeem.latestCumulative)}</span></> : null}
+                    {i === 0 ? <><b>{t("ven.receiptNo", { n: MV!.redeem.lastNo.toLocaleString("en-US") })}</b><span>{t("pay.total", { v: usdc(MV!.redeem.latestCumulative) })}</span></> : null}
                   </span>
                 )) : null}
                 <span className={c("txchip")}>
                   <b>{t("ven.oneTx")}</b>
-                  <span>{mock ? <Tx hash={MV!.redeem.tx} live={false} /> : redeem ? <Tx hash={redeem.tx} live /> : null}{" · "}{(mock ? MV!.redeem.gasUsed : gas?.gas ?? 0n).toLocaleString("en-US")} gas</span>
+                  <span>{mock ? <Tx hash={MV!.redeem.tx} live={false} /> : redeem ? <Tx hash={redeem.tx} live /> : null}{usedGas !== null ? ` · ${t("ven.gas", { n: usedGas.toLocaleString("en-US") })}` : null}</span>
                 </span>
                 {mock ? <span className={c("count")}>×100</span> : null}
               </div>
               {!mock && !redeem ? <Empty title={t("ven.noRedeem")}>{t("ven.noRedeemBody")}</Empty> : (
                 <div className={c("kv")}>
-                  <div><span className={c("k")}>{mock ? t("ven.receipts") : t("ven.callsPaid")}</span><span>{mock ? `#${MV!.redeem.firstNo.toLocaleString("en-US")} to #${MV!.redeem.lastNo.toLocaleString("en-US")}` : payNow?.pricePerCall ? String(callsIn(redeem!.amount, payNow.pricePerCall)) : "–"}</span></div>
+                  <div><span className={c("k")}>{mock ? t("ven.receipts") : t("ven.callsPaid")}</span><span>{mock ? t("ven.receiptRange", { first: MV!.redeem.firstNo.toLocaleString("en-US"), last: MV!.redeem.lastNo.toLocaleString("en-US") }) : payNow?.pricePerCall ? String(callsIn(redeem!.amount, payNow.pricePerCall)) : "–"}</span></div>
                   <div><span className={c("k")}>{t("ven.latestCum")}</span><span>{usdc(mock ? MV!.redeem.latestCumulative : redeem!.cumulative)}</span></div>
                   <div><span className={c("k")}>{t("ven.alreadyPaid")}</span><span>{usdc(mock ? MV!.redeem.alreadyPaid : redeem!.cumulative - redeem!.amount)}</span></div>
                   <div className={c("em")}><span>{redeemed ? t("ven.collected") : t("ven.toCollect")}</span><span>{usdc(mock ? MV!.redeem.latestCumulative - MV!.redeem.alreadyPaid : redeem!.amount)} USDC</span></div>
@@ -167,7 +170,7 @@ export function VendorScreen() {
               ) : null}
               {snap.vendorTreasury || mock ? (
                 <div className={c("vt")}>
-                  <span className={c("k")}>{t("ven.ownTreasury", { vendor: payNow?.label ?? t("common.vendorCap") })}</span>
+                  <span className={c("k")}>{t("ven.ownTreasury", { vendor: payNowName })}</span>
                   <div className={c("big")}>
                     <Roll text={usdc(mock ? MV!.redeem.treasuryBefore + (redeemed ? MV!.redeem.latestCumulative - MV!.redeem.alreadyPaid : 0n) : snap.vendorTreasury!.totalValue)} />
                     <span className={c("unit")}>USDC</span>
@@ -180,7 +183,7 @@ export function VendorScreen() {
         </section>
 
         <section className={c("pn", "v-sell", sold && "sold")} data-beat-key="receivable" aria-labelledby="v-s">
-          <div className={c("pn-h")}><h2 id="v-s">{termVendor ? t("ven.sells", { vendor: termVendor.label }) : t("ven.sellsGeneric")}</h2><span className={c("k")}>{termVendor ? `Net ${termVendor.termsDays} · ` : ""}{t("ven.pricedByPool")}</span></div>
+          <div className={c("pn-h", "vendor-head")}><h2 id="v-s">{termVendor ? t("ven.sells", { vendor: termVendorName }) : t("ven.sellsGeneric")}</h2><span className={c("k")}>{termVendor ? <><Addr value={termVendor.address} live={f.live} /> · {t("ven.vendorTerms", { n: termVendor.termsDays })} · </> : null}{t("ven.pricedByPool")}</span></div>
           <div className={c("sell-body")}>
             <div className={c("nft-col")}>
               {DEMO_UNIT && snap ? <p className={c("k")} data-testid="demo-unit">{t("ven.demoUnit", { s: String(TERM_UNIT) })}</p> : null}
@@ -197,7 +200,7 @@ export function VendorScreen() {
                     <div className={c("cash-in")}>
                       <span className={c("chip", "chip-lime")}>{t("ven.paidNow")}</span>
                       <b>{usdc(bought?.advance ?? R.quote?.advance ?? 0n)} <small>USDC</small></b>
-                      <span className={c("k")}>{t("ven.soldToPool", { id: String(R.id), vendor: termVendor?.label ?? t("ven.theVendor") })}</span>
+                      <span className={c("k")}>{t("ven.soldToPool", { id: String(R.id), vendor: termVendorName })}</span>
                       <span className={c("k")}>{t("ven.heldUntil", { v: usdc(R.quote?.holdbackRoom ?? 0n), at: DEMO_UNIT ? utcDateTime(R.dueAt, lang) : utcDate(R.dueAt, lang) })}</span>
                     </div>
                   </div>
@@ -259,7 +262,7 @@ export function VendorScreen() {
           {!termVendor && !mock ? <Empty title={snap ? t("ven.noTerm") : note ?? t("common.notDeployed")} /> : (
             <>
               <div className={c("repn")}><Roll className={c("hero-n")} text={String(mock ? MV ? (settled ? 12 : 11) : 0 : termVendor!.settledCount)} /><span>{t("ven.settledDisputed", { d: String(mock ? 0n : termVendor!.disputedCount) })}</span></div>
-              <span className={c("k")}>{t("ven.history", { vendor: mock ? "Data API" : termVendor!.label })}</span>
+              <span className={c("k")}>{t("ven.history", { vendor: termVendorName })}</span>
               <ul className={c("hist")}>
                 {mock ? (
                   <>

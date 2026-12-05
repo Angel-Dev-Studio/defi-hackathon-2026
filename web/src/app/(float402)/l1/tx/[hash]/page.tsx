@@ -19,18 +19,18 @@ export default async function Page({ params }: Props) {
   if (!isTxHash(hash)) notFound();
 
   let view: L1TxView | null = null;
-  let error: string | null = null;
+  let readFailed = false;
   try {
     view = await loadTx(hash, serverFetch);
-  } catch (e) {
-    error = e instanceof Error ? e.message : "L1 RPC failed";
+  } catch {
+    readFailed = true;
   }
 
   return (
     <L1Page title={<Tr k="l1.txTitle" />}>
       <Search />
-      {error ? <Problem title={<Tr k="l1.rpcDown" />}>{error}. <Tr k="l1.reloadCurl" /></Problem> : null}
-      {!error && !view ? <Problem title={<Tr k="l1.noTx" />}><Tr k="l1.noTxBody" /></Problem> : null}
+      {readFailed ? <Problem title={<Tr k="l1.rpcDown" />}><Tr k="l1.reloadCurl" /></Problem> : null}
+      {!readFailed && !view ? <Problem title={<Tr k="l1.noTx" />}><Tr k="l1.noTxBody" /></Problem> : null}
       {view ? (
         <>
           <Card>

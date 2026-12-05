@@ -8,6 +8,10 @@ import {
 } from "viem";
 import { chain } from "./config";
 import { approverAbi, poolAbi, publicClient, receivablesAbi, treasuryAbi } from "./chain";
+import type { TKey, TParams } from "../i18n";
+
+const NO_BROWSER_WALLET = "No browser wallet found. Install Core or MetaMask.";
+const TRANSACTION_REVERTED = "Transaction reverted.";
 
 const errorsOnly = (abi: Abi) => abi.filter((x) => x.type === "error");
 /** Every custom error a Float402 write can surface. */
@@ -26,7 +30,7 @@ export async function send(account: Address, request: WriteRequest): Promise<Has
   const abi = [...request.abi, ...combinedErrorAbi] as Abi;
   await publicClient.simulateContract({ ...request, abi, account });
   const provider = injected();
-  if (!provider) throw new Error("No browser wallet found. Install Core or MetaMask.");
+  if (!provider) throw new Error(NO_BROWSER_WALLET);
   const wallet = createWalletClient({ account, chain, transport: custom(provider) });
   if ((await wallet.getChainId()) !== chain.id) {
     try {
@@ -37,18 +41,23 @@ export async function send(account: Address, request: WriteRequest): Promise<Has
   }
   const hash = await wallet.writeContract({ ...request, abi, account, chain });
   const receipt = await publicClient.waitForTransactionReceipt({ hash });
-  if (receipt.status !== "success") throw new Error("Transaction reverted.");
+  if (receipt.status !== "success") throw new Error(TRANSACTION_REVERTED);
   return hash;
 }
 
 /** One readable line for any write error. */
-export function txError(e: unknown): string {
+export function txError(e: unknown, t: (key: TKey, params?: TParams) => string): string {
   if (e instanceof BaseError) {
-    if (e.walk((x) => x instanceof UserRejectedRequestError)) return "Rejected in wallet.";
+    if (e.walk((x) => x instanceof UserRejectedRequestError)) return t("sheet.walletRejected");
     const revert = e.walk((x) => x instanceof ContractFunctionRevertedError);
-    if (revert instanceof ContractFunctionRevertedError && revert.data?.errorName) return `Reverted on-chain: ${revert.data.errorName}`;
-    return e.shortMessage;
+    if (revert instanceof ContractFunctionRevertedError && revert.data?.errorName) {
+      return t("sheet.chainRejected", { code: revert.data.errorName });
+    }
+    return t("sheet.sendFailed");
   }
-  if (e instanceof Error) return e.name === "NotAllowedError" ? "Passkey prompt cancelled or timed out." : e.message;
-  return "Unknown error";
+  if (!(e instanceof Error)) return t("sheet.sendFailed");
+  if (e.name === "NotAllowedError") return t("sheet.requestCancelled");
+  if (e.message === NO_BROWSER_WALLET) return t("sheet.walletMissing");
+  if (e.message === TRANSACTION_REVERTED) return t("sheet.writeReverted");
+  return e.message;
 }

@@ -7,7 +7,7 @@ import type { Activity } from "@/lib/float402/events";
 import { usdc } from "@/lib/float402/format";
 import { COMPANY, REPO_URL, VIDEO_URL } from "@/lib/float402/site";
 import { readNote, useF402 } from "./data";
-import { LangToggle, useI18n } from "./i18n";
+import { entityLabel, LangToggle, useI18n } from "./i18n";
 import { Engines } from "./flow";
 import { Controls, Dev, End, Proof, WhyAvalanche } from "./home";
 import { Plain } from "./plain";
@@ -29,12 +29,14 @@ function goIntro(e: React.MouseEvent<HTMLAnchorElement>) {
 
 export function Landing() {
   const f = useF402();
-  const { t, r } = useI18n();
+  const { t, r, lang } = useI18n();
   const mock = f.mode === "mock" ? f.mock : null;
-  const note = readNote(f);
+  const note = readNote(f, lang);
   const snap = mock ? mock.snapshot() : f.snap.data;
   const agent = snap?.agents.find((a) => a.allowedVendors.length) ?? snap?.agents[0];
   const vendor = agent ? snap?.vendors.find((v) => agent.allowedVendors.includes(v.address)) : undefined;
+  const agentName = agent ? entityLabel(agent.label, t) : null;
+  const vendorName = vendor ? entityLabel(vendor.label, t) : null;
 
   // mock: the receipt prints one line about every 2 s and the total rolls (TASARIM-v2 §5.1)
   const [tick, setTick] = useState<{ cum: bigint; no: number; lines: Line[]; fresh: string | null } | null>(null);
@@ -61,9 +63,6 @@ export function Landing() {
   const cum = tick ? tick.cum : redeems[0]?.cumulative ?? null;
   const lines: Line[] = tick ? tick.lines : redeems.slice(0, 8).map((x) => ({ id: x.id, time: x.time, label: t("land.redeem"), amount: x.amount }));
   const meta = tick ? `#${tick.no.toLocaleString("en-US")}` : redeems.length ? t("land.onChain") : note ?? "";
-  // headline B on two lines, split at the sentence break ("Your agents spend." / "Your capital keeps earning.")
-  const h1 = t("land.h1").split(/(?<=\.)\s+/);
-
   return (
     <div data-screen="landing">
       <div className={c("hero")} id="top">
@@ -85,9 +84,7 @@ export function Landing() {
         <main className={c("hero-main")} data-beat-key="hero">
           <div>
             <p className={c("kicker")}>{t("land.kicker")}</p>
-            <h1 className={c("display", "h1b")}>
-              {h1.length === 2 ? <><span>{h1[0]}</span> <span><span className={c("earn")}>{h1[1]}</span></span></> : h1[0]}
-            </h1>
+            <h1 className={c("display", "h1b")}>{t("land.h1")}</h1>
             <p className={c("lede")}>{t("land.lede")}</p>
             <div className={c("cta")}>
               <Link className={c("btn", "btn-ink")} href="/panel">{t("land.openPanel")}</Link>
@@ -102,7 +99,7 @@ export function Landing() {
               <div className={c("top")}><span><Mark />{COMPANY}</span></div>
               <span className={c("chipm")} />
               <div>
-                <div className={c("name")}>{agent?.label ?? t("land.yourAgent")}</div>
+                <div className={c("name")}>{agentName ?? t("land.yourAgent")}</div>
                 <div className={c("lim")}>
                   {agent ? <>{usdc(agent.dailyLimit)} USDC <span>{t("land.aDay")}</span><br />{usdc(agent.hourlyLimit)} USDC <span>{t("land.anHour")}</span></> : <span>{note ?? t("common.notDeployed")}</span>}
                 </div>
@@ -112,14 +109,14 @@ export function Landing() {
             <div className={c("rcpt", "hero-rc")}>
               <div className={c("slot")} />
               <div className={c("paper")}>
-                <div className={c("rc-route")}><span>{r("land.route", { agent: agent?.label ?? t("common.agent"), vendor: vendor?.label ?? t("common.vendor") })}</span></div>
+                <div className={c("rc-route")}><span>{r("land.route", { agent: agentName ?? t("common.agent"), vendor: vendorName ?? t("common.vendor") })}</span></div>
                 <div className={c("rc-label")}>{t("land.cumulative")}</div>
                 <div className={c("rc-total")}>{cum !== null ? <Roll text={usdc(cum)} /> : <span className={c("dash")}>–</span>}<span className={c("unit")}>USDC</span></div>
-                <div className={c("rc-meta")}><span>{meta}</span><span>{mock ? `sig ${mock.channel.sig}` : ""}</span></div>
+                <div className={c("rc-meta")}><span>{meta}</span><span>{mock ? t("land.sig", { hash: mock.channel.sig }) : ""}</span></div>
                 <hr className={c("rc-rule")} />
                 <div className={c("rc-lines")}>
                   {lines.map((l) => (
-                    <div key={l.id} className={c("rc-line", tick?.fresh === l.id && "fresh")}><span>{utcTime(l.time)}</span><span>{l.label}</span><span className={c("amt")}>+{usdc(l.amount)}</span></div>
+                    <div key={l.id} className={c("rc-line", tick?.fresh === l.id && "fresh")}><span>{utcTime(l.time)}</span><span>{mock ? entityLabel(l.label, t) : l.label}</span><span className={c("amt")}>+{usdc(l.amount)}</span></div>
                   ))}
                 </div>
               </div>
