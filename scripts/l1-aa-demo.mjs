@@ -212,7 +212,8 @@ async function main() {
   say(`  bundler = L1 relayer ${relayer.address}: ${formatEther(await pub.getBalance({ address: relayer.address }))} PVLT, tx-allowlist ${await role(TX_ALLOW, relayer.address)}, deployer-allowlist ${await role(DEPLOYER_ALLOW, relayer.address)}`);
   say(`  account key (software P-256, public): qx ${k.qx} qy ${k.qy}`);
   say(`  canonical EntryPoint v0.7 ${CANONICAL_EP07} code size here: ${((await pub.getCode({ address: CANONICAL_EP07 })) ?? "0x").length / 2 - 1} (ours is deployed at a normal CREATE address)`);
-  const govNonce = await pub.readContract({ address: GOVERNOR3, abi: govAbi, functionName: "nonce" }).catch(() => null);
+  let govNonce = null; // a flaky RPC read must not end up as "n/a" in an on-chain note (it did once, userOp #0)
+  for (let i = 0; i < 4 && govNonce === null; i++) govNonce = await pub.readContract({ address: GOVERNOR3, abi: govAbi, functionName: "nonce" }).catch(() => null);
   say(`  governor #3 ${GOVERNOR3}: nonce ${govNonce ?? "n/a"} (read only)`);
 
   // ---------------------------------------------------------------- deploy (deployer) what is missing
@@ -289,7 +290,8 @@ async function main() {
 
   // ---------------------------------------------------------------- build and sign the userOp
   const opNonce = await pub.readContract({ address: EP, abi: ART.ep.abi, functionName: "getNonce", args: [ACC, 0n] });
-  const note = opt("--note", `F-37 audit note: ERC-4337 userOp #${opNonce} from a P-256 account, gas sponsored by a paymaster, self-bundled by the L1 relayer; governor #3 nonce ${govNonce ?? "n/a"} observed`);
+  if (govNonce === null && !flag("--note")) die("could not read governor #3 nonce; not writing a note without it (pass --note to override)");
+  const note = opt("--note", `F-37 audit note: ERC-4337 userOp #${opNonce} from a P-256 account, gas sponsored by a paymaster, self-bundled by the L1 relayer; governor #3 nonce ${govNonce} observed`);
   const inner = encodeFunctionData({ abi: ART.log.abi, functionName: "record", args: [GOVERNOR3, note] });
   const callData = encodeFunctionData({ abi: ART.account.abi, functionName: "execute", args: [LOG, 0n, inner] });
   const baseFee = (await pub.getBlock()).baseFeePerGas ?? 1_000_000_000n;

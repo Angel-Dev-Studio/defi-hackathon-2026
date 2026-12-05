@@ -69,6 +69,33 @@
       "paymasterDepositAfter": "49799102999799103",
       "relayerBalanceDelta": "7719000007719",
       "p256Precompile": "valid"
+    },
+    {
+      "handleOpsTx": "0x86ca64630c8e1644adc731401df6ad277649466a27d74f6f9ded70eb5db438d3",
+      "block": 19,
+      "bundler": "0x3161A5d6877a1d5C98Af4A8D3480b3e40f2b6c58",
+      "beneficiary": "0x3161A5d6877a1d5C98Af4A8D3480b3e40f2b6c58",
+      "txGasUsed": 124766,
+      "userOpHash": "0xf5a841c676f360593e70e8d096b0e0661f519a040b9e909355dfcb0e2942cdae",
+      "sender": "0xcE3AF65cce2014C7dc94b0A2E0E0D317AacE8F23",
+      "paymaster": "0xe9A00dF8f5dc957A74B63D03dCe9f6a3658177C1",
+      "nonce": 1,
+      "success": true,
+      "actualGasCost": "137627000137627",
+      "actualGasUsed": 137627,
+      "policyNote": {
+        "id": 1,
+        "author": "0xcE3AF65cce2014C7dc94b0A2E0E0D317AacE8F23",
+        "subject": "0xD7EfC0763F70bC2472b591111238c7ed3E75234E",
+        "head": "0xef73ee40d34157649c257a90f9c1be339b79b493d7c41a4bc7718af5e9ff214f",
+        "note": "F-37 audit note: ERC-4337 userOp #1 from a P-256 account, gas sponsored by a paymaster, self-bundled by the L1 relayer; governor #3 nonce 2 observed"
+      },
+      "accountBalanceBefore": "0",
+      "accountBalanceAfter": "0",
+      "accountEntryPointDeposit": "0",
+      "paymasterDepositAfter": "49661475999661476",
+      "relayerBalanceDelta": "12861000012861",
+      "p256Precompile": "valid"
     }
   ]
 }
