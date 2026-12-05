@@ -1133,6 +1133,17 @@
 .intro-link:focus-visible{outline:3px solid var(--ink);outline-offset:2px;border-radius:.25rem}
 .intro-link span{margin-left:.35em;text-decoration:none}
 
+/* ---------- Settlement frequency advisor (/panel/cost) ---------- */
+.view-scroll{overflow-y:auto}
+.view-scroll .avg{flex:none}
+.adv{margin-top:1.6rem;padding-top:1.4rem;border-top:1.5px solid var(--line);max-width:56rem}
+.adv h2{font-size:1.5rem}
+.adv-presets{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.9rem}
+.adv-out{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem 1.4rem;margin-top:1rem}
+.adv-out dt{font-size:.84rem;font-weight:600;color:var(--muted)}
+.adv-out dd{margin:0;font-size:1.25rem;font-weight:700;color:var(--ink)}
+@media (max-width:640px){.adv-out{grid-template-columns:1fr}}
+
 /* panel-fix */
 /* treasury numbers are never a scroll box: overflow-x:auto turned overflow-y to auto too, and the 1.08em digit strips of
    .roll are taller than the line, so Windows drew a vertical scrollbar next to the total ("99.89") */
