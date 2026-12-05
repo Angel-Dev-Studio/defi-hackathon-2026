@@ -1,0 +1,8 @@
+{
+  "borrower": "0xfdbE6728c1547833233EDbf3c8ff5b01B7AB40a3",
+  "chainId": 43113,
+  "collateral": "0xF0BFcbAAB3c9d53b735867907eA0b9ddBdf0CE3E",
+  "irm": "0x924DC9bdb6A4803c9b9D39D1E285429959D4eadf",
+  "marketId": "0xdb5b9f1752671793a9414adcb792845decaa25d0c104ea83562ac0c6868c699d",
+  "oracle": "0x404937826CD91C12C1C721cc48AD0e768c0Ec1B6"
+}
