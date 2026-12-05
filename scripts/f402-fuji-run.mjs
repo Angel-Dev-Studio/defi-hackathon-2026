@@ -22,6 +22,10 @@
 //   l1-cfo      F-12 APPROVAL 10: L1 governor #3 keyed to the CFO's REAL passkey (--qx/--qy or CFO_PASSKEY_X/Y) -> L1 relayer on the
 //               L1 tx allow-list + 1 PVLT gas -> receiver.setPeer(governor #3) on Fuji (2 approvals) -> checks (web l1.governor)
 //               l1-cfo --record <L1 tx>: verifies an order the panel sent (read-only) and records it for the web plate
+//   price-gate  F-25: opens the treasury price gate on Chainlink USDC/USD (treasury.setPriceGate, critical: 2 approvals). Default = DRY RUN
+//               (reads the feed and the treasury, eth_call of the owner call, prints current and target values); --go = APPROVAL 11,
+//               then reads priceGate() + priceGateStatus(); --record writes priceGateFeed/… into the deployment JSON.
+//               [--feed 0x…] [--max-deviation-bps 200] [--max-staleness 93600]
 //
 // Without --go a public-transaction command only prints what it would do. Secrets: read from <env-dir>/.env (PRIVATE_KEY =
 // deployer, DEPLOYER_ADDRESS, FUJI_RPC_URL, PASSKEY_TEST_KEY, optional L1_RPC_URL) and <env-dir>/.env.float402; handed to
@@ -134,7 +138,7 @@ const say = (s = "") => console.log(redact(s));
 const REHEARSAL = process.env.F402_REHEARSAL === "1";
 const FUJI_CHAIN = Number(process.env.F402_FUJI_CHAIN_ID || 43113);
 const L1_CHAIN = Number(process.env.F402_L1_CHAIN_ID || 161901);
-const FUJI_RPC = base.FUJI_RPC_URL;
+const FUJI_RPC = opt("--rpc", base.FUJI_RPC_URL); // --rpc: e.g. https://avalanche-fuji-c-chain-rpc.publicnode.com when the .env RPC rate-limits
 const L1_RPC = base.L1_RPC_URL || DEFAULT_L1_RPC;
 const isLocal = (u) => /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(u || "");
 if ((FUJI_CHAIN !== 43113 || L1_CHAIN !== 161901) && !REHEARSAL) early("F402_FUJI_CHAIN_ID / F402_L1_CHAIN_ID are for the local rehearsal only (F402_REHEARSAL=1)");
@@ -975,7 +979,107 @@ async function recordCfoOrder(tx, receiver) {
   await checks();
 }
 
-const COMMANDS = { preflight, keys, fund, "agent-id": agentId, dryrun, deploy, checks, "add-cfo": addCfo, l1: l1Step, demo, rate, harden, manifest, relayers, "l1-cfo": l1Cfo };
+// ------------------------------------------------------------------ F-25: the price gate (treasury.setPriceGate, a critical approver call)
+
+/** Chainlink USDC/USD on Fuji: verified on chain 5 Dec 2026 (description "USDC / USD", 8 decimals, 24 h heartbeat; plan/raporlar/F-25.md). */
+const FUJI_USDC_USD_FEED = "0x97FE42a7E96640D932bbc0e1580c73E705A8EB73";
+const GATE_DEFAULT_DEVIATION_BPS = 200; // 2%: the ProofVault reference-feed bound (DeployProofVault MAX_DEVIATION_BPS)
+const GATE_DEFAULT_STALENESS = 93_600; // 26 h = the feed's 24 h heartbeat + 2 h margin (the gate is fail-closed)
+const gateAbi = parseAbi([
+  "function priceGate() view returns (address feed, uint16 maxDeviationBps, uint32 maxStaleness)",
+  "function priceGateStatus() view returns (bool ok, uint256 deviationBps)",
+  "function owner() view returns (address)",
+  "function paymentsPaused() view returns (bool)",
+  "function setPriceGate(address feed, uint16 maxDeviationBps, uint32 maxStaleness)",
+]);
+const feedAbi = parseAbi(["function description() view returns (string)", "function decimals() view returns (uint8)", "function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)"]);
+const approverGateAbi = parseAbi(["function critThreshold() view returns (uint256)", "function isTargetAllowed(address) view returns (bool)", "function isKey(bytes32 qx, bytes32 qy) view returns (bool)"]);
+
+async function priceGateCmd() {
+  const dep = readJson(paths.cDep) ?? die("deploy first");
+  const T = dep.Float402Treasury;
+  const AP = dep.PasskeyApprover;
+  const feed = opt("--feed", FUJI_USDC_USD_FEED);
+  const maxDev = Number(opt("--max-deviation-bps", String(GATE_DEFAULT_DEVIATION_BPS)));
+  const maxStale = Number(opt("--max-staleness", String(GATE_DEFAULT_STALENESS)));
+  if (!/^0x[0-9a-fA-F]{40}$/.test(feed) || !Number.isInteger(maxDev) || maxDev < 1 || maxDev > 10_000 || !Number.isInteger(maxStale) || maxStale < 1) die("price-gate [--feed 0x…] [--max-deviation-bps 1..10000] [--max-staleness <seconds>]");
+  const c = fuji();
+  const target = { feed, maxDev, maxStale };
+  const same = (g) => g[0].toLowerCase() === feed.toLowerCase() && g[1] === maxDev && g[2] === maxStale;
+
+  say(`price gate on the company treasury ${T} (chain ${FUJI_CHAIN})`);
+  // 1. the feed itself
+  const [desc, dec, round, blk] = await Promise.all([call(c, feed, feedAbi, "description"), call(c, feed, feedAbi, "decimals"), call(c, feed, feedAbi, "latestRoundData"), c.getBlock()]);
+  const [, answer, , updatedAt] = round;
+  const now = Number(blk.timestamp);
+  const age = now - Number(updatedAt);
+  const peg = 10n ** BigInt(dec);
+  const delta = answer > peg ? answer - peg : peg - answer;
+  const devBps = (delta * 10_000n) / peg;
+  say(`  feed ${feed}: "${desc}", ${dec} decimals, answer ${formatUnits(answer, dec)} USD, updated ${age} s ago (block time ${now})`);
+  say(`  deviation from 1.00: ${devBps} bps (limit ${maxDev}); staleness limit ${maxStale} s = ${(maxStale / 3600).toFixed(1)} h (age now ${age} s = ${((age / maxStale) * 100).toFixed(0)}% of it)`);
+  const feedOk = answer > 0n && age >= 0 && age <= maxStale && devBps <= BigInt(maxDev);
+  if (!/USDC\s*\/\s*USD/i.test(desc) && feed.toLowerCase() === FUJI_USDC_USD_FEED.toLowerCase()) die(`the feed description is "${desc}", not USDC / USD`);
+  if (!feedOk) die("the gate would NOT be ok right now (stale, off peg or broken feed): opening it would stop all payments (fail-closed). Not sending.");
+
+  // 2. the treasury, the approver and what the owner call would do
+  const [cur, st, owner, paused, crit, allowed] = await Promise.all([
+    call(c, T, gateAbi, "priceGate"),
+    call(c, T, gateAbi, "priceGateStatus"),
+    call(c, T, gateAbi, "owner"),
+    call(c, T, gateAbi, "paymentsPaused"),
+    call(c, AP, approverGateAbi, "critThreshold"),
+    call(c, AP, approverGateAbi, "isTargetAllowed", [T]),
+  ]);
+  if (owner.toLowerCase() !== AP.toLowerCase()) die(`treasury.owner() ${owner} is not the approver ${AP}`);
+  say(`  current priceGate(): feed ${cur[0]} maxDeviationBps ${cur[1]} maxStaleness ${cur[2]}; priceGateStatus(): ok=${st[0]} deviationBps=${st[1]}; paymentsPaused=${paused}`);
+  say(`  target  priceGate(): feed ${feed} maxDeviationBps ${maxDev} maxStaleness ${maxStale}`);
+  say(`  owner = approver ${AP}; critThreshold ${crit}; approver may call the treasury: ${allowed}`);
+  if (!allowed) die("the approver is not allowed to call the treasury");
+  const data = encodeFunctionData({ abi: gateAbi, functionName: "setPriceGate", args: [feed, maxDev, maxStale] });
+  const sim = await c.call({ account: AP, to: T, data }).then(() => "success", (e) => `REVERT (${e.shortMessage || e.message})`);
+  say(`  eth_call treasury.setPriceGate(...) as the approver (the owner): ${sim}`);
+  if (sim !== "success") die("the simulated call reverts: not sending");
+  // the software approval keys the driver will use (public key values only)
+  const keyPairs = [["setup", dep.setupKeyX, dep.setupKeyY], ["CEO", f402.CEO_PASSKEY_X, f402.CEO_PASSKEY_Y], ["backup", f402.BACKUP_PASSKEY_X, f402.BACKUP_PASSKEY_Y]].filter((k) => HEX32.test(k[1] || "") && HEX32.test(k[2] || ""));
+  const reg = [];
+  for (const [n, x, y] of keyPairs) if (await call(c, AP, approverGateAbi, "isKey", [x, y])) reg.push(n);
+  say(`  software approver keys still registered (need ${crit}): ${reg.join(", ") || "none"}`);
+  if (BigInt(reg.length) < crit) die(`fewer than ${crit} software approver keys are registered: approve with the passkeys from the panel instead`);
+  say(`  expected after: priceGateStatus() ok=true, deviationBps ${devBps} (feed read now, same arithmetic as the contract)`);
+
+  let done = same(cur) && st[0];
+  if (same(cur)) say("\nthe gate already has these values: nothing to send");
+  else if (cur[0] !== ZERO) say(`\nnote: the gate is already set to another feed/values (${cur[0]}); this call replaces it`);
+
+  if (!done) {
+    if (!gate(11, `open the price gate: treasury.setPriceGate(${feed}, ${maxDev}, ${maxStale}) (critical: setup + CEO software approvals, 2 public transactions; payments pause if the feed is later older than ${(maxStale / 3600).toFixed(0)} h)`)) {
+      if (flag("--record")) say("  (--record without --go records only a gate that is already on chain)");
+      return;
+    }
+    const r = await driver(["--phases", "price-gate", "--price-feed", feed, "--max-deviation-bps", String(maxDev), "--max-staleness", String(maxStale), "--log", paths.demoLog, "--append-log"]);
+    if (r.code !== 0) die("price-gate failed: read the message above");
+    // the setPriceGate approval tx = the last tx line of the driver output
+    const txs = [...r.out.matchAll(/tx (0x[0-9a-fA-F]{64})/g)].map((m) => m[1]);
+    target.tx = txs[txs.length - 1];
+  }
+  const [g2, s2] = await Promise.all([call(c, T, gateAbi, "priceGate"), call(c, T, gateAbi, "priceGateStatus")]);
+  say(`  priceGate(): feed ${g2[0]} maxDeviationBps ${g2[1]} maxStaleness ${g2[2]}`);
+  say(`  priceGateStatus(): ok=${s2[0]} deviationBps=${s2[1]}`);
+  if (!same(g2) || !s2[0]) die("the gate is not as expected after the call (see above)");
+  if (flag("--record")) {
+    const d = readJson(paths.cDep);
+    d.priceGateFeed = feed;
+    d.priceGateMaxDeviationBps = maxDev;
+    d.priceGateMaxStaleness = maxStale;
+    if (target.tx) d.priceGateTx = target.tx;
+    writeJson(paths.cDep, d);
+    say(`  recorded in ${paths.cDep.replace(root, ".")} (priceGateFeed, priceGateMaxDeviationBps, priceGateMaxStaleness${target.tx ? ", priceGateTx" : ""})`);
+  }
+  say("price gate: set and ok");
+}
+
+const COMMANDS = { preflight, keys, fund, "agent-id": agentId, dryrun, deploy, checks, "add-cfo": addCfo, l1: l1Step, demo, rate, harden, manifest, relayers, "l1-cfo": l1Cfo, "price-gate": priceGateCmd };
 if (!COMMANDS[cmd]) {
   console.log(readFileSync(fileURLToPath(import.meta.url), "utf8").split("\n").slice(1, 30).map((l) => l.replace(/^\/\/ ?/, "")).join("\n"));
   process.exit(cmd ? 2 : 0);

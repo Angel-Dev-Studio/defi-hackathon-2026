@@ -21,6 +21,7 @@
 //   wire-l1    receiver.setPeer(L1 blockchainID, L1 governor) from --l1-deployment <json> (K-06 control plane)
 //   add-cfo    approver.addKey(CFO_PASSKEY_X, CFO_PASSKEY_Y): the real CFO passkey, created later on the Vercel origin
 //   harden     approver.removeKey(setup key): the software setup key stops being an approver key
+//   price-gate F-25: treasury.setPriceGate(--price-feed, --max-deviation-bps, --max-staleness) (the Chainlink USDC/USD gate)
 // Keys: local (chain 31337) = anvil default accounts; any other chain reads the key from the environment variable NAMES
 // DEPLOYER_PRIVATE_KEY KEEPER_PRIVATE_KEY AGENT_PRIVATE_KEY TERM_VENDOR_PRIVATE_KEY SETUP_P256_KEY CEO_P256_KEY BACKUP_P256_KEY.
 // Approvals use the registered software keys in the order SETUP, CEO, BACKUP (a key removed by `harden` is skipped).
@@ -69,7 +70,7 @@ const keep = args.includes("--keep");
 const l1DeploymentPath = arg("--l1-deployment");
 const refillWait = !args.includes("--no-refill-wait");
 const ALL = ["liquidity", "calls", "runaway", "unbrake", "sell", "keeper", "govern", "maturity", "rate"];
-const ADMIN = ["wire-l1", "add-cfo", "harden"];
+const ADMIN = ["wire-l1", "add-cfo", "harden", "price-gate"];
 const phases = new Set((arg("--phases", "all") === "all" ? ALL : arg("--phases")!.split(",")).map((s) => s.trim()));
 for (const p of phases) if (!ALL.includes(p) && !ADMIN.includes(p)) throw new Error(`unknown phase ${p}`);
 const adminOnly = [...phases].every((p) => ADMIN.includes(p));
@@ -181,6 +182,7 @@ const approverAbi = parseAbi([
   "function critThreshold() view returns (uint256)",
   "function addKey(bytes32 qx, bytes32 qy)",
   "function removeKey(bytes32 qx, bytes32 qy)",
+  "function setPriceGate(address feed, uint16 maxDeviationBps, uint32 maxStaleness)",
   "event ApprovalRecorded(bytes32 indexed actionHash, bytes32 qx, bytes32 qy, uint256 count, uint256 required, uint8 class_)",
   "event PublicKeySet(bytes32 qx, bytes32 qy)",
   "event KeyRemoved(bytes32 qx, bytes32 qy)",
@@ -502,6 +504,37 @@ async function admin() {
     for (const e of events(rc)) if (e.eventName === "PeerSet") say(`      PeerSet: L1 ${e.args.chainId} governor ${e.args.peer}`);
     const after = await pub.readContract({ address: CTRL, abi: receiverAbi, functionName: "peer" });
     if (after.toLowerCase() !== governor.toLowerCase()) throw new Error("receiver peer not set");
+  });
+
+  await phase("price-gate", "open the price gate on the Chainlink USDC/USD feed (critical: two approvals)", async () => {
+    const feedAddr = arg("--price-feed") as Address | undefined;
+    const maxDev = Number(arg("--max-deviation-bps", "0"));
+    const maxStale = Number(arg("--max-staleness", "0"));
+    if (!feedAddr || !/^0x[0-9a-fA-F]{40}$/.test(feedAddr) || !(maxDev > 0 && maxDev <= 10_000) || !(maxStale > 0)) {
+      throw new Error("--price-feed <address> --max-deviation-bps <1..10000> --max-staleness <seconds> are required");
+    }
+    const gateAbi = parseAbi([
+      "function priceGate() view returns (address feed, uint16 maxDeviationBps, uint32 maxStaleness)",
+      "function priceGateStatus() view returns (bool ok, uint256 deviationBps)",
+    ]);
+    const [cur, st0] = await Promise.all([
+      pub.readContract({ address: T, abi: gateAbi, functionName: "priceGate" }),
+      pub.readContract({ address: T, abi: gateAbi, functionName: "priceGateStatus" }),
+    ]);
+    if (cur[0].toLowerCase() === feedAddr.toLowerCase() && cur[1] === maxDev && cur[2] === maxStale) {
+      say("    the price gate already has these values: nothing to do");
+      return;
+    }
+    if (!st0[0] && cur[0] !== "0x0000000000000000000000000000000000000000") say("    note: the current gate is NOT ok (this change replaces it)");
+    const data = encodeFunctionData({ abi: approverAbi, functionName: "setPriceGate", args: [feedAddr, maxDev, maxStale] });
+    await viaApprover("approver.execute(treasury.setPriceGate(USDC/USD feed))", T, data, await signers(2, "setPriceGate"));
+    const [after, st] = await Promise.all([
+      pub.readContract({ address: T, abi: gateAbi, functionName: "priceGate" }),
+      pub.readContract({ address: T, abi: gateAbi, functionName: "priceGateStatus" }),
+    ]);
+    if (after[0].toLowerCase() !== feedAddr.toLowerCase() || after[1] !== maxDev || after[2] !== maxStale) throw new Error("price gate not set as requested");
+    say(`    priceGate(): feed ${after[0]} maxDeviationBps ${after[1]} maxStaleness ${after[2]} s; priceGateStatus(): ok=${st[0]} deviationBps=${st[1]}`);
+    if (!st[0]) throw new Error("price gate set but priceGateStatus() is NOT ok: payments are paused (fail-closed); see the numbers above");
   });
 
   await phase("harden", "remove the software setup key from the approver (critical: two approvals)", async () => {
