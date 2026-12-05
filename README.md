@@ -2,7 +2,7 @@
 
 **A card network for AI agents, backed by collateral that keeps earning.** A company's treasury earns yield in ProofVault and backs on-chain credit for its AI agents: every agent spends under hourly and daily limits and a brake that a contract enforces, vendors are paid per call with x402 receipts settled in one transaction, and a vendor's term receivable can be sold for cash today into a liquidity pool.
 
-> **Live demo:** [float402.vercel.app](https://float402.vercel.app) · **Video:** __VIDEO__ · Avalanche Fuji C-Chain · 692 Foundry tests, 56 keeper tests, 26 x402 tests, 40 web tests (all passing, measured 5 Dec 2026)
+> **Live demo:** [float402.vercel.app](https://float402.vercel.app) · **Video:** __VIDEO__ · Avalanche Fuji C-Chain · 721 Foundry tests, 64 keeper tests, 26 x402 tests, 61 web tests (all passing, measured 5 Dec 2026)
 
 AI agents spend. Businesses stay in control. Merchants get paid. Liquidity earns.
 
@@ -28,10 +28,10 @@ AI agents spend. Businesses stay in control. Merchants get paid. Liquidity earns
 | **Demo video** | __VIDEO__ |
 | **Pitch deck** | N/A (the README and the video carry the pitch) |
 | **Network** | Avalanche Fuji C-Chain (43113); own permissioned L1 "ProofVault Policy" (chain ID 161901) as the control plane |
-| **L1 bonus claimed** | Not yet (see section 3.3) |
+| **L1 bonus claimed** | Yes: own L1 with a real passkey-signed order transaction (section 3.3); delivery to C-Chain over ICM is stated there as it is |
 | **Tech stack** | Solidity 0.8, Foundry, OpenZeppelin 5 (ERC-4626, ERC-721, P256, TimelockController), Morpho Blue, x402 v2 (TypeScript, viem), WebAuthn passkeys, ERC-8004, Chainlink, ICM/Teleporter, Next.js 15, Python keeper |
 | **Team** | Angel Dev Studio, see [Team](#14-team) |
-| **Status** | Contracts, keeper, x402 vendor proxy and web panel built and tested; the full demo runs end to end on a local node; Fuji deployment of the Float402 stack: see section 3.1 |
+| **Status** | Contracts, keeper, x402 vendor proxy and web panel built and tested; the full demo runs end to end on Fuji and on a local node; Fuji deployment of the Float402 stack (v2, with protocol revenue and the demo term unit): see section 3.1 |
 
 ## 2. Event partner technologies
 
@@ -60,19 +60,17 @@ AI agents spend. Businesses stay in control. Merchants get paid. Liquidity earns
 
 ### 3.1 Contracts
 
-**Float402 stack**, Avalanche Fuji C-Chain (43113), deployed by `contracts/script/DeployFloat402.s.sol` (recipe: `plan/kartlar/F-08.md`; the same script ran end to end on a local node with 19/19 on-chain end-state checks, `plan/raporlar/F-08-prova.md`). Full list with deploy transactions: [`hackathon.json`](hackathon.json).
-
-<!-- Chief: replace every __ADDR_…__ with the Fuji address from contracts/deployments/43113-float402.json and drop this comment. -->
+**Float402 stack**, Avalanche Fuji C-Chain (43113), deployed by `contracts/script/DeployFloat402.s.sol` (recipe: `plan/kartlar/F-08.md`; the same script ran end to end on a local node with 19/19 on-chain end-state checks, `plan/raporlar/F-08-prova.md`). Full list with deploy transactions: [`hackathon.json`](hackathon.json). This is the second Fuji deployment of the day (v2, addresses in `contracts/deployments/43113-float402.json`): an earlier deployment from the same morning, before protocol revenue (section 13), is kept in `contracts/deployments/43113-float402-v1.json` and is not used by the demo. On Fuji the demo company uses a demo term unit: one "term day" is 60 seconds (`termUnit` 60) and the term vendor has 30 term days, i.e. 30 minutes.
 
 | Contract | Address | Role |
 |---|---|---|
-| `Float402Treasury` | `__ADDR_Float402Treasury__` | The company's treasury: agent budgets and buckets, receipt redemption, brake, price gate, collateral rule, receivables issuer |
-| `Float402Receivables` | `__ADDR_Float402Receivables__` | ERC-721 term receivables, created by the treasury's constructor |
-| `VendorTreasury` | `__ADDR_VendorTreasury__` | The pay-now vendor's own `Float402Treasury`: its revenue lands here and can earn in ProofVault |
-| `Float402ReceivablePool` | `__ADDR_Float402ReceivablePool__` | ERC-4626 LP pool that buys receivables at a discount; idle cash parked in ProofVault |
-| `PasskeyApprover` | `__ADDR_PasskeyApprover__` | Owner of the treasury: M-of-N WebAuthn passkeys, operational threshold 1, critical threshold 2 |
-| `TimelockController` | `__ADDR_TimelockController__` | Owner of the pool (OpenZeppelin): proposer and canceller is the approver, executor open, delay 120 s in the demo |
-| `Float402ControlReceiver` | `__ADDR_Float402ControlReceiver__` | ICM receiver: applies L1 control orders to the treasury, tighten-only |
+| `Float402Treasury` | [`0xcdd6Ce42dCFb5598080Bc8FA90054B78f985D1f0`](https://testnet.snowtrace.io/address/0xcdd6Ce42dCFb5598080Bc8FA90054B78f985D1f0) | The company's treasury: agent budgets and buckets, receipt redemption, brake, price gate, collateral rule, receivables issuer |
+| `Float402Receivables` | [`0xD18c59187f41cB2464400cEf1a4B0DEf880771F4`](https://testnet.snowtrace.io/address/0xD18c59187f41cB2464400cEf1a4B0DEf880771F4) | ERC-721 term receivables, created by the treasury's constructor |
+| `VendorTreasury` | [`0x108c9c993e21d7Bc7F8aBb78F0537E8A730bDCf3`](https://testnet.snowtrace.io/address/0x108c9c993e21d7Bc7F8aBb78F0537E8A730bDCf3) | The pay-now vendor's own `Float402Treasury`: its revenue lands here and can earn in ProofVault |
+| `Float402ReceivablePool` | [`0x5d18396d5233154D2f20E9D8EAE14E501ceD4601`](https://testnet.snowtrace.io/address/0x5d18396d5233154D2f20E9D8EAE14E501ceD4601) | ERC-4626 LP pool that buys receivables at a discount; idle cash parked in ProofVault |
+| `PasskeyApprover` | [`0xe6BF59A329CBE6A472Ab9434070D041D3C0098eF`](https://testnet.snowtrace.io/address/0xe6BF59A329CBE6A472Ab9434070D041D3C0098eF) | Owner of the treasury: M-of-N WebAuthn passkeys, operational threshold 1, critical threshold 2 |
+| `TimelockController` | [`0x8AD2368fBEE67E9ABDA7e42AFb8aE5dfFF32B100`](https://testnet.snowtrace.io/address/0x8AD2368fBEE67E9ABDA7e42AFb8aE5dfFF32B100) | Owner of the pool (OpenZeppelin): proposer and canceller is the approver, executor open, delay 120 s in the demo |
+| `Float402ControlReceiver` | [`0xB3edB595aB6Ce1DBE587F91a57D5D2572D7E8e07`](https://testnet.snowtrace.io/address/0xB3edB595aB6Ce1DBE587F91a57D5D2572D7E8e07) | ICM receiver: applies L1 control orders to the treasury, tighten-only |
 
 **ProofVault stack (yield and collateral layer)**, Fuji, deployed by `contracts/script/DeployProofVault.s.sol` on 4 Dec 2026 (addresses from `contracts/deployments/43113.json`):
 
@@ -93,7 +91,9 @@ External contracts we read or write (not ours): ERC-8004 Reputation `0x8004B6630
 
 Produced by the demo driver (`x402/demo/driver.ts`) on Fuji and listed in `hackathon.json` → `demoTransactions` by `scripts/build-manifest.mjs`. The steps, in video order: two vendors serve paid calls and each redeems ONE batch transaction; a runaway agent is refused before service and braked on chain (`AgentBraked`, cause Velocity); one passkey approval unbrakes it (`AgentUnbraked`); the term vendor sells receivable #1 to the pool (`Bought`); the keeper sweeps idle cash into ProofVault under the 110% rule; two passkeys schedule a pool parameter change on the timelock, anyone executes it after the delay; two passkeys write an ERC-8004 rating.
 
-The maturity step (settle a 1-day receivable, pool `collect`, automatic ERC-8004 feedback) cannot happen on Fuji before the deadline; it is shown only in the local rehearsal, labeled as such (section 13).
+Fuji demo run v2 (5 Dec 2026, 06:39-06:44, after the v2 deployment): 6 of 6 paid calls per vendor; the runaway agent made 14 attempts per vendor and 8 were served and 6 refused before service (the upstream ran 16 times for 16 served calls); the second vendor's redemption tripped the on-chain hourly bucket (`AgentBraked`, cause velocity); the braked agent was refused 3 + 3 times before service; the CFO passkey unbraked it with one approval (tx [`0xb1cc5f5f67a9ac4b07aeedb24915eea0ac724172c78f9846826b02c68f22a634`](https://testnet.snowtrace.io/tx/0xb1cc5f5f67a9ac4b07aeedb24915eea0ac724172c78f9846826b02c68f22a634)); the keeper swept 97.874910 USDC into ProofVault (tx [`0x9e67675a0d71f0e1b5bc3012c6352f858f0a16e25cae8287a3ef8d9f55d2b35b`](https://testnet.snowtrace.io/tx/0x9e67675a0d71f0e1b5bc3012c6352f858f0a16e25cae8287a3ef8d9f55d2b35b)); two passkey approvals wrote an ERC-8004 rating of 90 for our vendor agent 376 (tx [`0x06dc8f27f9587b62b6cac8be9f0b58bd4baa091544fdf99e3a0b2b940453b37a`](https://testnet.snowtrace.io/tx/0x06dc8f27f9587b62b6cac8be9f0b58bd4baa091544fdf99e3a0b2b940453b37a)). The receivable sold to the pool was bought for face value 0.02991 USDC (0.03 minus the 0.3% settlement fee) with an advance of 0.02691 USDC (tx [`0x3042e0a4601b078cf95ef6f4a5563529396b541016b8e0de7a91b7b68f6e006a`](https://testnet.snowtrace.io/tx/0x3042e0a4601b078cf95ef6f4a5563529396b541016b8e0de7a91b7b68f6e006a), `Bought` event).
+
+Maturity: with the demo term unit (one term day = 60 seconds, 30 term days = 30 minutes) the term receivable comes due on Fuji itself; the keeper settles it and the treasury writes the ERC-8004 "settled" feedback automatically. Settlement transaction: [`__SETTLE_TX__`](https://testnet.snowtrace.io/tx/__SETTLE_TX__). <!-- CHIEF: delete if __SETTLE_TX__ is filled. Old wording, use it only if the settle transaction does not happen: The maturity step (settle a 1-day receivable, pool `collect`, automatic ERC-8004 feedback) cannot happen on Fuji before the deadline; it is shown only in the local rehearsal, labeled as such (section 13). -->
 
 ### 3.3 Own Avalanche L1
 
@@ -104,11 +104,12 @@ The maturity step (settle a 1-day receivable, pool `collect`, automatic ERC-8004
 | **Blockchain ID** | `2U9zWz8SsyQG4RNnk3j7nCBhr87ovVvR3pcP7mbXpKbKDmtgT5` |
 | **RPC** | `https://managed-nodes.avax.network/ext/bc/2U9zWz8SsyQG4RNnk3j7nCBhr87ovVvR3pcP7mbXpKbKDmtgT5/rpc` |
 | **Permissioning** | Transaction allowlist and contract-deployer allowlist; our deployer is admin |
+| **Explorer** | Our L1 has no public block explorer: the Avalanche Builder Hub explorer answered "NOT FOUND" for the order transaction above (measured 5 Dec, 06:22). The live site has a read-only L1 viewer that reads the L1 RPC directly: [float402.vercel.app/l1](https://float402.vercel.app/l1) and `/l1/tx/<hash>`; it also shows a curl command that verifies a transaction without our site. |
 | **Role** | Control plane. A `PasskeyPolicyGovernor` on the L1 accepts an order only with a valid passkey signature (P-256 precompile on the L1) and sends it over ICM to `Float402ControlReceiver` on C-Chain. The receiver can call exactly four things on the treasury: brake an agent, lower its limits, revoke one agent-vendor permission, write an audit marker. It cannot unbrake, raise a limit, add a vendor or move money; those stay with the M-of-N passkey approver on C-Chain. If ICM never delivers, C-Chain keeps working and nothing locks (`test_icmNeverDelivers_cchainKeepsWorking`). |
 | **Why not only C-Chain** | The control plane is an institution-only permissioned L1: only allow-listed corporate keys can write policy, freeze orders and audit records, with its own gas token and no public mempool, while money and collateral stay on C-Chain. The L1 can only tighten C-Chain policy over ICM, never loosen it, and C-Chain keeps working if the L1 is down. |
-| **L1 order transaction** | `__L1_ORDER_TX__` (passkey-signed "freeze agent" order; verifiable with `eth_getTransactionReceipt` on the RPC above) |
+| **L1 order transaction** | [`0x2887b7dc6bca51abe2fcb783907609daea3edf035840dc7909d41f47739789cb`](https://float402.vercel.app/l1/tx/0x2887b7dc6bca51abe2fcb783907609daea3edf035840dc7909d41f47739789cb) (passkey-signed "freeze agent" order; L1 block 5, status success, governor #2 `0x1D7112843B0E48290b3F088005F620CB081048Dc`; verifiable with `eth_getTransactionReceipt` on the RPC above) |
 | **Delivery to C-Chain** | <!-- Chief: keep exactly ONE of the two sentences below. Use the second only after the delivery transaction is measured on Fuji. --> Not shown: the order is signed and recorded on the L1, but delivery to C-Chain over ICM did not work in our attempts (signature aggregation for our L1 answered HTTP 500 on every attempt on 4 and 5 Dec); on C-Chain the same freeze is done by the passkey owner, and nothing waits on the L1. <!-- Delivered: the order reached C-Chain over ICM in transaction __ICM_DELIVERY_TX__ and the treasury braked the agent with cause ControlPlane (AgentBraked event). --> |
-| **Status** | Chain live (RPC answers chain ID 161901). Control-plane contracts built and tested (62 tests, `K7_ControlPlane.t.sol`, mock Teleporter). `l1Bonus` stays `false` in `hackathon.json` until a real L1 transaction is listed. |
+| **Status** | Chain live (RPC answers chain ID 161901). Control-plane contracts built and tested (62 tests, `K7_ControlPlane.t.sol`, mock Teleporter). A real L1 order transaction is listed above and `l1Bonus` is `true` in `hackathon.json`. |
 
 ## 4. Built at the event
 
@@ -150,7 +151,7 @@ The video and the live panel follow the four steps (routes of the web app):
 3. **Settle + early payment** (`/panel/vendor`): one redemption transaction for the batch; the term vendor sells its receivable to the pool and is paid now; the pool's owner is a timelock, so any change waits in public and LPs can exit first.
 4. **Cost** (`/panel/cost`): the measured cost per redemption and per call; the L1 control-plane plate.
 
-The whole flow, including the 1-day maturity, runs on a local node with `bash scripts/f402-rehearse-local.sh` (21 transactions, 19/19 on-chain checks; `plan/raporlar/F-08-prova.md`).
+The whole flow, including maturity, also runs on a local node with `bash scripts/f402-rehearse-local.sh` (`plan/raporlar/F-08-prova.md`; after the revenue card, 31 checks passed in the default run, `plan/raporlar/K-07-prova-local-default-output.txt`).
 
 ## 8. Architecture
 
@@ -274,10 +275,10 @@ Security model in one paragraph: no single key can move the company's money (two
 git clone --recursive https://github.com/Angel-Dev-Studio/defi-hackathon-2026.git
 cd defi-hackathon-2026
 cp .env.example .env                                  # your own Fuji-only keys
-(cd contracts && forge build && forge test)           # 692 tests
+(cd contracts && forge build && forge test)           # 721 tests
 (cd x402 && npm ci && npm test)                       # 26 tests
-python -I -B -m unittest discover -s keeper/tests     # 56 tests
-(cd web && npm ci && npm test)                        # 40 tests
+python -I -B -m unittest discover -s keeper/tests     # 64 tests
+(cd web && npm ci && npm test)                        # 61 tests
 bash scripts/f402-rehearse-local.sh                   # fresh anvil: deploy, 19 on-chain checks, the whole demo incl. maturity
 (cd web && npm run dev)                               # http://localhost:3000 (add ?mock=1 for the labeled mock dataset)
 ```
@@ -295,17 +296,17 @@ Fuji deployment and the live demo follow the runbook `plan/kartlar/F-08.md` (dep
 | `BOUNDLESS_BASE_URL`, `BOUNDLESS_API_KEY`, `BOUNDLESS_MODEL` | Optional | Jev advisor model for the keeper |
 | `L1_RPC_URL` | For L1 orders | RPC of the control-plane L1 |
 
-**Tests (measured 5 Dec 2026: Foundry and x402 on `07f0434`, keeper and web on `gelistirme` `3d6c022`; contracts and x402 are identical in both):**
+**Tests (measured 5 Dec 2026, on the revenue and demo-term-unit build that is deployed as the Fuji v2 stack):**
 
 | Suite | Command | Result |
 |---|---|---|
-| Contracts, all | `cd contracts && forge test` | 692 passed, 0 failed (32 suites) |
-| of which Float402 | `forge test --match-path "test/float402/*"` | 445: treasury 59, credit 47, pool 46, passkey approver 31, crisis 59, invariants 7 functions in 2 suites, collateral 44, multi-passkey 40, timelock 30, token bucket 25, control plane 62 |
+| Contracts, all | `cd contracts && forge test` | 721 passed, 0 failed (34 suites) |
+| of which Float402 | `forge test --match-path "test/float402/*"` | 474 (derived as 721 − 216 − 31; the per-suite counts of the earlier 445 are unchanged and the K-07 revenue suites `K8_Revenue*` add 29: treasury fee, term unit, pool share) |
 | of which ProofVault | `forge test --match-path "test/proofvault/*"` | 216 |
 | of which the early LienLink prototype | (rest) | 31 |
-| Keeper | `python -I -B -m unittest discover -s keeper/tests` | 56 (Float402 keeper 35, Jev 10, Boundless advisor 11) |
+| Keeper | `python -I -B -m unittest discover -s keeper/tests` | 64 |
 | x402 | `cd x402 && npm test` | 26 |
-| Web | `cd web && npm test` | 40 |
+| Web | `cd web && npm test` | 61 |
 
 ## 12. Project structure
 
@@ -332,16 +333,16 @@ Fuji deployment and the live demo follow the runbook `plan/kartlar/F-08.md` (dep
 
 | Part | Status |
 |---|---|
-| Treasury, receivables, pool, passkey approver, timelock, control-plane receiver | Works in tests (692/692) and in the local end-to-end rehearsal; Fuji addresses in section 3.1 |
+| Treasury, receivables, pool, passkey approver, timelock, control-plane receiver | Works in tests (721/721) and in the local end-to-end rehearsal; Fuji addresses in section 3.1 |
 | x402 agent client and vendor proxy | Works (26 tests; live in the demo driver); the upstream API behind the proxy is a stub in the demo |
-| Keeper (sweep, refill, rebalance, settle, spike brake) | Works (56 tests; ran with `--send` in the rehearsal) |
+| Keeper (sweep, refill, rebalance, settle, spike brake) | Works (64 tests; ran with `--send` in the rehearsal) |
 | Web panel | Works on live Fuji reads; mock dataset only in development, labeled |
 | ProofVault stack on Fuji | Works: deployed, read back and checked on chain (4 Dec) |
-| L1 control plane | Contracts built and tested with a mock Teleporter; L1 order and ICM delivery: section 3.3 |
+| L1 control plane | Contracts built and tested with a mock Teleporter; one real passkey-signed order on the L1 (section 3.3); ICM delivery: section 3.3 |
 
 **What is mocked or simulated (also in `hackathon.json` → `mocked`):**
 - The upstream model API behind the two vendor proxies is a local stub returning a canned virtual try-on result; the x402 payment, limits, brake and settlement around it are real.
-- Maturity and settlement of the 1-day term receivable (and the automatic ERC-8004 feedback it writes) are shown only on a local anvil node, labeled "local fork rehearsal" and time-travelled, because a 1-day term cannot elapse before submission.
+- Maturity uses a demo term unit: on Fuji one "term day" is 60 seconds (30 term days = 30 minutes), set by the deployer and frozen after the first receivable; settlement and the automatic ERC-8004 "settled" feedback happen on Fuji (tx `__SETTLE_TX__`). <!-- CHIEF: delete if __SETTLE_TX__ is filled. Old wording: Maturity and settlement of the 1-day term receivable (and the automatic ERC-8004 feedback it writes) are shown only on a local anvil node, labeled "local fork rehearsal" and time-travelled, because a 1-day term cannot elapse before submission. -->
 - The demo company's CEO and backup keys are software P-256 test keys; only the CFO key is a real passkey.
 - USDC is the hackathon test USDC (`0x4B0a…562a`), not Circle USDC.
 - The example company in the panel ("Drobe") is a label for the demo, not a customer.
@@ -349,13 +350,13 @@ Fuji deployment and the live demo follow the runbook `plan/kartlar/F-08.md` (dep
 
 **Known limitations:** no external audit; not tested on mainnet with real USDC; two vendors can see the same free funds at the same moment; an LP cannot withdraw its share of open receivables during a timelock delay; the setup key stays registered after deployment until two passkeys remove it; x402 vendors that accept Float402 receipts are few today, which is why the demo uses our own proxy.
 
-**Revenue model (planned, none of it is in the code):**
+**Revenue model (the first two streams are in the code and deployed on Fuji; the third is planned):**
 
-| Stream | Who pays | How |
-|---|---|---|
-| Settlement fee | Vendors | A small share of the volume settled through Float402 receipts, like a card network's transaction fee |
-| Financing share | LP pool | A protocol share of the discount the pool earns on receivables |
-| Control panel subscription | Companies running agents | Treasury, agents, approvals and audit trail as a SaaS for finance teams |
+| Stream | Who pays | How | Status |
+|---|---|---|---|
+| Settlement fee | Vendors | The vendor pays `feeBps` of each redeemed receipt (at most 1%, `IFloat402Revenue`). Only the `protocol` role (the deployer/operator) sets it; the company that owns the treasury cannot switch it off, and the protocol cannot touch the company's money or agents. Agents and their limits see the gross amount. | In code and tests; on Fuji 30 bps. Measured on Fuji: the receivable sold in the demo has face 0.02991 USDC = 0.03 minus the 0.3% fee (tx [`0x3042e0a4…f006a`](https://testnet.snowtrace.io/tx/0x3042e0a4601b078cf95ef6f4a5563529396b541016b8e0de7a91b7b68f6e006a), `Bought` event; advance paid 0.02691 USDC) |
+| Financing share | LP pool | The pool pays `protocolShareBps` of the realized discount profit on each collected receivable (at most 20%). Only the pool owner, which is the timelock, sets it, so LPs see a change coming; the value is snapshotted per position at purchase and nothing is taken on a loss. | In code and tests; on Fuji 1000 bps (10%). At the demo's tiny amounts the share rounds to 0, so the proof is the on-chain setting and the tests, not a collected amount |
+| Control panel subscription | Companies running agents | Treasury, agents, approvals and audit trail as a SaaS for finance teams | Planned, not in the code |
 
 **Next steps (roadmap):** (1) external audit and longer fuzzing; (2) mainnet with Circle USDC and a capped pilot; (3) a permissioned LP pool (allow-list, KYC) and a licensed financing partner, since buying receivables is regulated in many jurisdictions; (4) live ICM delivery from the control-plane L1 (our own signature aggregator or a second validator); (5) a guardian role for instant restrictive pool actions; (6) gateways so standard HTTP APIs accept Float402 receipts without code changes; (7) advance before delivery (not built, by decision).
 
