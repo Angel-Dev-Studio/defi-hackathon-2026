@@ -37,9 +37,9 @@ test("selectors: execute matches the compiled PasskeyApprover ABI, submit matche
 
 test("L1 order: the web builds the CLI's order data, actionHash and submit calldata byte for byte", () => {
   const data = freezeOrderData(AGENT);
-  const cli = decodeFunctionData({ abi: governorAbi, data: fixture.calldata as Hex });
-  assert.equal(cli.args[0].toLowerCase(), RCV.toLowerCase());
-  assert.equal(data, cli.args[1], "abi.encode(uint8(1), abi.encode(agent))");
+  const cli = decodeFunctionData({ abi: governorAbi, data: fixture.calldata as Hex }).args as readonly [Address, Hex, WebAuthnAuthArg];
+  assert.equal(cli[0].toLowerCase(), RCV.toLowerCase());
+  assert.equal(data, cli[1], "abi.encode(uint8(1), abi.encode(agent))");
   assert.equal(governorActionHash(BigInt(fixture.chainId), GOV, BigInt(fixture.nonce), RCV, data), fixture.actionHash);
   assert.equal(submitCalldata(RCV, data, cliAuth()), fixture.calldata.toLowerCase());
   // the chain id, governor and nonce are all bound: any other value gives another challenge

@@ -95,6 +95,20 @@ export const network = {
   explorer: isLocal ? null : (chainConfig.cChain.explorer ?? avalancheFuji.blockExplorers.default.url).replace(/\/$/, ""),
 };
 
+/** Where the panel reads EVENT LOGS (card F-12). The public Fuji RPC refuses eth_getLogs over 100 blocks and throttles bursts
+ *  (measured 5 Dec 2026: about 9 getLogs, then HTTP 429 with no CORS header and retry-after 20-60 s, which also blocks the
+ *  snapshot reads). publicnode's Fuji RPC serves up to 50,000 blocks per eth_getLogs with CORS "*" (measured the same day; 12
+ *  calls in a row all 200), so the whole history is a few requests. NEXT_PUBLIC_F402_LOG_RPC_URL (+ _RANGE) overrides it; if the
+ *  log RPC fails the panel falls back to 100-block windows on the main RPC. Logs only: balances and limits use `network.rpcUrl`. */
+const PUBLICNODE_FUJI = "https://avalanche-fuji-c-chain-rpc.publicnode.com";
+const envLogUrl = process.env.NEXT_PUBLIC_F402_LOG_RPC_URL;
+const envLogRange = process.env.NEXT_PUBLIC_F402_LOG_RANGE;
+export const logSource: { url: string; range: bigint } = isLocal
+  ? { url: network.rpcUrl, range: 10_000n }
+  : envLogUrl && /^https:\/\//.test(envLogUrl)
+    ? { url: envLogUrl, range: envLogRange && /^\d+$/.test(envLogRange) ? BigInt(envLogRange) : 100n }
+    : file.chainId === 43113 ? { url: PUBLICNODE_FUJI, range: 10_000n } : { url: network.rpcUrl, range: 100n };
+
 export const chain = isLocal
   ? { ...avalancheFuji, id: 31337, name: "Anvil", rpcUrls: { default: { http: [network.rpcUrl] } }, contracts: {} }
   : { ...avalancheFuji, id: network.chainId, rpcUrls: { default: { http: [network.rpcUrl] } } };

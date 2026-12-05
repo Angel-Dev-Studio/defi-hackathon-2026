@@ -2,14 +2,14 @@
 
 // One viem public client and the typed reads of the Float402 panel (card F-07 §2). Every number a screen shows comes from
 // readSnapshot() (or the event scan in events.ts); a failed read throws, so the screen says "Read unavailable", never stale.
-import { createPublicClient, http, type Abi, type Address, type Hex } from "viem";
+import { createPublicClient, fallback, http, type Abi, type Address, type Hex } from "viem";
 import treasuryJson from "@/abi/float402/Float402Treasury.json";
 import receivablesJson from "@/abi/float402/Float402Receivables.json";
 import approverJson from "@/abi/float402/PasskeyApprover.json";
 import timelockJson from "@/abi/float402/TimelockController.json";
 import poolJson from "@/abi/float402/Float402ReceivablePool.json";
 import {
-  chain, configAgents, configVendors, isLocal, poolAddress, treasuryAddress, vendorTreasuryAddress,
+  chain, configAgents, configVendors, isLocal, logSource, poolAddress, treasuryAddress, vendorTreasuryAddress,
   type AgentEntry, type VendorEntry,
 } from "./config";
 
@@ -20,11 +20,16 @@ export const poolAbi = poolJson as Abi;
 /** OpenZeppelin TimelockController (K-04: the pool owner), the compiled ABI from contracts/out (scripts/export-abi.mjs). */
 export const timelockAbi = timelockJson as Abi;
 
+// F-12: reads fall back to the log RPC when the public Fuji RPC throttles (its HTTP 429 has no CORS header: a failed fetch)
+const readUrls = [chain.rpcUrls.default.http[0], logSource.url].filter((u, i, all) => all.indexOf(u) === i);
 export const publicClient = createPublicClient({
   chain,
-  transport: http(chain.rpcUrls.default.http[0]),
+  transport: readUrls.length > 1 ? fallback(readUrls.map((u) => http(u))) : http(readUrls[0]),
   batch: isLocal ? undefined : { multicall: true },
 });
+
+/** Event logs (F-12): wide eth_getLogs ranges on logSource (config.ts); events.ts falls back to 100-block windows on publicClient. */
+export const logClient = createPublicClient({ chain, transport: http(logSource.url) });
 
 export type AgentView = AgentEntry & {
   dailyLimit: bigint;

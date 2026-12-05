@@ -328,7 +328,7 @@ export function Sheet(p: SheetProps) {
       </div>
       <div className={c("acts")}>
         {!done ? <button className={c("btn", "btn-line")} type="button" onClick={p.onDecline} disabled={busy}>Decline</button> : null}
-        <button className={c("btn", "btn-ink", done && "done")} type="button" onClick={go} disabled={busy || done || via === "checking"} autoFocus={p.autoFocus}>
+        <button className={c("btn", "btn-ink", done && "done")} type="button" onClick={go} disabled={busy || done || via === "checking" || (relayOnly && via === "none")} autoFocus={p.autoFocus}>
           {done ? null : <KeyIcon />}{goLabel}
         </button>
       </div>

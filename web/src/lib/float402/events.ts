@@ -1,17 +1,19 @@
 "use client";
 
-// Chunked log scan of the Float402 contracts (card F-07 §2, F-12): from deployBlock (else the last 20,000 blocks) in windows of
-// at most 100 blocks (the public Fuji RPC refuses wider eth_getLogs ranges, measured 5 Dec), one request per window for all
-// watched contracts, 4 windows in flight. The scanned range and its events are cached (module + localStorage), so polling and
-// page reloads only read new blocks. Newest first.
+// Chunked log scan of the Float402 contracts (card F-07 §2, F-12): from deployBlock (else the last 20,000 blocks), one
+// eth_getLogs per window for all watched contracts. Windows: logSource.range blocks on the log RPC (publicnode, 10,000), and
+// if that fails, at most 100 blocks on the main RPC (the public Fuji RPC refuses wider ranges and throttles bursts: measured
+// 5 Dec, see config.ts), 2 in flight, a few per tick. The scanned range and its events are cached (module + localStorage), so
+// polling and page reloads only read new blocks. Newest first.
 import { useEffect, useState } from "react";
 import { decodeFunctionData, type Abi, type AbiEvent, type Address, type Hash, type Hex } from "viem";
-import { deployBlock, network, poolAddress, treasuryAddress } from "./config";
-import { approverAbi, poolAbi, publicClient, timelockAbi, treasuryAbi } from "./chain";
+import { deployBlock, logSource, network, poolAddress, treasuryAddress } from "./config";
+import { approverAbi, logClient, poolAbi, publicClient, timelockAbi, treasuryAbi } from "./chain";
 import { fromCacheJson, logWindows, mapLimited, MAX_LOG_RANGE, toCacheJson } from "./logs.ts";
 
-const WINDOWS_PER_TICK = 60; // 6,000 blocks per tick (~2.5 h of Fuji at ~1.5 s per block)
-const PARALLEL = 4;
+const WIDE_WINDOWS_PER_TICK = 6; // 60,000 blocks per tick on the log RPC
+const NARROW_WINDOWS_PER_TICK = 6; // fallback: 600 blocks per tick on the throttled public RPC
+const PARALLEL = 2;
 const FALLBACK_WINDOW = 20_000n;
 const KEEP = 400;
 const CACHE_PREFIX = "float402.logs.v1";
@@ -97,7 +99,7 @@ const blockTimes = new Map<bigint, bigint>();
 async function stampTimes(items: Activity[]) {
   const missing = [...new Set(items.slice(0, 60).filter((x) => !blockTimes.has(x.block)).map((x) => x.block))].slice(0, 20);
   await Promise.all(missing.map(async (n) => {
-    const blk = await publicClient.getBlock({ blockNumber: n });
+    const blk = await logClient.getBlock({ blockNumber: n });
     blockTimes.set(n, blk.timestamp);
   }));
   for (const x of items) if (x.time === null && blockTimes.has(x.block)) x.time = blockTimes.get(x.block)!;
@@ -158,10 +160,18 @@ export function useActivity(enabled: boolean, extra: { approver: Address | null;
       try {
         const latest = await publicClient.getBlockNumber();
         if (state.cursor === null) state.cursor = deployBlock ?? (latest > FALLBACK_WINDOW ? latest - FALLBACK_WINDOW : 0n);
-        const wins = logWindows(state.cursor, latest, MAX_LOG_RANGE, WINDOWS_PER_TICK);
-        if (wins.length) {
-          const batches = await mapLimited(wins, PARALLEL, ([fromBlock, toBlock]) =>
+        let wins = logWindows(state.cursor, latest, logSource.range, WIDE_WINDOWS_PER_TICK);
+        let batches: unknown[][] = [];
+        try {
+          batches = await mapLimited(wins, PARALLEL, ([fromBlock, toBlock]) =>
+            logClient.getLogs({ address: addresses, events: allEvents, fromBlock, toBlock }));
+        } catch {
+          // log RPC down or refusing the range: <=100-block windows on the main RPC
+          wins = logWindows(state.cursor, latest, MAX_LOG_RANGE, NARROW_WINDOWS_PER_TICK);
+          batches = await mapLimited(wins, PARALLEL, ([fromBlock, toBlock]) =>
             publicClient.getLogs({ address: addresses, events: allEvents, fromBlock, toBlock }));
+        }
+        if (wins.length) {
           const seen = new Set(state.items.map((x) => x.id));
           const fresh = (batches.flat() as unknown as (RawLog & { address: Address })[])
             .filter((l) => owns.get(l.address.toLowerCase())?.has(l.eventName))
@@ -195,8 +205,8 @@ export async function discoverParticipants(kind: "agents" | "vendors", treasury:
   const latest = await publicClient.getBlockNumber();
   const ev = events(treasuryAbi, [kind === "agents" ? "AgentSet" : "VendorSet"]);
   const seen = new Map<Address, boolean>();
-  const batches = await mapLimited(logWindows(deployBlock, latest), PARALLEL, ([fromBlock, toBlock]) =>
-    publicClient.getLogs({ address: treasury, events: ev, fromBlock, toBlock }));
+  const batches = await mapLimited(logWindows(deployBlock, latest, logSource.range), PARALLEL, ([fromBlock, toBlock]) =>
+    logClient.getLogs({ address: treasury, events: ev, fromBlock, toBlock }));
   for (const l of batches.flat() as unknown as RawLog[]) {
     if (kind === "agents") seen.set(l.args.agent as Address, BigInt(l.args.dailyLimit as bigint) !== 0n);
     else seen.set(l.args.vendor as Address, Boolean(l.args.allowed));
