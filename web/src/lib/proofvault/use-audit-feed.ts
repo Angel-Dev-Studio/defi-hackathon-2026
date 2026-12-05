@@ -22,9 +22,9 @@ export type AuditFeed = {
   partialHistory: boolean;
 };
 
-/** Public Fuji RPC caps eth_getLogs at 2,048 blocks per call. */
-const CHUNK = 2_000n;
-const CHUNKS_PER_TICK = 10;
+/** Public Fuji RPC caps eth_getLogs at 100 blocks per call (measured 5 Dec 2026: 101 is refused with -32602). */
+const CHUNK = 100n;
+const CHUNKS_PER_TICK = 40;
 /** Without a deployBlock, look back this many blocks (~11 h on Fuji). */
 const FALLBACK_WINDOW = 20_000n;
 const KEEP = 250;

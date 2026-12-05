@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint . --max-warnings=0",
-    "test": "node --experimental-strip-types --test --test-isolation=none src/lib/format.test.ts src/lib/proofvault/jev.test.ts src/lib/proofvault/price-gate.test.ts src/lib/float402/passkey.test.ts src/lib/float402/view.test.ts",
+    "test": "node --experimental-strip-types --test --test-isolation=none src/lib/format.test.ts src/lib/proofvault/jev.test.ts src/lib/proofvault/price-gate.test.ts src/lib/float402/passkey.test.ts src/lib/float402/view.test.ts src/lib/float402/relay.test.ts",
     "check:no-mock": "node scripts/check-no-mock.mjs",
     "check:viewport": "node scripts/viewport-check.mjs"
   },

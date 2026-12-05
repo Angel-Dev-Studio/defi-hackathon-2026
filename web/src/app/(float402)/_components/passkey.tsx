@@ -2,18 +2,24 @@
 
 // The passkey sheet (TASARIM-v2 .sheet): one component, a dialog on Payments and the detail pane on Approvals.
 // Live flow (card F-07 §4, K-03 M-of-N): approver = treasury.owner(); actionHash computed locally AND read on chain (must
-// match); navigator.credentials.get with userVerification "required"; toWebAuthnAuth fails early; the connected wallet relays
-// execute() (any account may relay, nothing secret in the page). Below the threshold the approval is only recorded.
-import { useEffect, useMemo, useState } from "react";
+// match); navigator.credentials.get with userVerification "required"; toWebAuthnAuth fails early; then execute() is relayed
+// either by the connected wallet or (F-12) by the gasless relay /api/relay/fuji: on a phone with no wallet the relay is the
+// default. Any account may relay (execute never checks msg.sender), nothing secret in the page. Below the threshold the
+// approval is only recorded. F-12 also signs an L1 freeze order with the same passkey (freezeFromL1, relayed to our L1).
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { decodeFunctionData, encodeFunctionData, parseEventLogs, type Abi, type Address, type Hash, type Hex } from "viem";
 import { useWallet } from "@/lib/proofvault/wallet";
 import { chain } from "@/lib/float402/config";
 import { approverAbi, publicClient, treasuryAbi, type ApproverView, type Snapshot } from "@/lib/float402/chain";
 import { actionHash, requestOptions, toWebAuthnAuth } from "@/lib/float402/passkey";
 import { decodeExecuteTx, type Activity } from "@/lib/float402/events";
+import { freezeOrderData, governorActionHash, submitCalldata } from "@/lib/float402/relay";
+import { relaySend, relayStatus, useRelayStatus, type RelayKind, type RelayResponse } from "@/lib/float402/relay-client";
 import { KEY_LABELS } from "@/lib/float402/site";
 import { send, txError } from "@/lib/float402/tx";
 import { c, CheckIcon, FingerprintPaths, KeyIcon, Tx } from "./ui";
+
+export type Via = "wallet" | "relay";
 
 /* ---------- this device's passkey (localStorage "float402.passkey") ---------- */
 export type LocalKey = { credentialId: string; qx: Hex; qy: Hex; createdAt: number };
@@ -127,8 +133,8 @@ export type FlowState =
   | { step: "confirmed"; hash: Hash; executed: boolean } | { step: "failed"; message: string };
 
 export async function approveWithPasskey(o: {
-  approver: ApproverView; target: Address; data: Hex; deadline?: bigint; account: Address; credentialId: string | null;
-  onStep: (s: FlowState) => void;
+  approver: ApproverView; target: Address; data: Hex; deadline?: bigint; account: Address | null; credentialId: string | null;
+  via: Via; onStep: (s: FlowState) => void;
 }): Promise<{ hash: Hash; executed: boolean }> {
   if (typeof window === "undefined" || !window.PublicKeyCredential || !navigator.credentials) {
     throw new Error("This browser has no passkey (WebAuthn) support.");
@@ -153,10 +159,49 @@ export async function approveWithPasskey(o: {
   const auth = toWebAuthnAuth({ authenticatorData: r.authenticatorData, clientDataJSON: r.clientDataJSON, signature: r.signature }, local);
   o.onStep({ step: "signed" });
   o.onStep({ step: "sending" });
-  const hash = await send(o.account, { address: o.approver.address, abi: approverAbi, functionName: "execute", args: [o.target, o.data, deadline, auth] });
+  let hash: Hash;
+  if (o.via === "relay") {
+    // gasless: the server simulates, then sends execute() from its relayer; the approver checks the passkey signature on chain
+    const calldata = encodeFunctionData({ abi: approverAbi, functionName: "execute", args: [o.target, o.data, deadline, auth] });
+    hash = (await relaySend("fuji", o.approver.address, calldata)).hash;
+    const rc = await publicClient.waitForTransactionReceipt({ hash });
+    if (rc.status !== "success") throw new Error("Relayed transaction reverted.");
+  } else {
+    if (!o.account) throw new Error("Connect a wallet first.");
+    hash = await send(o.account, { address: o.approver.address, abi: approverAbi, functionName: "execute", args: [o.target, o.data, deadline, auth] });
+  }
   const receipt = await publicClient.getTransactionReceipt({ hash });
   const executed = parseEventLogs({ abi: approverAbi, logs: receipt.logs, eventName: "Executed" }).length > 0;
   return { hash, executed };
+}
+
+/** F-12: "freeze agent X" signed by this device's passkey as a PasskeyPolicyGovernor order on our L1 and relayed there.
+ *  Built exactly like contracts/script/Float402L1.s.sol freezeCalldata(): target = the control receiver, data =
+ *  abi.encode(uint8(1), abi.encode(agent)), challenge = governor.actionHash(target, data, nonce) on the L1 chain id. */
+export async function freezeFromL1(o: {
+  agent: Address; credentialId: string | null; onStep: (s: FlowState) => void;
+}): Promise<RelayResponse & { nonce: bigint }> {
+  if (typeof window === "undefined" || !window.PublicKeyCredential || !navigator.credentials) {
+    throw new Error("This browser has no passkey (WebAuthn) support.");
+  }
+  const st = await relayStatus("l1", true); // fresh: the order is signed over the governor's current nonce
+  if (!st.enabled) throw new Error(`L1 relay: ${st.reason ?? "off"}`);
+  if (!st.governor || !st.receiver || !st.chainId || st.nonce === null || st.nonce === undefined) throw new Error("L1 relay: governor status incomplete");
+  const nonce = BigInt(st.nonce);
+  const data = freezeOrderData(o.agent);
+  const hash = governorActionHash(BigInt(st.chainId), st.governor, nonce, st.receiver, data);
+  o.onStep({ step: "waiting" });
+  const ids = o.credentialId ? [b64urlToBytes(o.credentialId)] : [];
+  const cred = (await navigator.credentials.get({ publicKey: requestOptions(hash, ids) })) as PublicKeyCredential | null;
+  if (!cred) throw new Error("No passkey was used.");
+  const r = cred.response as AuthenticatorAssertionResponse;
+  const auth = toWebAuthnAuth({ authenticatorData: r.authenticatorData, clientDataJSON: r.clientDataJSON, signature: r.signature }, hash);
+  o.onStep({ step: "signed" });
+  o.onStep({ step: "sending" });
+  const res = await relaySend("l1", st.governor, submitCalldata(st.receiver, data, auth));
+  if (res.status === "reverted") throw new Error("The L1 order reverted.");
+  void relayStatus("l1", true); // refresh the cached nonce for the next order
+  return { ...res, nonce };
 }
 
 export function unbrakeData(agent: Address): Hex {
@@ -175,42 +220,70 @@ export type SheetProps = {
   facts: [string, React.ReactNode][];
   signers: SheetSigner[] | null;
   live: boolean;
-  /** run the approval; resolves with the tx hash (live) or null (mock) */
-  onApprove: (onStep: (s: FlowState) => void, account: Address | null) => Promise<{ hash: Hash | null; executed: boolean }>;
+  /** run the approval; resolves with the tx hash (live) or null (mock); `via` = who sends it (wallet or gasless relay) */
+  onApprove: (onStep: (s: FlowState) => void, account: Address | null, via: Via) => Promise<{ hash: Hash | null; executed: boolean }>;
   onDecline?: () => void;
   doneTitle: string;
   autoFocus?: boolean;
+  /** F-12: which relay route can send it; `only` = there is no wallet path (the L1 order). Default: Fuji, wallet or relay. */
+  relay?: { kind: RelayKind; only?: boolean };
+  /** chain name in the progress line (default "Fuji") */
+  network?: string;
+  /** subtitle after success (default: the Fuji tx link) */
+  renderDone?: (hash: Hash, via: Via) => ReactNode;
+  /** the two chips (default: class + approvals needed) */
+  tags?: [string, string];
+  /** extra line under the buttons before the action (e.g. why the L1 relay is not ready) */
+  note?: ReactNode;
 };
 
 export function Sheet(p: SheetProps) {
   const [st, setSt] = useState<FlowState>({ step: "idle" });
   const [doneHash, setDoneHash] = useState<Hash | null>(null);
+  const [doneVia, setDoneVia] = useState<Via>("wallet");
   const { account, connect, hasProvider } = useWallet();
+  const relayKind = p.relay?.kind ?? "fuji";
+  const relayOnly = !!p.relay?.only;
+  const rs = useRelayStatus(relayKind, p.live);
+  const [preferRelay, setPreferRelay] = useState(false);
   const busy = st.step === "waiting" || st.step === "signed" || st.step === "sending";
   const done = st.step === "confirmed";
   const executed = done && st.executed;
   const count = done ? p.count + 1n : p.count;
+  // who sends it: no wallet (a phone) -> the gasless relay by default; with a wallet -> the wallet unless the user picks the relay
+  const via: Via | "none" | "checking" = !p.live ? "wallet"
+    : relayOnly ? (rs === null ? "checking" : rs.enabled ? "relay" : "none")
+      : hasProvider && !preferRelay ? "wallet"
+        : rs === null ? "checking" : rs.enabled ? "relay" : hasProvider ? "wallet" : "none";
+  const network = p.network ?? "Fuji";
 
   async function go() {
-    if (p.live && !account) {
+    if (via === "checking") return;
+    if (via === "none") {
+      setSt({ step: "failed", message: relayOnly ? `The ${network} relay is not ready: ${rs?.reason ?? "off"}.` : `No browser wallet and the gasless relay is off${rs?.reason ? ` (${rs.reason})` : ""}.` });
+      return;
+    }
+    if (p.live && via === "wallet" && !account) {
       await connect();
       return;
     }
     try {
       setSt({ step: "waiting" });
-      const r = await p.onApprove(setSt, account);
+      const r = await p.onApprove(setSt, account, via);
       setDoneHash(r.hash);
+      setDoneVia(via);
       setSt({ step: "confirmed", hash: (r.hash ?? "0x") as Hash, executed: r.executed });
     } catch (e) {
       setSt({ step: "failed", message: txError(e) });
     }
   }
 
-  const goLabel = p.live && !account
-    ? (hasProvider ? "Connect wallet to relay" : "Approve with passkey")
-    : st.step === "waiting" ? "Waiting for fingerprint or face"
-      : st.step === "signed" || st.step === "sending" ? "Sending to Fuji…"
-        : done ? "Done" : "Approve with passkey";
+  const goLabel = via === "checking" ? "Checking the relay…"
+    : p.live && via === "wallet" && !account ? "Connect wallet to relay"
+      : st.step === "waiting" ? "Waiting for fingerprint or face"
+        : st.step === "signed" || st.step === "sending" ? `Sending to ${network}…`
+          : done ? "Done" : "Approve with passkey";
+  const canSwitch = p.live && !relayOnly && !done && hasProvider && rs?.enabled === true;
 
   const signers = useMemo(() => {
     if (!p.signers) return null;
@@ -227,13 +300,15 @@ export function Sheet(p: SheetProps) {
         <span className={c("ok")}><CheckIcon /></span>
       </div>
       <div className={c("tagrow")}>
-        <span className={c("chip", p.critical ? "chip-ink" : "chip-line")}>{p.critical ? "Critical" : "Operational"}</span>
-        <span className={c("chip", "chip-line")}>{p.critical ? `Needs ${p.required} of ${p.signers?.length ?? p.required}` : `Needs ${p.required}${p.required === 1n ? ": CFO" : ""}`}</span>
+        <span className={c("chip", p.critical ? "chip-ink" : "chip-line")}>{p.tags?.[0] ?? (p.critical ? "Critical" : "Operational")}</span>
+        <span className={c("chip", "chip-line")}>{p.tags?.[1] ?? (p.critical ? `Needs ${p.required} of ${p.signers?.length ?? p.required}` : `Needs ${p.required}${p.required === 1n ? ": CFO" : ""}`)}</span>
       </div>
       <h3 id={`${p.idPrefix}-h`}>{done ? (executed ? p.doneTitle : `${count} of ${p.required} approvals collected`) : p.title}</h3>
       <p className={c("sub")}>
         {st.step === "waiting" ? "Touch the sensor or look at the camera."
-          : done ? (p.live ? <>Signed on this device · <Tx hash={doneHash ?? "0x"} live /> on Fuji</> : <>Signed on this device · Mock · not sent</>)
+          : done ? (!p.live ? <>Signed on this device · Mock · not sent</>
+            : p.renderDone ? p.renderDone(doneHash ?? "0x", doneVia)
+              : <>Signed on this device · <Tx hash={doneHash ?? "0x"} live /> on Fuji{doneVia === "relay" ? " · gas paid by the Float402 relay" : ""}</>)
             : p.sub}
       </p>
       {signers ? (
@@ -253,12 +328,23 @@ export function Sheet(p: SheetProps) {
       </div>
       <div className={c("acts")}>
         {!done ? <button className={c("btn", "btn-line")} type="button" onClick={p.onDecline} disabled={busy}>Decline</button> : null}
-        <button className={c("btn", "btn-ink", done && "done")} type="button" onClick={go} disabled={busy || done} autoFocus={p.autoFocus}>
+        <button className={c("btn", "btn-ink", done && "done")} type="button" onClick={go} disabled={busy || done || via === "checking"} autoFocus={p.autoFocus}>
           {done ? null : <KeyIcon />}{goLabel}
         </button>
       </div>
+      {canSwitch ? (
+        <button className={c("via")} type="button" onClick={() => setPreferRelay((x) => !x)} disabled={busy}>
+          {via === "relay" ? "Send with my wallet instead" : "Send without a wallet (gasless relay)"}
+        </button>
+      ) : null}
+      {p.note && !done ? <p className={c("sheetNote")}>{p.note}</p> : null}
       {st.step === "failed" ? <p className={c("sheetErr")} role="alert">{st.message}</p> : null}
-      <p className={c("fine")}>Passkey: cryptographic approval on this device. No password, no private key in the page.{p.live ? " Your wallet relays it and pays the gas." : ""}</p>
+      <p className={c("fine")}>
+        Passkey: cryptographic approval on this device. No password, no private key in the page.
+        {!p.live ? "" : via === "relay" || (done && doneVia === "relay")
+          ? ` Float402's relayer sends it and pays the gas; the passkey signature is checked on-chain, so the relayer cannot change it.`
+          : via === "wallet" ? " Your wallet relays it and pays the gas." : ""}
+      </p>
     </>
   );
 }

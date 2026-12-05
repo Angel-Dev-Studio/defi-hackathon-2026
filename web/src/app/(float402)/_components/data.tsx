@@ -42,7 +42,8 @@ export function Float402Provider({ children }: { children: ReactNode }) {
   const read = useMemo(() => (live && isDeployed ? () => readSnapshot() : null), [live, nonce]); // eslint-disable-line react-hooks/exhaustive-deps
   const every = path?.startsWith("/panel/payments") ? 2_000 : 4_000;
   const snap = usePoll(read, every);
-  const activity = useActivity(live && isDeployed, {
+  // start the scan once the first snapshot named the approver and timelock (else the whole range is scanned twice)
+  const activity = useActivity(live && isDeployed && snap.data !== undefined, {
     approver: snap.data?.approver?.address ?? null,
     timelock: snap.data?.pool?.timelock?.address ?? null,
   }, every);
