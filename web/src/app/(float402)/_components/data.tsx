@@ -6,6 +6,7 @@ import { isDeployed, netStatus, type NetStatus } from "@/lib/float402/config";
 import { readSnapshot, type Snapshot } from "@/lib/float402/chain";
 import { useActivity, type ActivityFeed } from "@/lib/float402/events";
 import { dataMode, type DataMode } from "@/lib/float402/mode";
+import { readNoteFor } from "@/lib/float402/read-state";
 import { usePoll, type PollState } from "@/lib/float402/use-poll";
 
 type MockModule = typeof import("@/lib/float402/mock");
@@ -69,9 +70,5 @@ export function useF402(): F402 {
 
 /** One line for a live read state (never a stale or invented value). */
 export function readNote(f: F402): string | null {
-  if (f.mode !== "live") return null;
-  if (!isDeployed) return "Not deployed yet";
-  if (f.snap.status === "error") return "Read unavailable · retrying";
-  if (f.snap.status !== "success") return "Reading Fuji…";
-  return null;
+  return readNoteFor({ mode: f.mode, deployed: isDeployed, snapStatus: f.snap.status });
 }

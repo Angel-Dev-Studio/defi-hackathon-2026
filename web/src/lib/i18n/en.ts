@@ -5,6 +5,7 @@
 export const en = {
   "lang.label": "Language",
   "common.notDeployed": "Not deployed yet",
+  "common.loadingChain": "Loading on-chain data…",
   "common.agent": "agent",
   "common.vendor": "vendor",
   "common.vendorCap": "Vendor",

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { Address, Hex } from "viem";
 import { shortAddress } from "@/lib/format";
 import type { Activity } from "@/lib/float402/events";
-import { configAgents, controlReceiverAddress, l1Deployment } from "@/lib/float402/config";
+import { configAgents, isDeployed, controlReceiverAddress, l1Deployment } from "@/lib/float402/config";
 import { creationOptions, spkiToXY } from "@/lib/float402/passkey";
 import { brakeCauseText, usdc } from "@/lib/float402/format";
 import { useRelayStatus, type RelayResponse } from "@/lib/float402/relay-client";
@@ -102,7 +102,7 @@ function Setup() {
         </div>
       ) : null}
       <div className={c("facts")}>
-        <div><span>{t("setup.approver")}</span><span>{ap ? <Addr value={ap.address} live={f.live} /> : f.live && f.snap.data ? t("setup.ownerNot") : t("common.notDeployed")}</span></div>
+        <div><span>{t("setup.approver")}</span><span>{ap ? <Addr value={ap.address} live={f.live} /> : f.live && f.snap.data ? t("setup.ownerNot") : isDeployed && f.mode !== "mock" ? t("common.loadingChain") : t("common.notDeployed")}</span></div>
         <div><span>{t("setup.onChainKeys")}</span><span>{ap ? t("setup.keysLine", { n: ap.keys.length, op: String(ap.opThreshold), crit: String(ap.critThreshold) }) : "–"}</span></div>
         <div><span>{t("setup.thisKey")}</span><span>{!local ? "–" : !ap ? t("setup.notChecked") : registered ? t("setup.registered") : t("setup.notRegistered")}</span></div>
         <div><span>{t("setup.nonce")}</span><span>{ap ? String(ap.nonce) : "–"}</span></div>

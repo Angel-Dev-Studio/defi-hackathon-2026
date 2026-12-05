@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
-import { network, poolAddress, treasuryAddress, vendorTreasuryAddress } from "@/lib/float402/config";
+import { isDeployed, network, poolAddress, treasuryAddress, vendorTreasuryAddress } from "@/lib/float402/config";
 import { COMPANY, REPO_URL } from "@/lib/float402/site";
+import { addressSlot } from "@/lib/float402/read-state";
 import { useF402 } from "./data";
 import { LangToggle, useI18n, useT } from "./i18n";
 import { usePendingApprovals } from "./passkey";
@@ -44,6 +45,8 @@ function useApprovalCount(): number {
   if (!f.live || !snap) return 0;
   return pending.length + snap.agents.filter((a) => a.brakeCause !== 0).length;
 }
+
+const CHAIN_DERIVED = new Set(["PasskeyApprover", "Pool timelock"]);
 
 export function PanelShell({ children }: { children: ReactNode }) {
   const { t, lang } = useI18n();
@@ -94,7 +97,7 @@ export function PanelShell({ children }: { children: ReactNode }) {
           <p>{t("shell.footer", { company: COMPANY })}</p>
           <ul aria-label={t("shell.contracts")}>
             {contracts.map(([name, a]) => (
-              <li key={name}><span>{name}</span>{a ? <Addr value={a} live={f.live} /> : <span className={c("dash")}>{t("common.notDeployed")}</span>}</li>
+              <li key={name}><span>{name}</span>{a ? <Addr value={a} live={f.live} /> : <span className={c("dash")}>{addressSlot(a, { fromConfig: !CHAIN_DERIVED.has(name), deployed: isDeployed, snapLoaded: snap !== undefined }) === "loading" ? t("common.loadingChain") : t("common.notDeployed")}</span>}</li>
             ))}
           </ul>
         </div>
