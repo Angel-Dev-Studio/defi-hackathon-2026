@@ -2,7 +2,7 @@
 
 **A card network for AI agents, backed by collateral that keeps earning.** A company's treasury earns yield in ProofVault and backs on-chain credit for its AI agents: every agent spends under hourly and daily limits and a brake that a contract enforces, vendors are paid per call with x402 receipts settled in one transaction, and a vendor's term receivable can be sold for cash today into a liquidity pool.
 
-> **Live demo:** [float402.vercel.app](https://float402.vercel.app) · **Video:** __VIDEO__ · Avalanche Fuji C-Chain · 766 Foundry tests, 74 keeper tests, 38 x402 tests, 99 web tests, 4 relayer tests (all passing, measured 5 Dec 2026)
+> **Live demo:** [float402.vercel.app](https://float402.vercel.app) · **Video:** __VIDEO__ · Avalanche Fuji C-Chain · 766 Foundry tests, 74 keeper tests, 38 x402 tests, 109 web tests, 4 relayer tests (all passing, measured 5 Dec 2026)
 
 AI agents spend. Businesses stay in control. Merchants get paid. Liquidity earns.
 
@@ -293,7 +293,7 @@ cp .env.example .env                                  # your own Fuji-only keys
 (cd contracts && forge build && forge test)           # 766 tests
 (cd x402 && npm ci && npm test)                       # 38 tests
 python -I -B -m unittest discover -s keeper/tests     # 74 tests
-(cd web && npm ci && npm test)                        # 99 tests
+(cd web && npm ci && npm test)                        # 109 tests
 bash scripts/f402-rehearse-local.sh                   # fresh anvil: deploy, 31 on-chain checks, the whole demo incl. reservation and maturity
 (cd web && npm run dev)                               # http://localhost:3000 (add ?mock=1 for the labeled mock dataset)
 ```
@@ -322,7 +322,7 @@ Fuji deployment and the live demo follow the runbook `plan/kartlar/F-08.md` (dep
 | of which the early LienLink prototype | (rest) | 31 |
 | Keeper | `python -I -B -m unittest discover -s keeper/tests` | 74 |
 | x402 | `cd x402 && npm test` | 38 |
-| Web | `cd web && npm test` | 99 |
+| Web | `cd web && npm test` | 109 |
 
 ## 12. Project structure
 
@@ -352,7 +352,7 @@ Fuji deployment and the live demo follow the runbook `plan/kartlar/F-08.md` (dep
 | Treasury, receivables, pool, passkey approver, timelock, control-plane receiver | Works in tests (766/766) and in the local end-to-end rehearsal; live on Fuji as v3 (section 3.1), demo run in section 3.2 |
 | x402 agent client and vendor proxy | Works (38 tests; live in the demo driver, including the session reservation: reserve before serving, redeem from the hold, release); the upstream API behind the proxy is a stub in the demo |
 | Keeper (sweep, refill, rebalance, settle, spike brake, release expired reservations) | Works (74 tests; ran with `--send` on Fuji and in the rehearsal); the sweep keeps reserved pay-now cash and counts holds in the 110% rule |
-| Web panel | Works on live Fuji reads (99 tests; the audit log shows the reservation events); EN/TR toggle; wallet-less passkey relay live (gas only, passkey verified on chain); mock dataset only in development, labeled |
+| Web panel | Works on live Fuji reads (109 tests; the audit log shows the reservation events); EN/TR toggle; wallet-less passkey relay live (gas only, passkey verified on chain); mock dataset only in development, labeled |
 | ProofVault stack on Fuji | Works: deployed, read back and checked on chain (4 Dec) |
 | L1 control plane | Contracts built and tested with a mock Teleporter; real passkey-signed orders on the L1 (governor #2, and the CFO phone passkey through governor #3, both historical), governor #3 now paired with the v3 receiver (section 3.3); ICM delivery: section 3.3 |
 
