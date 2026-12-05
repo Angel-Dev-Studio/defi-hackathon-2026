@@ -2,11 +2,26 @@
   "$schema": "https://avax-defi-hackathon.vercel.app/template/hackathon.schema.json",
   "event": "defi-hackathon-2026-12",
   "project": {
-    "name": "ProofVault",
-    "oneLiner": "Your capital. Your rules. Your yield. An ERC-4626 USDC vault for institutions on Avalanche: the investment policy (reserve floor, per-market caps, stress budget, approved markets) is enforced on chain, limits shrink with live market risk, anyone can trip the circuit breaker, and every move is an audit event.",
+    "name": "Float402",
+    "oneLiner": "Collateral-backed credit and payments for AI agents on Avalanche: on-chain budgets and a brake per agent, x402 receipts settled in one batch, vendor receivables sold early to an LP pool.",
     "tracks": [
+      "payments",
       "lending",
       "infra"
+    ],
+    "tagline": "A card network for AI agents, backed by collateral that keeps earning.",
+    "description": "A company's treasury earns yield in ProofVault (ERC-4626 on Morpho Blue) and that money is the collateral. Each AI agent gets an on-chain budget in Float402Treasury: hourly and daily token buckets, a per-receipt cap, a vendor allow-list and a brake that fires in the same transaction when the hourly bucket is short. Administration needs M-of-N passkeys verified with the C-Chain P-256 precompile (one approval for day-to-day actions, two of three for critical ones; a lost key is replaced by the others). Vendors are paid with x402 cumulative receipts and settle a whole batch in one transaction. A vendor on terms receives an ERC-721 receivable that it can sell early into an ERC-4626 LP pool; the pool is owned by a timelock so LPs can exit before any change; collateral in ProofVault is kept at 110% of what it backs and a shortfall is written down pro rata for all LPs. Settlement writes payment-backed history to ERC-8004. Our own permissioned L1 is a control plane whose orders can only tighten C-Chain policy over ICM; money stays on C-Chain.",
+    "techStack": [
+      "Solidity 0.8, Foundry, OpenZeppelin 5 (ERC-4626, ERC-721, P256, TimelockController)",
+      "Avalanche Fuji C-Chain, P-256 precompile (ACP-204)",
+      "x402 v2 with a float402 scheme (TypeScript, viem)",
+      "WebAuthn passkeys",
+      "ERC-8004 reputation registry (Fuji)",
+      "Chainlink USDC/USD price gate",
+      "ProofVault on Morpho Blue",
+      "Avalanche L1 + ICM/Teleporter (control plane)",
+      "Next.js 15, Vercel",
+      "Python keeper (stdlib + Foundry cast)"
     ]
   },
   "team": [
@@ -24,7 +39,14 @@
   },
   "network": "fuji",
   "l1Bonus": false,
-  "l1": null,
+  "l1": {
+    "name": "ProofVault Policy (Float402 control plane)",
+    "chainId": 161901,
+    "rpcUrl": "https://managed-nodes.avax.network/ext/bc/2U9zWz8SsyQG4RNnk3j7nCBhr87ovVvR3pcP7mbXpKbKDmtgT5/rpc",
+    "explorer": "__L1_EXPLORER__",
+    "gasToken": "PVLT",
+    "whyNotCChain": "The control plane is an institution-only permissioned L1: only allow-listed corporate keys can write policy, freeze orders and audit records, with its own gas token and no public mempool, while money and collateral stay on C-Chain. The L1 can only tighten C-Chain policy over ICM, never loosen it, and C-Chain keeps working if the L1 is down."
+  },
   "deployments": [
     {
       "name": "Morpho",
@@ -157,8 +179,14 @@
   ],
   "demoTransactions": [],
   "mocked": [
-    "Collateral tokens and price feeds of the three Morpho Blue demo markets (low / mid / high risk): test contracts, so the demo can move a price and trip the breaker",
-    "Borrowers in the demo markets: our own test keys"
+    "Upstream model API behind the two vendor proxies: a local stub returning a canned virtual try-on result (the x402 payment, limits, brake and settlement around it are real on Fuji)",
+    "Maturity and settlement of the 1-day term receivable, and the automatic ERC-8004 feedback it writes, are shown only on a local anvil node ('local fork rehearsal', time-travelled), because a 1-day term cannot elapse before submission",
+    "CEO and backup keys of the demo company are software P-256 test keys; only the CFO key is a real passkey",
+    "USDC is the hackathon test USDC (0x4B0a3494DfE605bEDD545c5c16e6282Ad79e562a), not Circle USDC",
+    "The example company shown in the panel ('Drobe') is a demo label, not a customer",
+    "Web panel mock dataset exists only in development (npm run dev with ?mock=1) and is labeled 'Mock data, not on chain'; the production build contains none",
+    "Collateral tokens and price feeds of the three Morpho Blue demo markets under ProofVault (low / mid / high risk): test contracts, so the demo can move a price and trip the breaker",
+    "Borrowers in the ProofVault demo markets: our own test keys"
   ],
-  "aiTools": "Claude Code (lead engineer: catalog, task cards, test-first contracts, deploy and demo scripts, README) with the Avalanche MCP server; Codex, Mistral and Gemini (Antigravity) as card agents working in separate git worktrees from written task cards; a GPT model as an independent reviewer. In the product: Jev, an AI risk analyst whose on-chain power is one-way (it can only pause a market and pull funds back to the reserve)."
+  "aiTools": "Claude Code as lead engineer (catalog, interfaces, task cards, test-first contracts with draft implementations and mutation runs, deploy and demo scripts, README) with the Avalanche MCP server; Claude sub-agents, Codex, Mistral and Gemini (Antigravity) implemented one card each in separate git worktrees, merged only when the card's tests passed unchanged; a GPT model reviewed the product and risk model independently. In the product: AI agents are the paying customers (x402 client), and Jev is an advisory model in the keeper that can only help brake an agent, never loosen a rule or move money."
 }

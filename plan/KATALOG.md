@@ -202,6 +202,17 @@ değiştirir ve raporda `katalog_guncelleme`ye yazar. Numara bir kez verilir. K�
 - Puan yalnız hazineden, gerçek ERC-8004 Fuji Reputation `0x8004B663…8713`'e: kapanışta +, itirazda −.
 - Son güncelleyen: şef 8
 
+## F3 · Float402 alacak havuzu (ERC-4626 LP, iskonto, tutma payı, zaman kilidi)
+- Şartname: kart F-03 + `contracts/src/float402/IFloat402ReceivablePool.sol` NatSpec + `contracts/test/float402/F3_Pool.t.sol`; sonra K-01
+  (likidite kasanın gerçekten verebildiğiyle sınırlı), K-02 (`K3_Collateral.t.sol`: NAV oransal değer düşürme, `treasuryCoverage`), K-04
+  (`K5_Timelock.t.sol`: sahip OZ `TimelockController`, havuza `transferOwnership`).
+- LP USDC yatırır (`f402LP`). `sell` yalnız hazinenin bastığı alacağı alır; avans = entitled − iskonto, entitled = tutar − tutma payı (itiraz
+  tavanı, LP'nin önündeki ilk zarar); iskonto = (`baseRateBps` 800 + risk primi) × gün / 365, gün yukarı yuvarlanır; risk primi = geçmiş
+  terimi (500 − 50 × kapanış, 10 kapanışta 0) + itiraz terimi (2.000 × itiraz / toplam), bps.
+- Sınırlar: `MAX_OPEN` 50, `maxTenorDays` 90, hazine başına `maxExposure`, `TreasuryUnderwater`; bekleyen satıcı iadesi ne NAV'a ne likiditeye
+  sayılır. Boştaki nakit ProofVault'ta (`parkIdle`/`unpark` operatör, gecikmesiz); diğer tüm sahip işleri gecikmeli (demo 120 sn, üretim 2 gün).
+- Son güncelleyen: F-09
+
 ## F4 · PasskeyApprover (CFO passkey hazineyi yönetir)
 - Şartname: kart F-05 + `contracts/src/float402/IPasskeyApprover.sol` NatSpec + `contracts/test/float402/F5_PasskeyApprover.t.sol`.
 - Hazinenin sahibi bu sözleşme; yönetim çağrısı yalnız WebAuthn P-256 imzasıyla, işlemi herkes gönderir. Kontrol sırası: süre → hedef → imza.
@@ -213,3 +224,29 @@ değiştirir ve raporda `katalog_guncelleme`ye yazar. Numara bir kez verilir. K�
 - Şartname: kart F-04 + `x402/test/float402.test.ts`. Biçim x402 v2 (PAYMENT-REQUIRED / PAYMENT-SIGNATURE / PAYMENT-RESPONSE, base64 JSON).
 - Şema `float402`; makbuz özeti F1 ile aynı (ortak test vektörü). Teslim kanıtı: istek/yanıt özet zinciri.
 - Son güncelleyen: şef 6
+
+## F6 · x402 satıcı vekili (OpenAI uyumlu API'nin önünde)
+- Şartname: kart F-06 (A) + `x402/test/proxy.test.ts`; kod `x402/src/proxy.ts`, `x402/bin/vendor-proxy.ts` (ortam değişkenleri `PROXY_*`).
+- Yalnız `POST /v1/chat/completions`. Ödeme başlığı yoksa 402 (`PAYMENT-REQUIRED`); ajan başına tek istek sırası; `verifyPayment` zincirde
+  `available(agent, vendor)` okur, yetmezse 402 `insufficient_available` (ajan frenliyse `agent_braked`). Hizmetten önce ücret sayılmaz.
+- Üst API 2xx ise ücret sayılır; değilse 502, ücret yok. İstek yolu hiç işlem göndermez; `redeemDue` tek uçuşlu, kanal başına en çok bir
+  işlem, eşik N makbuz ya da T saniye; yalnız son birikimli makbuz bozdurulur.
+- Boundless x402 almıyor → 402'yi bizim vekil döndürür. Demoda üst API sabit cevaplı taslak (F-08 sürücüsü; `mocked` listesinde).
+- Son güncelleyen: F-09
+
+## F7 · Keeper ve Jev (bakım, danışmanlı fren)
+- Şartname: kart F-06 (B) + K-02b + K-05b (+ F-10: BrakeCause 4); kod `keeper/float402_keeper.py`, testler `keeper/tests/test_float402.py`.
+- Sıra: fren (kural VE Jev evet derse) → `rebalance` (`rebalanceNeeded() > 0` ise, %110 kuralı) → vadesi gelen alacakları en eskiden `settle` →
+  çekmeceyi bantta tut (`refill`, ya da kurala göre boyutlu `sweep`; güvenli tutar 0 ise atla).
+- Spike kuralı: saatlik kovanın ≥ %20'si kullanılmış VE bu kullanım günlük kovadan kullanılanın ≥ %80'i (`hourlyAvailable`/`dailyAvailable`,
+  UTC saati yok). Kural tek başına frenlemez, Jev tek başına frenletemez; sert durdurucu sözleşmedeki saatlik kova. Varsayılan kuru çalıştırma.
+- Son güncelleyen: F-09
+
+## F8 · Web paneli (landing + /panel)
+- Şartname: kart F-07 + `hazirlik/tasarim/TASARIM-v2.md`; kod `web/src/app/(float402)/`, `web/src/lib/float402/`; testler `cd web && npm test`.
+- Rotalar: `/` landing, `/panel` hazine ve teminat, `/panel/payments` ödeme akışı + hız sayacı + fren, `/panel/vendor` toplu tahsil + alacak +
+  havuz + zaman kilidi + ERC-8004, `/panel/cost` neden Avalanche (`cost.ts` `MEASURED`, kaynaklı), `/panel/passkey` k-of-M onaylar.
+- Her sayı Fuji okumasından; adres yoksa "Not deployed yet". Mock yalnız `npm run dev` + `?mock=1`, etiketli; üretim derlemesinde yok
+  (`npm run check:no-mock`). Video sahne anahtarları `data-beat-key`: hero, treasury-money, agents, receipt-stream, speed-meter, brake,
+  passkey, redeem-batch, receivable, reputation, cost.
+- Son güncelleyen: F-09

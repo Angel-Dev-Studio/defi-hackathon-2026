@@ -1,16 +1,18 @@
-# ProofVault
+# Float402
 
-**A USDC vault that will not send money into a market whose price feed is lying.** On 22 March 2026 Resolv's USR fell to cents while lending-market oracles still said $1, and vaults kept supplying USDC that borrowers drained against worthless collateral. ProofVault checks every allocation against an independent price inside the contract: if the two prices disagree, the transaction reverts and anyone can pull the funds back to the reserve.
+**A card network for AI agents, backed by collateral that keeps earning.** A company's treasury earns yield in ProofVault and backs on-chain credit for its AI agents: every agent spends under hourly and daily limits and a brake that a contract enforces, vendors are paid per call with x402 receipts settled in one transaction, and a vendor's term receivable can be sold for cash today into a liquidity pool.
 
-> 🔗 **Live demo:** __LIVE_DEMO__ · 🎬 **Video:** __VIDEO__ · ⛓️ **Live on Fuji C-Chain** · ✅ 139 Foundry tests, including the Resolv scenario reproduced on a real Morpho Blue stack
+> **Live demo:** __LIVE_DEMO__ · **Video:** __VIDEO__ · Avalanche Fuji C-Chain · 692 Foundry tests, 56 keeper tests, 26 x402 tests, 40 web tests (all passing, measured 5 Dec 2026)
 
-| Today a treasury that wants on-chain yield has to… | With ProofVault |
+AI agents spend. Businesses stay in control. Merchants get paid. Liquidity earns.
+
+| Today a company that lets AI agents pay for APIs has to… | With Float402 |
 |---|---|
-| hope the market's oracle is right, and that someone notices fast when it is not | **Price gate:** each market has an independent reference feed; deviation above the limit (2% in the demo) or a dead feed blocks new money and trips the breaker |
-| trust an operator to follow the investment policy written in a PDF | the policy lives in `PolicyRegistry`; an allocator transaction that breaks it reverts with the exact reason |
-| set static limits and hope markets stay calm | caps are recomputed from live utilization and a stress budget at the moment of every allocation |
-| wait for someone with admin keys to react to a crash | `CircuitBreaker.poke()` is public: when a trigger is met, anyone pauses the market and pulls funds back to the reserve |
-| reconstruct what happened from spreadsheets | one `AuditMove` event per money movement and one `PolicyChanged` event per policy edit, readable by the risk committee |
+| hand the agent a card or an API key with a monthly invoice, and write "do not overspend" in the prompt | every agent has its own budget in `Float402Treasury`: an hourly and a daily token bucket, a cap per receipt and a vendor allow-list, checked by the contract on every payment |
+| notice a runaway agent on the invoice at the end of the month | the payment that would exceed the hourly bucket is not made and the agent is braked in the same transaction; only the company's passkeys lift the brake |
+| pay a fixed fee per payment, which a fraction-of-a-cent API call cannot carry | the agent signs a cumulative x402 receipt per call off chain; the vendor settles the whole batch with one transaction |
+| keep idle cash for agent spending and earn nothing on it | the money that backs agent spending stays in ProofVault (ERC-4626 on Morpho Blue) and keeps earning; a 110% rule keeps it covering what is owed |
+| (as a vendor on terms) wait until the end of the payment term for the money | the receivable is an ERC-721; the vendor sells it to an ERC-4626 pool and is paid the same minute, LPs earn the discount |
 
 ---
 
@@ -19,59 +21,79 @@
 | | |
 |---|---|
 | **Event** | DeFi Hackathon · 4Vision × Team1 Türkiye · 2–5 Dec 2026 · Arkhaus İstanbul |
-| **Challenge / track** | Lending & Yield · Infrastructure |
-| **Short description** | Institutions keep idle USDC because their risk committees cannot verify that a DeFi strategy follows the investment policy. ProofVault puts the policy on chain: a reserve floor, per-market caps, a portfolio stress budget, approved assets and markets, and separate roles (policy admin, allocator, breaker). Funds go into Morpho Blue lending markets only within those limits; caps shrink with live utilization; a permissionless circuit breaker exits a market on a price drop or a utilization spike; every action is an audit event. |
+| **Challenge / track** | Payments & Stablecoins · Lending & Yield · Infrastructure |
+| **Short description** | Float402 is collateral-backed credit and payments for AI agents. The company's treasury is the collateral and keeps earning in ProofVault; agents get on-chain budgets (token-bucket hourly and daily limits, per-receipt cap, vendor allow-list, brake); administration needs M-of-N passkeys (one approval for day-to-day work, two of three for critical actions, a lost key is replaced by the others); vendors are paid with x402 cumulative receipts settled in one batch transaction; a term receivable becomes an ERC-721 that the vendor can sell early into an ERC-4626 LP pool governed through a timelock; settlement writes payment-backed history to ERC-8004. Our own permissioned L1 is a control plane that can only tighten C-Chain policy; money stays on C-Chain. |
 | **Repository** | https://github.com/Angel-Dev-Studio/defi-hackathon-2026 |
 | **Live demo** | __LIVE_DEMO__ |
 | **Demo video** | __VIDEO__ |
 | **Pitch deck** | N/A (the README and the video carry the pitch) |
-| **Network** | Avalanche Fuji C-Chain (43113); permissioned policy L1 "ProofVault Policy" (chain ID 161901) in progress |
+| **Network** | Avalanche Fuji C-Chain (43113); own permissioned L1 "ProofVault Policy" (chain ID 161901) as the control plane |
 | **L1 bonus claimed** | Not yet (see section 3.3) |
-| **Tech stack** | Solidity 0.8, Foundry, Morpho Blue, OpenZeppelin 5 (ERC-4626), Next.js, viem, Vercel, Python keeper |
+| **Tech stack** | Solidity 0.8, Foundry, OpenZeppelin 5 (ERC-4626, ERC-721, P256, TimelockController), Morpho Blue, x402 v2 (TypeScript, viem), WebAuthn passkeys, ERC-8004, Chainlink, ICM/Teleporter, Next.js 15, Python keeper |
 | **Team** | Angel Dev Studio, see [Team](#14-team) |
-| **Status** | Vault stack deployed and verified on Fuji; AI risk analyst (Jev) and policy L1 in progress |
+| **Status** | Contracts, keeper, x402 vendor proxy and web panel built and tested; the full demo runs end to end on a local node; Fuji deployment of the Float402 stack: see section 3.1 |
 
 ## 2. Event partner technologies
 
 **Partner(s) of this event:** Avalanche (main). DT Cloud and Boundless (supporters).
 
-**Did you use the partner's products?** Yes: Avalanche Fuji C-Chain (the whole vault stack), an Avalanche L1 created with Builder Console (the institution's permissioned policy chain, chain ID 161901), and the Avalanche MCP server while building. DT Cloud and Boundless: not used yet.
+**Did you use the partner's products?** Yes: Avalanche Fuji C-Chain (all money, rules and the pool), the C-Chain P-256 precompile (passkeys), our own Avalanche L1 created with Builder Console (control plane), ICM/Teleporter (control-plane receiver), x402 on Fuji, ERC-8004 registries on Fuji, and the Avalanche MCP server while building. Boundless: the vendor proxy is built for an OpenAI-compatible API such as Boundless, but the demo's upstream is a stub (section 13). DT Cloud: not used.
 
-**What Avalanche does in this product:** the vault, its policy, its risk engine and its circuit breaker run on C-Chain next to the lending liquidity. Sub-second finality matters for the breaker: the time between "trigger met" and "funds back in the reserve" is one block. The institution's own permissioned L1 (validator set and transaction allowlist it controls) is where we are moving policy approval and the audit trail, with Avalanche Interchain Messaging carrying approved orders to the C-Chain vault.
+**What Avalanche does in this product:** every rule that protects money runs in C-Chain contracts next to the money: agent budgets, the brake, the price gate, the collateral rule, receivables, the pool and its timelock. Passkey approvals are verified on chain through the P-256 precompile at `0x…0100` (measured working on Fuji, about 30.8k gas, 4 Dec 2026). Low C-Chain gas is what makes per-call payments viable when a batch of receipts settles in one transaction (section 6, step 4). The company's own L1 carries signed control orders (freeze an agent, lower limits, revoke a vendor) that can only tighten C-Chain policy.
 
-**What you would lose on another EVM chain:** (1) an institution can run its own permissioned chain for governance and still reach C-Chain liquidity natively over ICM, without a third-party bridge; (2) fast finality keeps the breaker's exit inside one block.
+**What you would lose on another EVM chain:** (1) the native P-256 precompile: without it an approval falls back to Solidity P-256 verification, about 380k gas per `execute` in our forge tests; (2) a permissioned control-plane L1 that reaches the C-Chain treasury natively over ICM without a third-party bridge. We do not claim Float402 is cheaper than on every other chain; we did not measure other chains.
 
 | Partner | Product | What it does in your project | How central is it? |
 |---|---|---|---|
-| Avalanche | C-Chain (Fuji) | Vault, policy registry, risk engine, circuit breaker, lens, three Morpho Blue markets; hackathon test USDC as the vault asset | Core |
-| Avalanche | Own L1 (Builder Console) | "ProofVault Policy" permissioned chain (tx allowlist, deployer as admin); policy approval and audit trail move here | Supporting (in progress) |
-| Avalanche | ICM / Teleporter | Will carry approved policy orders from the L1 to the C-Chain vault; delivery measured end to end on Fuji (C-Chain → Dispatch, 2 s) | Supporting (in progress) |
-| Avalanche | Avalanche MCP server | Docs lookups while building | Minor |
+| Avalanche | C-Chain (Fuji) | Treasury, receivables, pool, passkey approver, timelock, control-plane receiver, ProofVault stack | Core |
+| Avalanche | P-256 precompile (ACP-204, `0x…0100`) | Verifies WebAuthn passkey signatures for every admin approval | Core |
+| Avalanche ecosystem | x402 v2 (open standard) on the Fuji network id `eip155:43113` | Payment-required flow between agent and vendor proxy; our `float402` scheme settles on the treasury | Core |
+| Avalanche ecosystem | ERC-8004 Reputation registry on Fuji (`0x8004B663…8713`) | The treasury writes payment-backed feedback when a receivable settles or is disputed | Supporting |
+| Avalanche | Own L1 (Builder Console, chain 161901) | Control plane: passkey-signed orders that can only tighten C-Chain policy | Supporting |
+| Avalanche | ICM / Teleporter | Carries control orders to `Float402ControlReceiver` on C-Chain (built and tested; live delivery: section 3.3) | Supporting |
+| Boundless | OpenAI-compatible LLM API | Target upstream of the x402 vendor proxy (stub in the demo) | Minor |
+| Avalanche | Avalanche MCP server | Docs and RPC lookups while building | Minor |
 
-**Bonus tasks attempted:** L1 bonus (in progress, section 3.3).
+**Bonus tasks attempted:** L1 bonus (section 3.3).
 
 ## 3. Onchain deployments
 
 ### 3.1 Contracts
 
-All on Avalanche Fuji C-Chain (43113), deployed by `contracts/script/DeployProofVault.s.sol` on 4 Dec 2026 (blocks 62093409–62093472, 33 transactions, all successful). The script reads the deployment back from the chain and stops on any mismatch (`verify: K05 policy, 3 approved markets, 3 armed: OK`). Full list with deploy transactions: [`hackathon.json`](hackathon.json).
+**Float402 stack**, Avalanche Fuji C-Chain (43113), deployed by `contracts/script/DeployFloat402.s.sol` (recipe: `plan/kartlar/F-08.md`; the same script ran end to end on a local node with 19/19 on-chain end-state checks, `plan/raporlar/F-08-prova.md`). Full list with deploy transactions: [`hackathon.json`](hackathon.json).
+
+<!-- Chief: replace every __ADDR_…__ with the Fuji address from contracts/deployments/43113-float402.json and drop this comment. -->
 
 | Contract | Address | Role |
 |---|---|---|
-| `ProofVault` | [`0xED429A65CA2A274b84b9dFc283bAe219CF88FF0d`](https://testnet.snowtrace.io/address/0xED429A65CA2A274b84b9dFc283bAe219CF88FF0d) | ERC-4626 USDC vault, reserve-first withdrawals, `AuditMove` on every money movement |
-| `PolicyRegistry` | [`0xcE3AF65cce2014C7dc94b0A2E0E0D317AacE8F23`](https://testnet.snowtrace.io/address/0xcE3AF65cce2014C7dc94b0A2E0E0D317AacE8F23) | On-chain investment policy and roles |
-| `RiskEngine` | [`0xA2eE78E4cfc1B4adF3821f1206393a91375fa76f`](https://testnet.snowtrace.io/address/0xA2eE78E4cfc1B4adF3821f1206393a91375fa76f) | Dynamic caps from the stress budget and live utilization |
-| `CircuitBreaker` | [`0x0ffb5e13DAb4146fA2ca0acEA13CCBd2BDEe0a6C`](https://testnet.snowtrace.io/address/0x0ffb5e13DAb4146fA2ca0acEA13CCBd2BDEe0a6C) | Permissionless `poke()`: pause + exit to reserve |
-| `ProofVaultLens` | [`0xCf3C03ec847d7f210e0cA651AA867be995051b4a`](https://testnet.snowtrace.io/address/0xCf3C03ec847d7f210e0cA651AA867be995051b4a) | One-call reads for the dashboard |
-| `MorphoMarketAdapter` | [`0xe9A00dF8f5dc957A74B63D03dCe9f6a3658177C1`](https://testnet.snowtrace.io/address/0xe9A00dF8f5dc957A74B63D03dCe9f6a3658177C1) | Vault-only bridge to Morpho Blue |
-| Morpho Blue | [`0x3A728e5069F66A5fe72F35afe6464E4a6c7554ab`](https://testnet.snowtrace.io/address/0x3A728e5069F66A5fe72F35afe6464E4a6c7554ab) | Unmodified Morpho Blue core with three isolated USDC markets (LLTV 86%) |
-| USDC (hackathon) | [`0x4B0a3494DfE605bEDD545c5c16e6282Ad79e562a`](https://testnet.snowtrace.io/address/0x4B0a3494DfE605bEDD545c5c16e6282Ad79e562a) | Vault asset (not deployed by us) |
+| `Float402Treasury` | `__ADDR_Float402Treasury__` | The company's treasury: agent budgets and buckets, receipt redemption, brake, price gate, collateral rule, receivables issuer |
+| `Float402Receivables` | `__ADDR_Float402Receivables__` | ERC-721 term receivables, created by the treasury's constructor |
+| `VendorTreasury` | `__ADDR_VendorTreasury__` | The pay-now vendor's own `Float402Treasury`: its revenue lands here and can earn in ProofVault |
+| `Float402ReceivablePool` | `__ADDR_Float402ReceivablePool__` | ERC-4626 LP pool that buys receivables at a discount; idle cash parked in ProofVault |
+| `PasskeyApprover` | `__ADDR_PasskeyApprover__` | Owner of the treasury: M-of-N WebAuthn passkeys, operational threshold 1, critical threshold 2 |
+| `TimelockController` | `__ADDR_TimelockController__` | Owner of the pool (OpenZeppelin): proposer and canceller is the approver, executor open, delay 120 s in the demo |
+| `Float402ControlReceiver` | `__ADDR_Float402ControlReceiver__` | ICM receiver: applies L1 control orders to the treasury, tighten-only |
 
-Demo markets (policy cap / price shock / liquidity penalty, in bps): **low** 5000 / 500 / 1000, **mid** 3000 / 1500 / 2000, **high** 1500 / 3000 / 3000. Their collateral tokens and price feeds are MOCK contracts (listed in `hackathon.json`).
+**ProofVault stack (yield and collateral layer)**, Fuji, deployed by `contracts/script/DeployProofVault.s.sol` on 4 Dec 2026 (addresses from `contracts/deployments/43113.json`):
+
+| Contract | Address | Role |
+|---|---|---|
+| `ProofVault` | [`0xF198486587f3847a32aF7E50d127634d55Ed518a`](https://testnet.snowtrace.io/address/0xF198486587f3847a32aF7E50d127634d55Ed518a) | ERC-4626 USDC vault, reserve-first withdrawals, `AuditMove` on every money movement |
+| `PolicyRegistry` | [`0x9b68e2F8E40fFF623B8e3d44C67ab9B527100690`](https://testnet.snowtrace.io/address/0x9b68e2F8E40fFF623B8e3d44C67ab9B527100690) | On-chain investment policy and roles |
+| `RiskEngine` | [`0x0b17966a3c80E42246Fa15Fa92820A9286ded8f4`](https://testnet.snowtrace.io/address/0x0b17966a3c80E42246Fa15Fa92820A9286ded8f4) | Dynamic caps from the stress budget and live utilization |
+| `CircuitBreaker` | [`0x7C31FFd43d935f6aECA882624ec1B976537eAe85`](https://testnet.snowtrace.io/address/0x7C31FFd43d935f6aECA882624ec1B976537eAe85) | Price gate and permissionless `poke()`: pause + exit to reserve |
+| `ProofVaultLens` | [`0x15A58F9A49ae76d1ed91Ad363f8b6977E13E5a3E`](https://testnet.snowtrace.io/address/0x15A58F9A49ae76d1ed91Ad363f8b6977E13E5a3E) | One-call reads for the dashboard |
+| `MorphoMarketAdapter` | [`0x2DFF9b7CCdebab794DE869032fF3Fde4E8D44217`](https://testnet.snowtrace.io/address/0x2DFF9b7CCdebab794DE869032fF3Fde4E8D44217) | Vault-only bridge to Morpho Blue |
+| Morpho Blue | [`0xA0904d796A2d3CA0C19b7b7E4B8341f2508076b9`](https://testnet.snowtrace.io/address/0xA0904d796A2d3CA0C19b7b7E4B8341f2508076b9) | Unmodified Morpho Blue core with three isolated USDC markets (LLTV 86%) |
+| USDC (hackathon) | [`0x4B0a3494DfE605bEDD545c5c16e6282Ad79e562a`](https://testnet.snowtrace.io/address/0x4B0a3494DfE605bEDD545c5c16e6282Ad79e562a) | Asset of the vault and the treasury (not deployed by us; not Circle USDC) |
+
+External contracts we read or write (not ours): ERC-8004 Reputation `0x8004B663056A597Dffe9eCcC1965A193B7388713` and Identity `0x8004A818BFB912233c491871b3d84c89A494BD9e` on Fuji; Teleporter `0x253b2784c75e510dD0fF1da844684a1aC0aa5fcf`; Chainlink USDC/USD on Fuji for the price gate.
 
 ### 3.2 Transactions the demo shows
 
-Filled from the on-chain demo run (`contracts/script/DemoProofVault.s.sol`); every hash will be listed in `hackathon.json` → `demoTransactions`.
+Produced by the demo driver (`x402/demo/driver.ts`) on Fuji and listed in `hackathon.json` → `demoTransactions` by `scripts/build-manifest.mjs`. The steps, in video order: two vendors serve paid calls and each redeems ONE batch transaction; a runaway agent is refused before service and braked on chain (`AgentBraked`, cause Velocity); one passkey approval unbrakes it (`AgentUnbraked`); the term vendor sells receivable #1 to the pool (`Bought`); the keeper sweeps idle cash into ProofVault under the 110% rule; two passkeys schedule a pool parameter change on the timelock, anyone executes it after the delay; two passkeys write an ERC-8004 rating.
+
+The maturity step (settle a 1-day receivable, pool `collect`, automatic ERC-8004 feedback) cannot happen on Fuji before the deadline; it is shown only in the local rehearsal, labeled as such (section 13).
 
 ### 3.3 Own Avalanche L1
 
@@ -80,191 +102,262 @@ Filled from the on-chain demo run (`contracts/script/DemoProofVault.s.sol`); eve
 | **Name** | ProofVault Policy (native token PVLT), Builder Console Quick L1, proof of authority |
 | **EVM chain ID** | 161901 |
 | **Blockchain ID** | `2U9zWz8SsyQG4RNnk3j7nCBhr87ovVvR3pcP7mbXpKbKDmtgT5` |
+| **RPC** | `https://managed-nodes.avax.network/ext/bc/2U9zWz8SsyQG4RNnk3j7nCBhr87ovVvR3pcP7mbXpKbKDmtgT5/rpc` |
 | **Permissioning** | Transaction allowlist and contract-deployer allowlist; our deployer is admin |
-| **Why not only C-Chain** | An institution's approvals and audit records belong on a chain whose validators and participants it controls; the money stays where the liquidity is |
-| **Status** | Chain live; contracts and an L1 demo transaction not yet deployed, so the L1 bonus is not claimed in `hackathon.json` |
+| **Role** | Control plane. A `PasskeyPolicyGovernor` on the L1 accepts an order only with a valid passkey signature (P-256 precompile on the L1) and sends it over ICM to `Float402ControlReceiver` on C-Chain. The receiver can call exactly four things on the treasury: brake an agent, lower its limits, revoke one agent-vendor permission, write an audit marker. It cannot unbrake, raise a limit, add a vendor or move money; those stay with the M-of-N passkey approver on C-Chain. If ICM never delivers, C-Chain keeps working and nothing locks (`test_icmNeverDelivers_cchainKeepsWorking`). |
+| **Why not only C-Chain** | The control plane is an institution-only permissioned L1: only allow-listed corporate keys can write policy, freeze orders and audit records, with its own gas token and no public mempool, while money and collateral stay on C-Chain. The L1 can only tighten C-Chain policy over ICM, never loosen it, and C-Chain keeps working if the L1 is down. |
+| **L1 order transaction** | `__L1_ORDER_TX__` (passkey-signed "freeze agent" order; verifiable with `eth_getTransactionReceipt` on the RPC above) |
+| **Delivery to C-Chain** | <!-- Chief: keep exactly ONE of the two sentences below. Use the second only after the delivery transaction is measured on Fuji. --> Not shown: the order is signed and recorded on the L1, but delivery to C-Chain over ICM did not work in our attempts (signature aggregation for our L1 answered HTTP 500 on every attempt on 4 and 5 Dec); on C-Chain the same freeze is done by the passkey owner, and nothing waits on the L1. <!-- Delivered: the order reached C-Chain over ICM in transaction __ICM_DELIVERY_TX__ and the treasury braked the agent with cause ControlPlane (AgentBraked event). --> |
+| **Status** | Chain live (RPC answers chain ID 161901). Control-plane contracts built and tested (62 tests, `K7_ControlPlane.t.sol`, mock Teleporter). `l1Bonus` stays `false` in `hackathon.json` until a real L1 transaction is listed. |
 
 ## 4. Built at the event
 
-- **First commit of the project:** 4 Dec 2026, 12:3x Istanbul (UTC+3), commit `6d5cda6`; everything before it is the unmodified template. The ProofVault decision was taken at 16:59 the same day; the earlier LienLink prototype from the first hours stays in the repo but is not part of the product.
-- **Open-source libraries / starter kits:** [Morpho Blue](https://github.com/morpho-org/morpho-blue) (BUSL-1.1, unmodified, testnet use); [OpenZeppelin Contracts 5](https://github.com/OpenZeppelin/openzeppelin-contracts) (ERC-4626, SafeERC20); [forge-std](https://github.com/foundry-rs/forge-std); [viem](https://viem.sh); Next.js (`create-next-app`).
-- **How you used AI:** Claude Code acted as lead engineer: it wrote the shared catalog and interfaces, split the work into task cards and wrote the tests first; Codex, Mistral, Gemini (Antigravity) and other Claude sessions each implemented one card in its own git worktree, and every card was merged only after its tests passed and its report was checked by a script. A GPT model reviewed the design independently. Every deployment was approved by the team and checked on chain.
+- **First commit of the project:** 4 Dec 2026, 12:3x Istanbul (UTC+3), commit `6d5cda6`; everything before it is the unmodified template. The first hours produced a LienLink prototype (still in the repo, not part of the product); ProofVault was chosen at 16:59 on 4 Dec; Float402 was built on top of it from about 23:55 the same night (decision recorded in the team log).
+- **Open-source libraries / starter kits:** [Morpho Blue](https://github.com/morpho-org/morpho-blue) (BUSL-1.1, unmodified, testnet use); [OpenZeppelin Contracts 5](https://github.com/OpenZeppelin/openzeppelin-contracts) (ERC-4626, ERC-721, P256, TimelockController, ReentrancyGuard); [forge-std](https://github.com/foundry-rs/forge-std); [viem](https://viem.sh); Next.js (`create-next-app`).
+- **How you used AI:** Claude Code acted as lead engineer: it wrote the shared catalog and interfaces, split the work into task cards and wrote every test first (often with a draft implementation and mutation runs as evidence); Claude sub-agents, Codex, Mistral and Gemini (Antigravity) each implemented one card in its own git worktree, and a card was merged only after its tests passed unchanged and its report was checked. A GPT model reviewed the product and the risk model independently. Every deployment and on-chain transaction is approved by the human owner.
 
 ---
 
 ## 5. Problem
 
-**A vault sends money without asking whether the price is true.** On 22 March 2026 an attacker minted about 80 million unbacked USR (Resolv) and its market price fell from $1 to cents within minutes. Lending markets that accepted USR as collateral priced it with oracles hardcoded at $1, so borrowers posted worthless USR and borrowed real USDC. On Morpho 15 vaults had exposure; Fluid reported more than $10M of bad debt; Euler, Venus and others paused their markets by hand, after the fact ([The Block](https://www.theblock.co/news/defi/2026-03-22-resolvs-usr-stablecoin-depegs-after-attacker-mints-80-million-unbacked-tokens-extracts-roughly-25-million-394582), [Protos](https://protos.com/resolv-hack-shows-defi-learned-nothing-from-last-contagion/), [Credora](https://www.credora.network/blog/posts/morpho-vault-risk-rated-vs-unrated-vaults-during-the-resolv-exploit/)). A classic price-drop trigger would not have fired either: it compares the oracle with its own past value, and a stuck oracle never drops.
+**Agents can spend, but nothing outside the model enforces the rules.** AI agents now call paid APIs, data feeds and models on their own. Payment rails were built for people: a company card cannot be split into per-agent budgets with an hourly speed limit and an approved-vendor list, and a rule written in the prompt is not a control. A looping or compromised agent shows up on the invoice at the end of the month.
 
-Behind it sits a wider gap. Treasuries, funds and fintechs hold large USDC balances that earn nothing. On-chain lending markets pay a yield, but a risk committee cannot sign off on them because nothing guarantees that the investment policy is followed: the reserve the treasury must keep liquid, how much may sit in one market, how much loss the portfolio may take in a stress scenario, which assets are acceptable as collateral. In today's vaults those rules are a document and a promise from whoever holds the keys.
+**Per-call amounts are too small for per-payment fees.** An API call worth a fraction of a cent cannot carry a fixed card or transaction fee.
 
-Limits are also static. A cap that was prudent when a market was 40% utilized is not prudent at 95%, when withdrawals can get stuck. And when a collateral price collapses, the exit depends on an operator noticing in time.
+**Vendors finance the gap.** A vendor that sells on terms delivers today and is paid at the end of the period; meanwhile the company's cash that will pay it sits idle and earns nothing.
 
 ## 6. Solution
 
-0. **Price gate (oracle risk firewall).** The policy admin binds an independent reference feed and a maximum deviation to each market (`CircuitBreaker.setReferenceOracle`). Before any allocation the vault asks the breaker; if the market oracle and the reference differ by more than the limit, or the reference cannot be read, the breaker condition is `OracleDeviation`, `allocate` reverts with `TripConditionActive`, and anyone can `poke` to pause the market and pull the funds. Failing closed is deliberate: someone who breaks the reference can only force a safe exit, never a loss. Residual risk: both feeds wrong in the same way. The same rule blocks new money whenever any trigger is met, even before anyone pokes.
-1. **The policy is a contract.** `PolicyRegistry` holds the reserve floor (20% in the demo), a per-market cap, a portfolio stress budget (3% of assets), the breaker triggers (price −20%, utilization 90%), and the approved assets and markets. Only the policy admin can change it, and every change emits `PolicyChanged`.
-2. **Roles are separated.** The allocator moves money but cannot touch the policy; the policy admin writes the policy but does not move money; the breaker can only pause and pull back to the reserve.
-3. **Every allocation is checked at the moment it happens**, in a fixed order: allocator → market approved → assets approved → market not paused → enough idle cash → reserve floor kept → policy cap → dynamic stress cap → portfolio stress budget. A breach reverts with the exact reason code, which the dashboard shows.
-4. **Limits move with risk.** `RiskEngine` computes each market's stressed loss as `shock + liquidityPenalty × utilization`, turns the stress budget into a cap, and uses the lower of the policy cap and the stress cap. The mid market's cap shrinks from 20% to 12% of assets when its utilization goes from 0 to 50%.
-5. **Anyone can pull the brake.** `CircuitBreaker.poke(market)` checks the trigger on chain; if it is met, the market is paused and whatever liquidity Morpho has is withdrawn to the reserve. What could not be withdrawn is recorded as a shortfall, and the next `poke` retries.
-6. **Withdrawals are reserve-first**, then pulled from markets in the policy's order.
-7. **Everything is an event.** `AuditMove(reason, market, actor, requested, moved, shortfall, idleAfter)` for every money movement, `PolicyChanged` for every policy edit; the dashboard's audit screen is built from them.
+Float402 works like the four steps of a card network, with every rule in a contract:
 
-**In progress: Jev, an AI risk analyst behind a one-way door.** An off-chain keeper (`keeper/jev_keeper.py`) asks the Jev model for Hold / Reduce / Exit per market, stores the analysis off chain and submits its hash to `JevSentinel`. The contract lets Jev do exactly one thing: on a confident Exit, trip the breaker (pause + pull to reserve). It cannot allocate, unpause, change the policy or its own threshold; if Jev is down, the rule-based `poke` works as before.
+| Step | Card network | Float402 | Code |
+|---|---|---|---|
+| **1. Issue** | A corporate card with a limit per employee | The company funds `Float402Treasury`. Each agent gets `dailyLimit`, `hourlyLimit`, `perReceiptMax` and an allow-list of vendors. Money sits in a cash drawer (sized to the agents' daily limits) and the rest in ProofVault, where it keeps earning; it is the collateral behind every promise the treasury makes. | `Float402Treasury.setAgent`, `sweep`, `refill`, `rebalance` |
+| **2. Authorize + brake** | Authorization and the fraud stop | x402: the vendor proxy answers `402 Payment Required`; the agent signs an EIP-712 **cumulative** receipt; before serving, the proxy reads the on-chain `available(agent, vendor)`. On redemption the treasury checks, in a fixed order: signature, deadline, agent active, vendor allowed, increment, per-receipt cap, price gate, brake, daily bucket, hourly bucket. If the hourly bucket is short, nothing is paid and the agent is **braked in the same transaction** (`AgentBraked`, cause Velocity); the receipt stays valid. Only the company's passkeys unbrake (one approval: it is an operational action). | `IFloat402Treasury.redeem` NatSpec, `x402/src/proxy.ts`, `x402/src/vendor.ts` |
+| **3. Settle + early payment** | End-of-day clearing; a bank pays the merchant early | The vendor redeems only the latest cumulative receipt: **one transaction per batch**. A pay-now vendor is paid from the cash drawer (into its own Float402 treasury). A term vendor gets an **ERC-721 receivable**; the amount becomes `encumbered` (promised) and cannot be withdrawn by the company. The vendor can sell it to `Float402ReceivablePool` (ERC-4626) and is paid now: `advance = entitled − discount`, with `entitled` = amount minus the holdback (10% in the demo, the payer's dispute ceiling) and `discount = (base 8% + vendor risk premium) × days / 365`. At the due date anyone calls `settle`; the money goes to whoever holds the token, and the treasury writes payment-backed feedback to ERC-8004. | `Float402Receivables`, `Float402ReceivablePool.quote/sell/collect`, `Float402Treasury.settle/dispute` |
+| **4. Cost** | Interchange fees | One redemption pays for a whole batch. Measured inputs (C-Chain mainnet, 4 Dec 2026, 20:48 UTC): median `redeem` gas 99,877 in the forge gas report (3,546 calls), gas price 7.5 nAVAX, AVAX 5.8816 USD (Chainlink) → about **$0.0044 per redemption**, about **$0.000044 per call** when 100 calls share it. A full transaction also pays the 21,000 base gas and calldata: the local rehearsal's first batch redemption used 205,581 gas, about $0.009 at the same prices, still under $0.0001 per call for 100 calls. | `web/src/lib/float402/cost.ts`, `plan/raporlar/F-08-prova.md` |
 
-**What makes it different:** the vault does not ask the institution to trust its operator, its keeper or its AI: the policy, the dynamic limits and the exit path are enforced by contracts and visible in events.
+**Collateral-backed, not unsecured.** The company's treasury balance (cash + ProofVault shares) is the collateral. A receivable can only be minted while it fits inside the treasury's free assets, a pay-now payment cannot spend money that backs receivables (`ExceedsFree`), and the part of the collateral held in ProofVault is kept at 110% of what it must cover (`MIN_VAULT_COVERAGE_BPS = 11_000`). The pool's LP risk is therefore collateral risk, not open credit risk on the company.
 
-**Business model (plan):** a management fee on assets in the vault (target 10–25 bps a year) plus a setup fee for an institution's own policy L1. First customers: crypto-native treasuries and fintechs with idle USDC on Avalanche, reached through Team1.
+**What makes it different (checked on the competitors' own pages, 5 Dec 2026):** spending limits for agents exist elsewhere: Nevermined (daily, monthly and per-call caps in its router), Fireblocks (per-transaction and velocity caps in its policy engine, with x402), Circle Agent Wallets (per-transaction to monthly transfer caps, Avalanche supported) and Cobo (rolling-window caps with MPC signing). Their pages describe enforcement in the provider's policy engine or router; Coinbase Spend Permissions enforces an allowance in a smart contract. None of these pages shows, in one system, per-agent hourly and daily buckets with an on-chain brake, receivables that a vendor can sell into an LP pool, and the backing money earning yield as collateral. That combination is Float402: programmable working capital for agent commerce. Details and links: section 15.
 
 ## 7. Demo
 
-The guided demo (`contracts/script/DemoProofVault.s.sol`, then the dashboard) follows the video:
+The video and the live panel follow the four steps (routes of the web app):
 
-1. The policy screen shows the reserve floor, caps and stress budget; the admin saves a change (`PolicyChanged`).
-2. The institution deposits; the allocator puts funds into the low-risk market (passes) and tries the mid market beyond the budget (`StressBudgetExceeded`, reason shown).
-3. A market with an unapproved collateral is rejected (`AssetNotApproved`).
-4. Utilization rises; the mid market's dynamic cap bar shrinks.
-5. The demo price feed drops 25%; anyone presses **Poke**; the market is paused, available funds return to the reserve, the rest is recorded as a shortfall.
-6. The audit screen lists every event with links to Snowtrace.
-7. **The Resolv scene.** The mid market's oracle stays at its price while the independent feed falls 90%. The Price Gate box turns red, an allocation attempt reverts with `TripConditionActive`, and a poke pauses the market (`OracleDeviation`) and returns the funds to the reserve.
+1. **Issue** (`/` then `/panel`): the treasury with its money in ProofVault, the collateral view (promised to receivables, vault coverage), the agents with their buckets.
+2. **Authorize + brake** (`/panel/payments`, `/panel/passkey`): paid calls stream in (402 → signed receipt → 200); the runaway agent is refused before service, then braked on chain; one passkey approval unbrakes it.
+3. **Settle + early payment** (`/panel/vendor`): one redemption transaction for the batch; the term vendor sells its receivable to the pool and is paid now; the pool's owner is a timelock, so any change waits in public and LPs can exit first.
+4. **Cost** (`/panel/cost`): the measured cost per redemption and per call; the L1 control-plane plate.
+
+The whole flow, including the 1-day maturity, runs on a local node with `bash scripts/f402-rehearse-local.sh` (21 transactions, 19/19 on-chain checks; `plan/raporlar/F-08-prova.md`).
 
 ## 8. Architecture
 
 ```mermaid
 flowchart LR
-    subgraph C["Avalanche C-Chain (Fuji)"]
-        V["ProofVault<br/>ERC-4626 USDC, reserve-first"]
-        P["PolicyRegistry<br/>policy, roles, approved markets"]
-        R["RiskEngine<br/>dynamic caps"]
-        B["CircuitBreaker<br/>poke(): pause + exit"]
-        A["MorphoMarketAdapter"]
-        M["Morpho Blue<br/>3 isolated USDC markets"]
-        L["ProofVaultLens<br/>read layer"]
-        J["JevSentinel<br/>(in progress)"]
-        V --> P
-        V --> R
-        V --> A --> M
-        B --> P
-        B --> V
-        J -. "Exit only" .-> B
-        L --> V
-        L --> P
-        L --> R
+    subgraph OFF["Off chain"]
+        AG["AI agent<br/>signs cumulative receipts"]
+        VP["x402 vendor proxy<br/>402, verify, batch redeem"]
+        UP["Vendor API<br/>(stub in the demo)"]
+        KP["Keeper (Python)<br/>sweep, refill, rebalance, settle"]
+        UI["Web panel (Next.js)<br/>passkey approvals"]
     end
-    K["jev_keeper.py<br/>Jev analysis off chain"] -. "submitDecision" .-> J
-    ANY["Anyone"] -- "poke" --> B
-    UI["Next.js dashboard on Vercel"] --> L
-    L1["ProofVault Policy L1<br/>(chain 161901, in progress)"] -. "ICM orders" .-> V
+    subgraph C["Avalanche C-Chain (Fuji)"]
+        PA["PasskeyApprover<br/>M-of-N passkeys, P-256 precompile"]
+        T["Float402Treasury<br/>buckets, brake, price gate, 110% rule"]
+        RC["Float402Receivables<br/>ERC-721"]
+        POOL["Float402ReceivablePool<br/>ERC-4626 LPs"]
+        TL["TimelockController<br/>owner of the pool"]
+        PV["ProofVault<br/>ERC-4626 on Morpho Blue"]
+        REP["ERC-8004 Reputation"]
+        CR["Float402ControlReceiver<br/>tighten-only"]
+        FEED["Chainlink USDC/USD"]
+    end
+    subgraph L1["Own L1 (chain 161901)"]
+        GOV["PasskeyPolicyGovernor<br/>passkey-signed orders"]
+    end
+    AG -->|"HTTP + receipt"| VP
+    VP -->|"paid call"| UP
+    VP -->|"available(), redeem(latest)"| T
+    UI -->|"execute(passkey)"| PA
+    PA -->|"owner"| T
+    PA -->|"proposer"| TL
+    TL -->|"owner, delayed"| POOL
+    T -->|"mints"| RC
+    RC -->|"sold by vendor"| POOL
+    T <-->|"sweep / refill / rebalance"| PV
+    POOL -->|"idle cash"| PV
+    T -->|"feedback"| REP
+    T -->|"price gate"| FEED
+    KP --> T
+    GOV -.->|"ICM: brake, lower, revoke, record"| CR
+    CR --> T
 ```
 
 **Components**
 
 | Component | Responsibility | Tech |
 |---|---|---|
-| `ProofVault` | Deposits, withdrawals (reserve first, then the policy's queue), `allocate` / `deallocate` with the full policy check, `breakerWithdraw` for the breaker | Solidity, OpenZeppelin ERC-4626 |
-| `PolicyRegistry` | Policy values, market configs, asset approvals, roles, two-step admin transfer, pause / unpause | Solidity |
-| `RiskEngine` | `stressLossBps`, `stressCapBps`, `effectiveCapBps`, `stressLossAfter` (view only) | Solidity |
-| `CircuitBreaker` | `arm` (reference price), `check`, permissionless `poke` with partial-exit retry | Solidity |
-| `MorphoMarketAdapter` | Supplies to and withdraws from Morpho Blue on behalf of the vault only | Solidity, Morpho Blue |
-| `ProofVaultLens` | `vaultView`, `marketView`, `allMarkets` for the dashboard | Solidity |
-| `JevSentinel` + `keeper/` | AI risk analyst with a one-way door (in progress) | Solidity, Python (stdlib + cast) |
-| `web/` | Dashboard, policy screen, audit trail | Next.js, viem, Vercel |
+| `Float402Treasury` | Agent configs and two token buckets per agent, EIP-712 receipt redemption, brake (sentinel, owner, control plane), price gate, cash drawer vs ProofVault (`sweep`, `refill`, permissionless `rebalance`), receivables issuance, `settle`, `dispute`, ERC-8004 feedback, control-plane hooks | Solidity, OpenZeppelin |
+| `Float402Receivables` | ERC-721 per term receivable (amount, due date, holdback) | Solidity, OpenZeppelin ERC-721 |
+| `Float402ReceivablePool` | LP deposits (ERC-4626), `quote`/`sell`/`collect`, risk premium from the vendor's payment history, NAV written down pro rata when a payer is underwater, at most 50 open positions, per-treasury exposure cap | Solidity, OpenZeppelin ERC-4626 |
+| `PasskeyApprover` | Owner of the treasury: up to 5 passkeys, two thresholds, approvals accumulate on chain, critical by default, recovery by the other keys | Solidity, WebAuthn, P-256 |
+| `TimelockController` | Owner of the pool: every LP-risk change is scheduled in public and waits for the delay | OpenZeppelin |
+| `Float402ControlReceiver` | ICM receiver for L1 orders; checks Teleporter, source chain and sender; unordered replay protection | Solidity, Teleporter |
+| `x402/` | Agent client (402 → sign receipt → retry), vendor verifier, vendor proxy for OpenAI-compatible APIs, demo driver | TypeScript, viem |
+| `keeper/float402_keeper.py` | Brake on a rule-confirmed spike, rebalance, settle due receivables, keep the cash drawer in its band (dry run by default) | Python stdlib + Foundry `cast` |
+| ProofVault stack | Yield and collateral layer (below) | Solidity, Morpho Blue |
+| `web/` | Landing page and panel (treasury, payments and brake, vendor and pool, cost, passkey approvals); reads Fuji live | Next.js 15, viem |
+
+**ProofVault, the yield and collateral layer (built earlier in the hackathon).** An ERC-4626 USDC vault for institutions: the investment policy (reserve floor, per-market caps, stress budget, approved markets) lives in `PolicyRegistry`; every allocation into Morpho Blue is checked at the moment it happens, caps shrink with live utilization, a price gate compares each market's oracle with an independent feed, and anyone can `poke` the circuit breaker to pause a market and pull funds back to the reserve. Withdrawals are reserve-first. In Float402 the treasury's and the pool's idle money sit in ProofVault, so the collateral keeps earning under a policy that is itself enforced on chain. Tests: 216 (section 11).
 
 **Design decisions:**
-1. *Check at allocation time, not by periodic rebalancing.* The vault compares each allocation with the live state; a policy breach can never be written to the chain.
-2. *The breaker decides on chain.* Keepers, the team and Jev only call `poke`; the trigger is evaluated by the contract, so nobody has to be trusted to say "now".
-3. *Partial exits are normal.* When borrowers have taken the liquidity, the breaker withdraws what it can, records the shortfall and retries on the next `poke`.
-4. *One-way door for AI.* An AI signal can make the vault safer (pause and pull to reserve), never riskier.
+1. *Rules where the money is.* Every limit is checked inside `redeem`; a vendor proxy, a keeper or an AI can only make things safer (refuse, brake), never pay more.
+2. *Cumulative receipts.* One signature per call, one transaction per batch; a replayed or older receipt pays nothing.
+3. *Brake instead of revert.* A velocity breach records the brake and returns without reverting, so the evidence stays on chain and the receipt stays valid for after the review.
+4. *Two classes of admin action.* Day-to-day (`unbrake`, `setAgent`) needs one passkey; anything that moves money or changes keys needs two.
+5. *The L1 can only tighten.* Loosening and money stay on C-Chain; an L1 outage cannot freeze the business.
 
 ### 8.1 Security and risks
 
+Security model in one paragraph: no single key can move the company's money (two of three passkeys for anything critical, a lost key replaced by the others); a stolen agent key can only spend inside its own buckets with allowed vendors; the pool's rules change only through a public timelock that LPs can exit before; the collateral in ProofVault is kept at 110% of what it backs; if the company's treasury cannot pay, the loss is written down pro rata for all LPs and nobody can exit first at the old price. No external audit (hackathon prototype).
+
 | Risk | Applies? | How it is handled | Test |
 |---|---|---|---|
-| Reentrancy | Yes (vault and adapter move tokens) | Every vault entry point that moves money (`deposit`, `withdraw`, `allocate`, `deallocate`, `breakerWithdraw`) is `nonReentrant` (OpenZeppelin `ReentrancyGuard`); only the vault can call the adapter | `test_moneyMoves_onlyVault`, `test_allocate_success_movesFunds_emitsAudit` |
-| Oracle manipulation / stale prices | Yes (breaker trigger) | The breaker reads Morpho's market oracle; the demo uses MOCK feeds. A manipulated price can only pause and pull to the reserve (it cannot move funds into a market) | `test_poke_priceDrop_pausesAndPullsToReserve`, `test_poke_unarmedIgnoresPrice` |
-| Liquidation / insolvency / bad debt | Yes (the vault is a lender) | Per-market caps, a stress budget that includes a utilization-driven liquidity penalty, and an exit on price drop limit the exposure; bad debt in a market is Morpho's standard socialization among its lenders | `test_allocate_exceedsDynamicStressCap_reverts`, `test_allocate_portfolioStressBudget_reverts`, `test_flow_priceDrop_pokeExitsPartially_thenRest` |
-| Access control (admin, upgrade, pause) | Yes | No upgradeable proxies. Separate roles; only the policy admin changes the policy (two-step transfer); only the breaker pauses; only the admin unpauses; the allocator cannot loosen the policy | `test_allocatorCannotTouchPolicy`, `test_transferPolicyAdmin_twoStep`, `test_pause_onlyBreaker_unpause_onlyAdmin`, `test_flow_allocatorCannotLoosenPolicy` |
-| Decimals and rounding | Yes | USDC 6 dp; all limits in bps against `totalAssets` before the action; caps round down | `test_stressCap_fromBudget`, `test_stressLoss_formula` |
-| Front-running / MEV | Partly | `poke` is meant to be raced: whoever calls it first produces the same result. Allocations are allocator-only | `test_poke_pausedMarket_retriesExitOnly` |
-| First-depositor / share inflation (vaults) | Yes | OpenZeppelin ERC-4626 with its virtual-shares offset | `test_deposit_staysInReserve_emitsAudit` |
-| Stuck withdrawals | Yes | Reserve floor, reserve-first withdrawals, queue pulls, and a revert (not a partial payout) above reachable liquidity | `test_withdraw_servedFromReserveFirst`, `test_withdraw_pullsFromQueueWhenReserveShort`, `test_withdraw_revertsAboveReachableLiquidity` |
+| Runaway or compromised agent | Yes | Two token buckets (hourly and daily) that refill continuously, so there is no 2× burst at a clock boundary; the hourly breach brakes the agent in the same transaction; a stolen agent key cannot pay itself or change rules | `test_crisis_rogueAgent_lossBoundedByHourlyCap_thenBraked`, `test_crisis_rogueAgent_boundaryStraddle_noDoubleBurst`, `testFuzz_slidingWindow_neverMoreThanBucketPlusRefill`, `test_crisis_stolenAgentKey_cannotPayItself_cannotChangeRules_sentinelStopsIt` |
+| Admin key theft or loss | Yes | M-of-N passkeys (`PasskeyApprover`): critical class by default, operational class only for listed selectors; one stolen key cannot do anything critical; a lost key is replaced by the other two; one survivor alone cannot. Limit: two compromised keys can move free assets (never promised money) | `test_stolenKey_cannotDoAnythingCriticalAlone`, `test_recovery_lostKeyIsReplacedByTheOtherTwo`, `test_recovery_oneSurvivorAlone_cannot`, `test_twoCompromisedKeys_canStillDrainFreeAssets_documentedLimit` |
+| Pool owner abuse | Yes | Pool owner is an OpenZeppelin `TimelockController`; only two passkeys can schedule or cancel; every LP-risk change (new treasury, parameters, operator, ownership) waits for the delay in public; LPs can redeem between schedule and execute | `test_everyLpRiskChange_isBehindTheDelay`, `test_fakeTreasury_isNotAllowedUntilTheDelayEnds`, `test_lp_canRedeemEverything_betweenScheduleAndExecute` |
+| Collateral loss in ProofVault | Yes | 110% coverage rule on `sweep` and `ownerWithdraw`; permissionless `rebalance` restores it after a loss; beyond that the pool NAV is written down pro rata (same price for every LP, no first-exit advantage, new LPs buy at the written-down price) | `test_k2_rebalance_after5pctLoss_pullsExactAmount_restoresCoverage`, `test_k2_pool_noFirstExitAdvantage_samePricePerShareForBothLPs`, `test_k2_pool_exitOrderDoesNotMatter_snapshotBothOrders`, `test_crisis_treasuryInsolvent_poolNavWrittenDown_collectReverts` |
+| Promised money spent twice | Yes | `encumbered` tracks every live receivable; pay-now redemptions and owner withdrawals cannot touch it; `available()` never promises more than a redemption can pay | `test_crisis_FINDING_cashVendorPayment_mustNotSpendCashThatBacksReceivables` (fixed in K-01, pinned), `test_k2_available_equalsWhatARedeemCanActuallyPay_andOneMoreReverts`, `invariant_K2_treasuryCashPlusVaultCoversEncumbered` |
+| Illiquid vault / bank run on the pool | Yes | Pool liquidity is capped by what ProofVault can really pay (`maxWithdraw`); redemptions revert cleanly instead of over-promising; pending vendor refunds are never withdrawable | `test_crisis_FINDING_poolVaultIlliquid_maxRedeemMustReflectRealLiquidity` (fixed in K-01, pinned), `test_crisis_lpBankRun_redeemLimitedToLiquidCash_noOneGetsMoreThanTheirShare` |
+| Disputes | Yes | The payer can dispute up to the holdback before the due date; the holdback absorbs it before LPs; the vendor's risk premium rises | `test_crisis_dispute_upToHoldback_ok_beyondHoldback_reverts`, `test_crisis_vaultLoss_holdbackProtectsLPs_fromDisputes_notFromVaultLoss` |
+| Receipt replay, cross-chain, malleability | Yes | EIP-712 domain with chain and treasury; cumulative amounts; high-s and expired signatures rejected | `test_crisis_receiptReplay_lowerAndOutOfOrder_neverPaysTwice`, `test_crisis_receipt_forOtherTreasuryOrChain_rejected`, `test_crisis_receipt_tampered_expired_wrongSigner_highS_rejected` |
+| Oracle / depeg | Yes | Price gate on Chainlink USDC/USD: deviation, stale, broken, negative or future data pauses payments (fail-closed); anyone can trigger the pause, only the owner resumes and only when the feed is healthy | `test_crisis_priceFeed_stale_broken_negative_allFailClosed`, `test_crisis_pricePause_stickyUntilOwnerResumes_anyonePokes` |
+| Reentrancy | Yes | `nonReentrant` on every money path of treasury and pool; hostile-token tests | `test_crisis_reentrancy_redeem_hostileTokenCannotDoublePay`, `test_crisis_reentrancy_pool_redeemCannotReenterRedeemOrWithdraw` |
+| First-depositor / share inflation | Yes | OpenZeppelin virtual shares plus a dead-share seed deposit at deploy | `test_crisis_inflationDonation_attackIsUnprofitable` |
+| Control plane abuse | Yes | The L1 receiver can only brake, lower, revoke one pair or record; it cannot unbrake or move money; wrong source chain, sender or target is rejected | `test_unbrake_isOwnerOnly_controlPlaneCannotLiftABrake`, `testFuzz_property_noControlSequenceCanIncreaseSpendableOrMoveMoney`, `test_reject_wrongSourceChain` |
+| Keeper and sentinel powers | Yes | One-way doors: they can brake, sweep within the rule, refill and settle, never loosen a setting or take money | `test_crisis_sentinelAndKeeper_oneWayDoor_cannotLoosenAnything` |
+| Upgrades | No | No proxies; a fix needs a redeploy | — |
 
-**Static analysis:** not run on the ProofVault contracts yet.
+**Invariants** (random call sequences, `K2_Invariants.t.sol`): cash + vault covers encumbered, encumbered equals live receivables, spend never exceeds budgets, pool total assets equals its parts, pool share price never below par, no token created or lost, only passkeys change admin state.
+
+**Static analysis:** Slither on the Float402 contracts at the K-01 stage: no real high or medium finding (low and informational findings triaged). Not re-run after K-02…K-06.
+
+**Known limits:** two vendors can see the same free money at the same moment (no on-chain reservation; exposure is bounded by each vendor's redeem threshold and the agent's buckets); an LP's share of open receivables cannot be withdrawn during a timelock delay (liquidity is cash only, terms up to 90 days); restrictive emergency changes to the pool also wait for the delay; the risk premium trusts the treasury's vendor statistics.
 
 ## 9. Tech stack
 
 | Layer | Technology | Why this choice |
 |---|---|---|
-| Contracts | Solidity 0.8.x, Foundry, OpenZeppelin 5 | Fast tests; audited ERC-4626 base |
-| Lending | Morpho Blue (unmodified) | Isolated markets: one risk profile per market, which is what a per-market policy needs |
-| Frontend | Next.js, viem, Vercel | Reads the chain directly through the lens; zero-config deploy |
-| Backend / indexing | None for reads; the audit screen reads contract events | Everything the UI shows is on chain |
-| Oracles / data | Morpho market oracles (MOCK feeds in the demo) | The breaker and the risk engine use the same price the market uses |
-| AI / ML | Jev risk analyst via a Python keeper (in progress) | Advisory analysis with a one-way on-chain power |
-| Blockchain | Avalanche Fuji C-Chain; own Avalanche L1 for policy (in progress) | See section 2 |
+| Contracts | Solidity 0.8.x, Foundry, OpenZeppelin 5 | Fast tests and fuzzing; audited ERC-4626, ERC-721, P256 and timelock bases |
+| Payments | x402 v2 with our `float402` scheme (EIP-712 cumulative receipts) | Standard 402 handshake; the treasury, not an intermediary, is the trust anchor |
+| Admin keys | WebAuthn passkeys, P-256 precompile | Hardware-backed keys on the CFO's own devices, cheap to verify on Avalanche |
+| Lending / yield | ProofVault on Morpho Blue | Idle collateral earns under an on-chain investment policy |
+| Frontend | Next.js 15, viem, Vercel | Reads the chain directly; mock data exists only in `npm run dev` with `?mock=1` |
+| Backend / indexing | None for reads; the panel reads contract state and events | Everything the panel shows is on chain (or the vendor proxy's receipt feed) |
+| Oracles / data | Chainlink USDC/USD (price gate); Morpho market oracles in ProofVault | Payments stop if the dollar peg data is wrong |
+| AI / ML | Jev advisor in the keeper (advisory only; braking needs the on-chain rule) | An AI can only make the system safer |
+| Blockchain | Avalanche Fuji C-Chain; own L1 as the control plane | See section 2 |
 
 ## 10. AI and agents
 
-**Jev (in progress).** For each market the keeper reads `ProofVaultLens.allMarkets()`, asks Jev for Hold / Reduce / Exit with a confidence, writes the analysis to a local record and submits `(action, confidence, model id, keccak256(analysis))` to `JevSentinel`. Hold and Reduce are recorded only; Exit at or above the confidence threshold calls the breaker's sentinel path, which pauses the market and pulls funds back to the reserve. Jev cannot allocate, deposit, transfer, unpause, change the policy or its own settings; if Jev does not answer, the keeper falls back to the public `poke` rule. The keeper's default is a dry run that only prints the plan; sending needs an explicit `--send`.
+**The customers are AI agents.** Each agent holds a normal secp256k1 key that can only sign receipts for its own budget; `x402/src/client.ts` wraps `fetch` so an agent pays a 402 automatically and keeps its cumulative counter in step with the vendor.
+
+**Jev (keeper advisor).** The keeper reads the buckets (`hourlyAvailable`, `dailyAvailable`) and flags a spike when at least 20% of the hourly bucket is used and that use is at least 80% of what the daily bucket has used (a fresh burst). Only then does it ask the Jev model, and it brakes only when the rule and the advisor agree. The model holds no key; the keeper's sentinel key can only brake, never loosen a setting or move money. The hard stop does not depend on either: the contract brakes on its own when the hourly bucket is short. The keeper's default is a dry run; sending needs `--send`.
 
 ## 11. Getting started
 
-**Prerequisites:** Node.js 22+, Foundry, Git, Python 3.11+; Fuji test AVAX from https://build.avax.network/console/primary-network/faucet and test USDC from https://hackathon.4visiontalks.com/test#faucet.
+**Prerequisites:** Node.js 22+ (24 for `--experimental-strip-types`), Foundry, Git, Python 3.11+; Fuji test AVAX from https://build.avax.network/console/primary-network/faucet and test USDC from https://hackathon.4visiontalks.com/test#faucet.
 
 ```bash
 git clone --recursive https://github.com/Angel-Dev-Studio/defi-hackathon-2026.git
 cd defi-hackathon-2026
-cp .env.example .env                       # your own Fuji-only key
-cd contracts && forge build
-forge test --no-match-path "test/proofvault/K2_*"   # vault stack (K2 = Jev, in progress)
-forge script script/DeployProofVault.s.sol --rpc-url $FUJI_RPC_URL --broadcast
-cd .. && node scripts/build-manifest.mjs   # hackathon.json deployments from the broadcast file
-cd web && npm install && npm run dev
+cp .env.example .env                                  # your own Fuji-only keys
+(cd contracts && forge build && forge test)           # 692 tests
+(cd x402 && npm ci && npm test)                       # 26 tests
+python -I -B -m unittest discover -s keeper/tests     # 56 tests
+(cd web && npm ci && npm test)                        # 40 tests
+bash scripts/f402-rehearse-local.sh                   # fresh anvil: deploy, 19 on-chain checks, the whole demo incl. maturity
+(cd web && npm run dev)                               # http://localhost:3000 (add ?mock=1 for the labeled mock dataset)
 ```
 
-**Environment variables:**
+Fuji deployment and the live demo follow the runbook `plan/kartlar/F-08.md` (deploy script, on-chain checks, driver phases, then `node scripts/build-manifest.mjs`).
+
+**Environment variables** (dummy values in `.env.example`; deploy-script parameters in `plan/kartlar/F-08.md`):
 
 | Variable | Required | What it is for |
 |---|---|---|
-| `FUJI_RPC_URL` | Yes | Fuji C-Chain RPC endpoint |
-| `PRIVATE_KEY` | Only to deploy / run the demo | Fuji-only deployer, also policy admin and allocator in the demo |
-| `LOAN_TOKEN` | No | Vault asset; defaults to the hackathon USDC, `0x0…0` deploys a mock |
-| `ALLOCATOR` | No | Allocator address; defaults to the deployer |
-| `RPC_URL`, `LENS`, `BREAKER`, `JEV_SENTINEL`, `JEV_PY` | Only for `keeper/` | Keeper configuration |
+| `FUJI_RPC_URL`, `RPC_URL` | Yes | Fuji C-Chain RPC endpoint |
+| `PRIVATE_KEY` | Only to deploy | Fuji-only deployer |
+| `FLOAT402_TREASURY`, `FLOAT402_ASSET`, `FLOAT402_CHAIN_ID`, `FLOAT402_FROM_BLOCK` | For `keeper/` | Treasury, USDC, chain and first block to scan |
+| `PROXY_UPSTREAM_BASE_URL`, `PROXY_UPSTREAM_API_KEY`, `PROXY_PRICE`, `PROXY_VENDOR_PRIVATE_KEY`, `PROXY_PORT`, `PROXY_REDEEM_EVERY`, `PROXY_REDEEM_MAX_AGE_SECONDS` | For the vendor proxy | Upstream API, price per call, vendor key (pays redeem gas), batch thresholds |
+| `BOUNDLESS_BASE_URL`, `BOUNDLESS_API_KEY`, `BOUNDLESS_MODEL` | Optional | Jev advisor model for the keeper |
+| `L1_RPC_URL` | For L1 orders | RPC of the control-plane L1 |
 
-**Tests:** `cd contracts && forge test --match-path "test/proofvault/K[01]_*"` → 61 tests on the vault stack (policy, vault, risk engine, breaker, adapter, lens, and end-to-end flows on a real Morpho Blue). `python -I -B -m unittest discover -s keeper/tests` → 10 keeper tests, no network.
+**Tests (measured 5 Dec 2026: Foundry and x402 on `07f0434`, keeper and web on `gelistirme` `3d6c022`; contracts and x402 are identical in both):**
+
+| Suite | Command | Result |
+|---|---|---|
+| Contracts, all | `cd contracts && forge test` | 692 passed, 0 failed (32 suites) |
+| of which Float402 | `forge test --match-path "test/float402/*"` | 445: treasury 59, credit 47, pool 46, passkey approver 31, crisis 59, invariants 7 functions in 2 suites, collateral 44, multi-passkey 40, timelock 30, token bucket 25, control plane 62 |
+| of which ProofVault | `forge test --match-path "test/proofvault/*"` | 216 |
+| of which the early LienLink prototype | (rest) | 31 |
+| Keeper | `python -I -B -m unittest discover -s keeper/tests` | 56 (Float402 keeper 35, Jev 10, Boundless advisor 11) |
+| x402 | `cd x402 && npm test` | 26 |
+| Web | `cd web && npm test` | 40 |
 
 ## 12. Project structure
 
 ```text
 .
 ├── contracts/
-│   ├── src/proofvault/   ProofVault, PolicyRegistry, RiskEngine, CircuitBreaker, MorphoMarketAdapter, ProofVaultLens, JevSentinel
-│   ├── test/proofvault/  K0 / K1 vault-stack tests, K2 Jev tests
-│   ├── script/           DeployProofVault, DemoProofVault
-│   ├── deployments/      43113.json (Fuji addresses)
-│   └── src/l1, src/*.sol LienLink prototype from the first hours (not part of ProofVault)
-├── keeper/               jev_keeper.py and its tests
-├── web/                  Next.js dashboard
+│   ├── src/float402/     Float402Treasury, Float402Receivables, Float402ReceivablePool, PasskeyApprover, Float402ControlReceiver, interfaces
+│   ├── src/proofvault/   ProofVault, PolicyRegistry, RiskEngine, CircuitBreaker, MorphoMarketAdapter, ProofVaultLens, JevSentinel, L1 governor
+│   ├── src/icm/          IcmPeer (Teleporter base)
+│   ├── test/float402/    F1–F5 unit tests, K1 crisis, K2 invariants, K3 collateral, K4 multi-passkey, K5 timelock, K6 token bucket, K7 control plane
+│   ├── test/proofvault/  vault-stack tests
+│   ├── script/           DeployFloat402, DeployProofVault, DemoProofVault
+│   └── deployments/      Fuji addresses
+├── x402/                 agent client, vendor verifier and proxy, demo driver
+├── keeper/               float402_keeper.py, jev_keeper.py and tests
+├── web/                  Next.js landing page and panel
+├── relayer/              ICM relay and L1 passkey-order scripts
+├── scripts/              build-manifest, check-submission, rehearsal and deployment helpers
 ├── plan/                 shared catalog, task cards and agent reports (how the AI team built it)
-├── hackathon.json        facts for the jury and the judge tool
-└── docs/                 screenshots
+└── hackathon.json        facts for the jury and the judge tool
 ```
 
 ## 13. What works, what does not
 
 | Part | Status |
 |---|---|
-| Vault, policy, risk engine, breaker, adapter, lens on Fuji | Works: deployed, read back and checked on chain |
-| Three Morpho Blue USDC markets | Works; collateral tokens and price feeds are MOCK |
-| Dashboard | Built; public deployment pending |
-| Jev risk analyst (`JevSentinel` + keeper) | Keeper done and tested off chain; contract in progress |
-| Policy L1 + ICM orders | Chain live; contracts not deployed yet |
+| Treasury, receivables, pool, passkey approver, timelock, control-plane receiver | Works in tests (692/692) and in the local end-to-end rehearsal; Fuji addresses in section 3.1 |
+| x402 agent client and vendor proxy | Works (26 tests; live in the demo driver); the upstream API behind the proxy is a stub in the demo |
+| Keeper (sweep, refill, rebalance, settle, spike brake) | Works (56 tests; ran with `--send` in the rehearsal) |
+| Web panel | Works on live Fuji reads; mock dataset only in development, labeled |
+| ProofVault stack on Fuji | Works: deployed, read back and checked on chain (4 Dec) |
+| L1 control plane | Contracts built and tested with a mock Teleporter; L1 order and ICM delivery: section 3.3 |
 
-**Known limitations:** the demo markets use mock collateral and mock price feeds; one key holds the policy-admin and allocator roles in the demo; a policy change takes effect immediately (no timelock yet); a market's liquidity can be borrowed out, so an exit can be partial (recorded and retried).
+**What is mocked or simulated (also in `hackathon.json` → `mocked`):**
+- The upstream model API behind the two vendor proxies is a local stub returning a canned virtual try-on result; the x402 payment, limits, brake and settlement around it are real.
+- Maturity and settlement of the 1-day term receivable (and the automatic ERC-8004 feedback it writes) are shown only on a local anvil node, labeled "local fork rehearsal" and time-travelled, because a 1-day term cannot elapse before submission.
+- The demo company's CEO and backup keys are software P-256 test keys; only the CFO key is a real passkey.
+- USDC is the hackathon test USDC (`0x4B0a…562a`), not Circle USDC.
+- The example company in the panel ("Drobe") is a label for the demo, not a customer.
+- Development-only mock dataset in the web panel (`npm run dev` with `?mock=1`), always labeled "Mock data · not on chain"; the production build contains none (`npm run check:no-mock`).
 
-**Next steps:** (1) policy approval with passkeys on the institution's L1 and orders over ICM; (2) a timelock on any change that loosens the policy; (3) Jev on chain with its one-way door; (4) adapters for other C-Chain lending markets; (5) an audit, then a capped mainnet pilot.
+**Known limitations:** no external audit; not tested on mainnet with real USDC; two vendors can see the same free funds at the same moment; an LP cannot withdraw its share of open receivables during a timelock delay; the setup key stays registered after deployment until two passkeys remove it; x402 vendors that accept Float402 receipts are few today, which is why the demo uses our own proxy.
+
+**Revenue model (planned, none of it is in the code):**
+
+| Stream | Who pays | How |
+|---|---|---|
+| Settlement fee | Vendors | A small share of the volume settled through Float402 receipts, like a card network's transaction fee |
+| Financing share | LP pool | A protocol share of the discount the pool earns on receivables |
+| Control panel subscription | Companies running agents | Treasury, agents, approvals and audit trail as a SaaS for finance teams |
+
+**Next steps (roadmap):** (1) external audit and longer fuzzing; (2) mainnet with Circle USDC and a capped pilot; (3) a permissioned LP pool (allow-list, KYC) and a licensed financing partner, since buying receivables is regulated in many jurisdictions; (4) live ICM delivery from the control-plane L1 (our own signature aggregator or a second validator); (5) a guardian role for instant restrictive pool actions; (6) gateways so standard HTTP APIs accept Float402 receipts without code changes; (7) advance before delivery (not built, by decision).
 
 ## 14. Team
 
@@ -272,14 +365,26 @@ cd web && npm install && npm run dev
 |---|---|---|---|
 | Serdar Arif | Founder, product, pitch; directed the AI agent team | [WalAngeL06](https://github.com/WalAngeL06) | via GitHub |
 
-**After the hackathon:** we keep building: Team1/ScaleX grant application within 30 days, then a pilot with one treasury on Fuji.
+**After the hackathon:** we keep building: Team1/ScaleX grant application, then a pilot with one company running agents on Fuji.
 
 ## 15. Anything else
 
+**Competitors, as their own pages describe them (accessed 5 Dec 2026):**
+
+| Product | Where the spending rule is enforced | Limits | Page |
+|---|---|---|---|
+| Nevermined | Server side, in the Nevermined router, before the service is called | Daily and monthly caps, per-call cap against the live price, allow-listed services; "Spending limits" page dated 19 Nov 2026 | [blog](https://nevermined.ai/blog/agent-spending-limits), [docs](https://nevermined.ai/docs/products/catalog/router/agent-autonomy.md) |
+| Fireblocks | Fireblocks Policy Engine, on every signing request | Per-transaction cap, hourly or daily velocity cap, destination whitelist, manual approval above a threshold; x402 `exact`/`upto` | [docs](https://developers.fireblocks.com/docs/x402-agent-spending-controls) |
+| Circle Agent Wallets | Circle's request layer, with 2-of-2 MPC keys | Per-transaction, daily, weekly and monthly USDC/EURC caps, address and contract lists; applies to transfers and x402 payments; Avalanche is a supported chain | [docs](https://developers.circle.com/agent-stack/agent-wallets/wallet-operations/custom-policies) |
+| Cobo Agentic Wallet | Server-side policy engine with MPC-backed signing | Per-transaction cap, rolling 1 h / 24 h / 7 d / 30 d counters, review threshold, allow-lists, freeze | [docs](https://www.cobo.com/products/agentic-wallet/manual/security/spend-limits.md) |
+| Coinbase Spend Permissions | Smart contract (`SpendPermissionManager`) as an owner of a Coinbase Smart Wallet | Recurring allowance per period; Avalanche listed among mainnets | [repo](https://github.com/coinbase/spend-permissions) |
+
+Float402 does not claim to be the only product with agent spending limits. Its difference is the combination in one contract system: per-agent hourly and daily buckets with an on-chain brake, receivables financed by an LP pool, and collateral that keeps earning.
+
 **Questions we expect:**
-- *Why not a normal curated vault?* A curator's rules are off chain. In ProofVault a breach of the policy cannot be executed, and the risk committee can read every decision from events.
-- *What if nobody pokes?* Anyone can, including the institution's own keeper and the Jev keeper; the trigger itself is on chain, so the result does not depend on who calls.
-- *Can the AI lose money?* Its only power is to pause a market and move funds back to the reserve.
+- *Couldn't this be a database?* A budget panel, yes. Independent parties settling against the same rules, money reserved for receivables by contract, a transferable receivable and an open LP pool, no.
+- *What does a runaway agent cost at most?* One hourly bucket, then the brake; the daily bucket is a second wall; across any interval at most a full bucket plus its refill.
+- *What if the company cannot pay?* The collateral in ProofVault is kept at 110%; beyond that the pool writes the position down for all LPs equally and nobody exits first at the old price.
 
 ## 16. License
 
