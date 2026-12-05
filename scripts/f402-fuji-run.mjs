@@ -17,6 +17,11 @@
 //   rate        APPROVAL 7: ERC-8004 rating of the pay-now vendor (lands on OUR VENDOR_AGENT_ID)
 //   harden      APPROVAL 8: approver.removeKey(software setup key) with setup + CEO approvals, then `checks`
 //   manifest    build-manifest.mjs (hackathon.json deployments + demoTransactions; --out <path> writes elsewhere)
+//   relayers    F-12: generates RELAYER_PRIVATE_KEY (Fuji) + L1_RELAYER_PRIVATE_KEY into .env.float402 (never printed) and prints
+//               the addresses; --go = APPROVAL 9: the deployer sends the Fuji relayer its gas (F402_RELAYER_AVAX, default 0.1)
+//   l1-cfo      F-12 APPROVAL 10: L1 governor #3 keyed to the CFO's REAL passkey (--qx/--qy or CFO_PASSKEY_X/Y) -> L1 relayer on the
+//               L1 tx allow-list + 1 PVLT gas -> receiver.setPeer(governor #3) on Fuji (2 approvals) -> checks (web l1.governor)
+//               l1-cfo --record <L1 tx>: verifies an order the panel sent (read-only) and records it for the web plate
 //
 // Without --go a public-transaction command only prints what it would do. Secrets: read from <env-dir>/.env (PRIVATE_KEY =
 // deployer, DEPLOYER_ADDRESS, FUJI_RPC_URL, PASSKEY_TEST_KEY, optional L1_RPC_URL) and <env-dir>/.env.float402; handed to
@@ -28,7 +33,7 @@ import { readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync, chmodSync
 import { join, dirname, resolve, delimiter } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn, spawnSync } from "node:child_process";
-import { createECDH } from "node:crypto";
+import { createECDH, createPublicKey } from "node:crypto";
 import { tmpdir, homedir } from "node:os";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -41,7 +46,7 @@ try {
   console.error("viem not found: run `npm install` in x402/ first");
   process.exit(2);
 }
-const { createPublicClient, createWalletClient, http, parseAbi, formatUnits, formatEther, parseEther, decodeEventLog, defineChain, keccak256, toHex, encodeFunctionData } = viem;
+const { createPublicClient, createWalletClient, http, parseAbi, formatUnits, formatEther, parseEther, decodeEventLog, defineChain, keccak256, toHex, encodeFunctionData, decodeFunctionData, decodeAbiParameters } = viem;
 const { privateKeyToAccount, generatePrivateKey } = accounts;
 
 // ------------------------------------------------------------------ constants (measured / recorded in the repo)
@@ -70,7 +75,7 @@ const GAS = {
   deployer: { fund: 340_000, "agent-id": 230_000, deploy: 22_530_000, "add-cfo": 536_000, "wire-l1": 522_000, liquidity: 127_000, unbrake: 141_000, govern: 509_000, rate: 960_000, harden: 478_000 },
   keeper: { redeems: 400_000, keeper: 131_000, govern: 49_000 },
   termVendor: { redeems: 392_000, sell: 381_000 },
-  l1Deployer: { governor: 1_713_000, freeze: 380_000 },
+  l1Deployer: { governor: 1_713_000, freeze: 380_000, "cfo-governor": 1_713_000, "relayer-allow+gas": 80_000 }, // F-12: governor #3 = same contract
 };
 const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
 
@@ -150,6 +155,7 @@ const host = (u) => {
 const paths = {
   cDep: join(root, "contracts", "deployments", `${FUJI_CHAIN}-float402.json`),
   l1Dep: join(root, "contracts", "deployments", `${L1_CHAIN}-float402.json`),
+  l1Cfo: join(root, "contracts", "deployments", `${L1_CHAIN}-float402-cfo.json`), // F-12 governor #3 (CFO passkey)
   demoLog: join(root, "contracts", "deployments", `${FUJI_CHAIN}-float402-demo.json`),
   web: resolve(opt("--web", process.env.F402_WEB_CONFIG || join(root, "web", "src", "lib", "float402", "deployment.json"))),
 };
@@ -190,9 +196,11 @@ const abi = {
   ]),
   reputation: parseAbi(["function getIdentityRegistry() view returns (address)"]),
   vault: parseAbi(["function asset() view returns (address)"]),
-  allow: parseAbi(["function readAllowList(address) view returns (uint256)"]),
+  allow: parseAbi(["function readAllowList(address) view returns (uint256)", "function setEnabled(address addr)"]),
   governor: parseAbi([
     "function nonce() view returns (uint256)",
+    "function qx() view returns (bytes32)",
+    "function submit(address target, bytes data, (bytes authenticatorData, string clientDataJSON, uint256 challengeIndex, uint256 typeIndex, bytes32 r, bytes32 s) auth) returns (bytes32)",
     "function peer() view returns (address)",
     "function peerChainId() view returns (bytes32)",
     "event PolicyOrderSent(uint256 indexed nonce, address indexed target, bytes4 selector, bytes32 actionHash, bytes32 messageId)",
@@ -535,8 +543,19 @@ async function deploy() {
   await checks();
 }
 
+/** F-12: the L1 JSON the receiver really points at: governor #3 (CFO passkey, l1-cfo) once the receiver's peer is it, else #2. */
+async function activeL1Path() {
+  const cfo = readJson(paths.l1Cfo);
+  if (!cfo?.PasskeyPolicyGovernor) return paths.l1Dep;
+  const receiver = readJson(paths.cDep)?.Float402ControlReceiver;
+  const peer = receiver ? await tryRead(call(fuji(), receiver, abi.receiver, "peer")) : null;
+  return peer && peer.toLowerCase() === cfo.PasskeyPolicyGovernor.toLowerCase() ? paths.l1Cfo : paths.l1Dep;
+}
+
 async function checks() {
-  const args = ["scripts/float402-deployments.mjs", String(FUJI_CHAIN), "--rpc", FUJI_RPC, "--l1", paths.l1Dep];
+  const l1Path = await activeL1Path();
+  if (l1Path === paths.l1Cfo) say(`  L1 control plane: governor #3 (CFO passkey) ${readJson(paths.l1Cfo).PasskeyPolicyGovernor} (${paths.l1Cfo.replace(root, ".")})`);
+  const args = ["scripts/float402-deployments.mjs", String(FUJI_CHAIN), "--rpc", FUJI_RPC, "--l1", l1Path];
   if (!flag("--no-web")) args.push("--web", paths.web);
   if (opt("--feed-url")) args.push("--feed-url", opt("--feed-url"));
   const r = await node(args);
@@ -573,6 +592,10 @@ async function l1Step() {
   say(`C-Chain blockchainID ${cid.id} (${cid.source})\nL1 blockchainID      ${lbid.id} (${lbid.source})`);
   let j = readJson(paths.l1Dep);
   const [peer, peerChain] = await Promise.all([call(fuji(), receiver, abi.receiver, "peer"), call(fuji(), receiver, abi.receiver, "peerChainId")]);
+  const cfoGov = readJson(paths.l1Cfo)?.PasskeyPolicyGovernor;
+  if (cfoGov && peer.toLowerCase() === cfoGov.toLowerCase()) {
+    die(`the receiver points at governor #3 ${cfoGov} (CFO passkey, l1-cfo): \`l1\` would re-point it to the software-key governor #2. Orders now come from the panel; record one with \`l1-cfo --record <L1 tx>\``);
+  }
   // idempotent: every step is checked ON CHAIN, so a re-run resumes where the last one stopped
   if (j?.PasskeyPolicyGovernor) {
     const code = await L.getCode({ address: j.PasskeyPolicyGovernor });
@@ -702,14 +725,14 @@ async function verifyOrder(tx, governor, receiver, nonceBefore) {
   const okAll = rc.status === "success" && Number(chainHex) === L1_CHAIN && !!ev && ev.args.target.toLowerCase() === receiver.toLowerCase() && ev.args.nonce === nonceBefore && nonceNow >= nonceBefore + 1n;
   say(`\n  L1 order ${tx}`);
   say(`    receipt status ${rc.status === "success" ? "0x1" : rc.status} · eth_chainId ${chainHex} (${Number(chainHex)}) · block ${rc.blockNumber}`);
-  say(`    PolicyOrderSent from governor #2: ${ev ? `nonce ${ev.args.nonce}, target ${ev.args.target} (receiver), messageId ${ev.args.messageId}` : "MISSING"} · topic0 ${topic}`);
+  say(`    PolicyOrderSent from governor ${governor}: ${ev ? `nonce ${ev.args.nonce}, target ${ev.args.target} (receiver), messageId ${ev.args.messageId}` : "MISSING"} · topic0 ${topic}`);
   say(`    governor nonce ${nonceBefore} -> ${nonceNow}`);
   if (!okAll) die("L1 order verification FAILED");
   say("    verified by RPC: ok");
   return { nonce: ev.args.nonce, messageId: ev.args.messageId, block: Number(rc.blockNumber) };
 }
 
-async function deliver(j, receiver, l1Agent) {
+async function deliver(j, receiver, l1Agent, outPath = paths.l1Dep) {
   say("\n== ICM delivery attempt (optional; nothing depends on it)");
   let deliveryTx = null;
   if (REHEARSAL) {
@@ -745,7 +768,7 @@ async function deliver(j, receiver, l1Agent) {
   say(`  C-Chain: brakeCause(L1-demo agent) = ${cause}${cause === 4 ? " (ControlPlane: the L1 order froze it)" : cause === 0 ? " (not braked)" : ""}`);
   j.deliveryTx = cause === 4 ? deliveryTx : null;
   j.deliveryChainId = FUJI_CHAIN;
-  writeJson(paths.l1Dep, j);
+  writeJson(outPath, j);
 }
 
 async function demo() {
@@ -791,9 +814,170 @@ async function manifest() {
   say("next: node scripts/check-submission.mjs (read-only) and add the mocked strings from plan/raporlar/F-08b.md");
 }
 
-const COMMANDS = { preflight, keys, fund, "agent-id": agentId, dryrun, deploy, checks, "add-cfo": addCfo, l1: l1Step, demo, rate, harden, manifest };
+// ------------------------------------------------------------------ F-12: gasless relay keys and the CFO-passkey L1 governor
+
+const HEX32 = /^0x[0-9a-fA-F]{64}$/;
+const b64u = (hex) => Buffer.from(hex.slice(2), "hex").toString("base64url");
+
+/** The two gasless-relay keys (the panel's /api/relay/fuji and /api/relay/l1). They live ONLY in .env.float402 (owner-only, never
+ *  printed) and in the Vercel env. A relayer key can only spend its own gas: the approver / governor verify the passkey on chain. */
+async function relayers() {
+  if (!existsSync(f402Path)) die("run `keys` first (.env.float402)");
+  const ignored = spawnSync("git", ["check-ignore", "-q", f402Path], { cwd: envDir }).status;
+  const inRepo = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], { cwd: envDir }).status === 0;
+  if (inRepo && ignored !== 0) die(`${f402Path} is NOT gitignored: refusing to write keys there`);
+  const add = [];
+  for (const k of ["RELAYER", "L1_RELAYER"]) {
+    if (f402[`${k}_PRIVATE_KEY`]) continue;
+    const pk = generatePrivateKey();
+    f402[`${k}_PRIVATE_KEY`] = pk;
+    f402[`${k}_ADDRESS`] = privateKeyToAccount(pk).address;
+    add.push(`${k}_PRIVATE_KEY=${pk}`, `${k}_ADDRESS=${f402[`${k}_ADDRESS`]}`);
+  }
+  if (add.length) writeSecret(f402Path, readFileSync(f402Path, "utf8").replace(/\s*$/, "\n") + add.join("\n") + "\n");
+  addSecrets();
+  const fujiRelayer = privateKeyToAccount(f402.RELAYER_PRIVATE_KEY).address;
+  const l1Relayer = privateKeyToAccount(f402.L1_RELAYER_PRIVATE_KEY).address;
+  say(`${f402Path}: ${add.length ? "2 relayer keys written" : "relayer keys already present (nothing overwritten)"} (secret values are never printed)`);
+  say(`  Fuji relayer (RELAYER_PRIVATE_KEY)    ${fujiRelayer}`);
+  say(`  L1 relayer   (L1_RELAYER_PRIVATE_KEY) ${l1Relayer}  (l1-cfo puts it on the L1 tx allow-list and sends it gas)`);
+  const c = fuji();
+  const [bal, price] = await Promise.all([c.getBalance({ address: fujiRelayer }), c.getGasPrice()]);
+  const target = parseEther(process.env.F402_RELAYER_AVAX || "0.1");
+  say(`  Fuji relayer balance ${avax(bal)} AVAX · one relayed approval <= 0.45 M gas = ${formatEther(450_000n * price)} AVAX at ${price} wei, ${avax(450_000n * 25_000_000_000n)} AVAX at 25 gwei`);
+  say("\n  Vercel env (web/ project, Production), PowerShell; the value is piped from the file and never shown:");
+  for (const k of ["RELAYER_PRIVATE_KEY", "L1_RELAYER_PRIVATE_KEY"]) say(`    (Select-String -Path '${f402Path}' -Pattern '^${k}=(.*)$').Matches[0].Groups[1].Value | vercel env add ${k} production`);
+  say("    optional: FUJI_RPC_URL / L1_RPC_URL (defaults: public Fuji RPC, the managed L1 node); then redeploy");
+  if (bal >= target) return say(`  Fuji relayer has >= ${avax(target)} AVAX: nothing to send`);
+  if (!gate(9, `send ${avax(target - bal)} AVAX gas money from the deployer to the Fuji relayer ${fujiRelayer} (public Fuji transaction)`)) return;
+  await sendTx(`deployer -> Fuji relayer ${avax(target - bal)} AVAX`, { to: fujiRelayer, value: target - bal });
+}
+
+/** F-12: governor #3 on the L1, keyed to the CFO's REAL passkey, so the panel signs the freeze order with the passkey itself. */
+async function l1Cfo() {
+  const dep = readJson(paths.cDep) ?? die("deploy first");
+  const receiver = dep.Float402ControlReceiver ?? die("this deployment has no Float402ControlReceiver (deployed before F-08b)");
+  if (opt("--record")) return recordCfoOrder(opt("--record"), receiver);
+  const qx = opt("--qx", f402.CFO_PASSKEY_X);
+  const qy = opt("--qy", f402.CFO_PASSKEY_Y);
+  if (!HEX32.test(qx || "") || !HEX32.test(qy || "")) die("l1-cfo --qx 0x<64 hex> --qy 0x<64 hex> (the CFO passkey public key from /panel/passkey on the Vercel site; or CFO_PASSKEY_X/Y from add-cfo)");
+  try {
+    createPublicKey({ key: { kty: "EC", crv: "P-256", x: b64u(qx), y: b64u(qy) }, format: "jwk" });
+  } catch {
+    die("qx/qy is not a point on P-256");
+  }
+  const gov2 = readJson(paths.l1Dep);
+  if (gov2?.qx && gov2.qx.toLowerCase() === qx.toLowerCase()) die("that is governor #2's software key, not the CFO passkey");
+  const relayer = f402.L1_RELAYER_PRIVATE_KEY ? privateKeyToAccount(f402.L1_RELAYER_PRIVATE_KEY).address
+    : opt("--relayer") ?? die("no L1 relayer: run `relayers` first (or --relayer 0x<address of the L1_RELAYER_PRIVATE_KEY set on Vercel>)");
+  if (!/^0x[0-9a-fA-F]{40}$/.test(relayer)) die("--relayer must be a 20-byte address");
+  const L = l1();
+  const lid = await tryRead(L.getChainId());
+  if (lid !== L1_CHAIN) die(`L1 not reachable or wrong chain id (${lid}, want ${L1_CHAIN}); retry later`);
+  const cid = await blockchainIdOf(fuji(), "C-Chain");
+  const lbid = await blockchainIdOf(L, "L1");
+  let j = readJson(paths.l1Cfo);
+  if (j?.PasskeyPolicyGovernor) {
+    // idempotent: an existing governor #3 must be on chain, peered to this receiver and keyed to THIS passkey (no silent redeploy)
+    const code = await L.getCode({ address: j.PasskeyPolicyGovernor });
+    if (!code || code === "0x") die(`${paths.l1Cfo} names governor #3 ${j.PasskeyPolicyGovernor}, but it has no code on chain ${L1_CHAIN}`);
+    const [gPeer, gChain, gQx] = await Promise.all([call(L, j.PasskeyPolicyGovernor, abi.governor, "peer"), call(L, j.PasskeyPolicyGovernor, abi.governor, "peerChainId"), call(L, j.PasskeyPolicyGovernor, abi.governor, "qx")]);
+    if (gPeer.toLowerCase() !== receiver.toLowerCase() || gChain.toLowerCase() !== cid.id.toLowerCase()) die(`governor #3 points at ${gPeer} on ${gChain}, not at this receiver: stop`);
+    if (gQx.toLowerCase() !== qx.toLowerCase()) die(`governor #3 is keyed to qx ${gQx}, not to the passkey given here: stop (a different passkey needs a new governor; move ${paths.l1Cfo} away first)`);
+    say(`  governor #3 ${j.PasskeyPolicyGovernor}: on chain, CFO passkey, peer = receiver (deploy step done)`);
+  }
+  const me = deployerAccount().address;
+  const approverHasKey = parseAbi(["function isKey(bytes32 qx, bytes32 qy) view returns (bool)"]);
+  const [peer, peerChain, role, myRole, rbal, onApprover] = await Promise.all([
+    call(fuji(), receiver, abi.receiver, "peer"),
+    call(fuji(), receiver, abi.receiver, "peerChainId"),
+    tryRead(call(L, TX_ALLOWLIST, abi.allow, "readAllowList", [relayer])),
+    tryRead(call(L, TX_ALLOWLIST, abi.allow, "readAllowList", [me])),
+    L.getBalance({ address: relayer }),
+    dep.PasskeyApprover ? tryRead(call(fuji(), dep.PasskeyApprover, approverHasKey, "isKey", [qx, qy])) : null,
+  ]);
+  const fundTarget = parseEther(process.env.F402_L1_RELAYER_GAS || "1");
+  const todo = {
+    governor: !j?.PasskeyPolicyGovernor,
+    allow: role === 0n,
+    fund: rbal < fundTarget,
+    wire: !j?.PasskeyPolicyGovernor || peer.toLowerCase() !== j.PasskeyPolicyGovernor.toLowerCase() || peerChain.toLowerCase() !== lbid.id.toLowerCase(),
+  };
+  say(`  CFO passkey ${qx.slice(0, 12)}… · also a key of the C-Chain approver: ${onApprover === null ? "n/a" : onApprover ? "yes" : "NO (add-cfo first, so the same passkey approves on both chains)"}`);
+  say(`  L1 relayer ${relayer}: allow-list role ${role === null ? "n/a (no precompile)" : role} · ${formatEther(rbal)} PVLT · deployer role ${myRole}`);
+  say(`  receiver ${receiver} peer now: ${peer}${gov2?.PasskeyPolicyGovernor && peer.toLowerCase() === gov2.PasskeyPolicyGovernor.toLowerCase() ? " (governor #2, software key)" : ""}`);
+  if (todo.allow && myRole !== 2n) die(`the deployer is not an admin of the L1 tx allow-list (role ${myRole}): it cannot enable the relayer`);
+  say(`\nplan: ${todo.governor ? "[L1] deploy governor #3 (CFO passkey, peer = receiver)  " : ""}${todo.allow ? "[L1] TxAllowList.setEnabled(L1 relayer)  " : ""}${todo.fund ? `[L1] send the relayer ${formatEther(fundTarget - rbal)} PVLT  ` : ""}${todo.wire ? "[Fuji] receiver.setPeer(L1, governor #3) via 2 approvals  " : ""}${!Object.values(todo).some(Boolean) ? "nothing: all done" : ""}`);
+  if (todo.wire) say("  note: after the re-point, orders of governor #2 (software key) are no longer accepted by this receiver (UnknownSource); its recorded L1 order stays valid L1 evidence");
+  if (!Object.values(todo).some(Boolean)) return checks();
+  if (!gate(10, "L1 control plane with the CFO passkey: governor #3 + relayer allow-list/gas on our L1, receiver.setPeer on Fuji (public transactions)")) return;
+
+  if (todo.governor) {
+    const env = childEnv({ C_BLOCKCHAIN_ID: cid.id, FLOAT402_DEPLOYMENT: paths.cDep, L1_EXPECTED_CHAIN_ID: String(L1_CHAIN), L1_PASSKEY_QX: qx, L1_PASSKEY_QY: qy });
+    const r = await forge(["script", "script/Float402L1.s.sol", "--sig", "deployCfoGovernor()", "--rpc-url", L1_RPC, "--broadcast"], { env });
+    if (r.code !== 0) die("governor #3 deploy failed");
+    const b = readJson(join(root, "contracts", "broadcast", "Float402L1.s.sol", String(L1_CHAIN), "deployCfoGovernor-latest.json"));
+    const create = b.transactions.find((t) => t.transactionType === "CREATE");
+    const rc = b.receipts.find((x) => x.transactionHash.toLowerCase() === create.hash.toLowerCase());
+    j = readJson(paths.l1Cfo);
+    Object.assign(j, { role: "CFO passkey (browser), F-12", deployTx: create.hash, deployBlock: Number(BigInt(rc.blockNumber)), l1BlockchainId: lbid.id, cBlockchainId: cid.id, peerSetTx: b.transactions.find((t) => t.transactionType === "CALL")?.hash ?? null });
+    writeJson(paths.l1Cfo, j);
+    say(`  governor #3 ${j.PasskeyPolicyGovernor} deployTx ${j.deployTx}`);
+  } else if (!j.l1BlockchainId) {
+    j.l1BlockchainId = lbid.id;
+    writeJson(paths.l1Cfo, j);
+  }
+  const w = createWalletClient({ account: deployerAccount(), chain: L.chain, transport: http(L1_RPC) });
+  const l1Send = async (what, req) => {
+    const hash = req.abi ? await w.writeContract(req) : await w.sendTransaction(req); // gas: the REAL L1 node estimates it
+    const rc = await L.waitForTransactionReceipt({ hash, timeout: 180_000 });
+    if (rc.status !== "success") die(`${what} reverted (${hash})`);
+    say(`    L1 tx ${hash}  gas ${rc.gasUsed}  ${what}`);
+    return rc;
+  };
+  if (todo.allow) {
+    const rc = await l1Send("TxAllowList.setEnabled(L1 relayer)", { address: TX_ALLOWLIST, abi: abi.allow, functionName: "setEnabled", args: [relayer] });
+    const after = await call(L, TX_ALLOWLIST, abi.allow, "readAllowList", [relayer]);
+    if (after < 1n) die(`relayer still not enabled on the L1 allow-list (role ${after})`);
+    j.relayerAllowTx = rc.transactionHash;
+  }
+  if (todo.fund) j.relayerFundTx = (await l1Send(`deployer -> L1 relayer ${formatEther(fundTarget - rbal)} PVLT`, { to: relayer, value: fundTarget - rbal })).transactionHash;
+  j.relayer = relayer;
+  writeJson(paths.l1Cfo, j);
+  if (todo.wire) {
+    const r = await driver(["--phases", "wire-l1", "--l1-deployment", paths.l1Cfo, "--log", paths.demoLog, "--append-log"]);
+    if (r.code !== 0) die("receiver.setPeer(governor #3) failed");
+  }
+  await checks();
+  say("\nnext: Vercel env RELAYER_PRIVATE_KEY + L1_RELAYER_PRIVATE_KEY (see `relayers`), commit web/src/lib/float402/deployment.json, redeploy;");
+  say("      the CFO opens /panel/passkey on the phone -> Freeze agent from our L1 -> passkey; then: l1-cfo --record <L1 tx hash>");
+}
+
+/** Read-only check of an order the panel relayed (governor #3), then recorded for the web plate (and the manifest's L1 file). */
+async function recordCfoOrder(tx, receiver) {
+  if (!HEX32.test(tx || "")) die("l1-cfo --record <L1 tx hash (0x + 64 hex)>");
+  const j = readJson(paths.l1Cfo) ?? die("no governor #3 yet: run l1-cfo first");
+  const L = l1();
+  const [t, rc] = await Promise.all([L.getTransaction({ hash: tx }), L.getTransactionReceipt({ hash: tx })]);
+  if (t.to?.toLowerCase() !== j.PasskeyPolicyGovernor.toLowerCase()) die(`tx ${tx} is not a call to governor #3 ${j.PasskeyPolicyGovernor}`);
+  const d = decodeFunctionData({ abi: abi.governor, data: t.input });
+  if (d.functionName !== "submit") die("not a submit() call");
+  const [action, payload] = decodeAbiParameters([{ type: "uint8" }, { type: "bytes" }], d.args[1]);
+  const [agent] = decodeAbiParameters([{ type: "address" }], payload);
+  const topic = keccak256(toHex("PolicyOrderSent(uint256,address,bytes4,bytes32,bytes32)"));
+  const log = rc.logs.find((l) => l.address.toLowerCase() === j.PasskeyPolicyGovernor.toLowerCase() && l.topics[0] === topic) ?? die("no PolicyOrderSent in that receipt");
+  const ev = decodeEventLog({ abi: abi.governor, data: log.data, topics: log.topics });
+  const v = await verifyOrder(tx, j.PasskeyPolicyGovernor, receiver, ev.args.nonce);
+  say(`    order: action ${action}${action === 1 ? " (BRAKE)" : ""} agent ${agent} · sent by ${t.from} (the relayer, not a signer: the passkey signature was checked by the governor)`);
+  Object.assign(j, { orderTx: tx, orderNonce: Number(v.nonce), orderMessageId: v.messageId, orderAgent: agent, orderBlock: v.block, orderRelayer: t.from, orderSignedBy: "CFO passkey in the browser (WebAuthn), relayed by the L1 relayer", deliveryTx: null });
+  writeJson(paths.l1Cfo, j);
+  if (flag("--deliver") && gate(11, "try the ICM delivery of the CFO order to C-Chain (relayer/relay.mjs; a public Fuji transaction if it works)")) await deliver(j, receiver, agent, paths.l1Cfo);
+  await checks();
+}
+
+const COMMANDS = { preflight, keys, fund, "agent-id": agentId, dryrun, deploy, checks, "add-cfo": addCfo, l1: l1Step, demo, rate, harden, manifest, relayers, "l1-cfo": l1Cfo };
 if (!COMMANDS[cmd]) {
-  console.log(readFileSync(fileURLToPath(import.meta.url), "utf8").split("\n").slice(1, 24).map((l) => l.replace(/^\/\/ ?/, "")).join("\n"));
+  console.log(readFileSync(fileURLToPath(import.meta.url), "utf8").split("\n").slice(1, 30).map((l) => l.replace(/^\/\/ ?/, "")).join("\n"));
   process.exit(cmd ? 2 : 0);
 }
 Promise.resolve(COMMANDS[cmd]()).catch((e) => {

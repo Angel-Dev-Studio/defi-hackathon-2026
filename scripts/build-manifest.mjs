@@ -125,28 +125,36 @@ for (const chainId of f402Chains) {
   demoTransactions = [...(demoTransactions ?? []), ...extra.filter((s) => !known.has(s.txHash.toLowerCase())).map((s) => ({ what: s.what, chainId: s.chainId, txHash: s.txHash }))];
 }
 
-// F-08b: our L1 (second PasskeyPolicyGovernor + the passkey-signed freeze order) and the ICM delivery on C-Chain, if any
-const l1File = join(root, "contracts", "deployments", `${l1ChainId}-float402.json`);
-if (existsSync(l1File)) {
-  const l1 = JSON.parse(readFileSync(l1File, "utf8"));
+// F-08b: our L1 (second PasskeyPolicyGovernor + the passkey-signed freeze order) and the ICM delivery on C-Chain, if any.
+// F-12: governor #3 (keyed to the CFO's real browser passkey, <l1>-float402-cfo.json) and the order the panel relayed, if any.
+const l1Files = [
+  {
+    file: join(root, "contracts", "deployments", `${l1ChainId}-float402.json`),
+    name: "PasskeyPolicyGovernor (Float402 control plane)",
+    role: "Our L1: passkey-signed tighten-only orders (freeze an agent, lower limits, revoke a vendor, audit marker) sent over ICM to the Float402ControlReceiver on C-Chain",
+    order: "L1: passkey-signed order 'freeze the L1-demo agent' (PasskeyPolicyGovernor.submit, PolicyOrderSent, sent over ICM)",
+  },
+  {
+    file: join(root, "contracts", "deployments", `${l1ChainId}-float402-cfo.json`),
+    name: "PasskeyPolicyGovernor #3 (Float402 control plane, CFO passkey)",
+    role: "Our L1: the same governor keyed to the CFO's real browser passkey; the panel signs the freeze order with the passkey and a gasless relayer sends it (the governor verifies the WebAuthn signature on chain)",
+    order: "L1: 'freeze the L1-demo agent' signed by the CFO's passkey in the browser, relayed gaslessly (PasskeyPolicyGovernor.submit, PolicyOrderSent)",
+  },
+];
+for (const g of l1Files) {
+  if (!existsSync(g.file)) continue;
+  const l1 = JSON.parse(readFileSync(g.file, "utf8"));
   if (Number(manifest.l1?.chainId) !== l1ChainId && process.env.F402_MANIFEST_L1_FORCE !== "1") {
-    console.log(`note: ${l1File} exists but hackathon.json has no l1 block for chain ${l1ChainId}: L1 entries skipped (set l1Bonus/l1 first, owner decision)`);
-  } else {
-    if (l1.PasskeyPolicyGovernor && l1.deployTx && !deployments.some((d) => d.address.toLowerCase() === l1.PasskeyPolicyGovernor.toLowerCase())) {
-      deployments.push({
-        name: "PasskeyPolicyGovernor (Float402 control plane)",
-        role: "Our L1: passkey-signed tighten-only orders (freeze an agent, lower limits, revoke a vendor, audit marker) sent over ICM to the Float402ControlReceiver on C-Chain",
-        chainId: l1ChainId,
-        address: l1.PasskeyPolicyGovernor,
-        deployTx: l1.deployTx,
-        verified: false,
-      });
-    }
-    const known = new Set((demoTransactions ?? []).map((d) => d.txHash.toLowerCase()));
-    const add = (what, chainId, txHash) => txHash && !known.has(txHash.toLowerCase()) && (demoTransactions = [...(demoTransactions ?? []), { what, chainId, txHash }]);
-    add("L1: passkey-signed order 'freeze the L1-demo agent' (PasskeyPolicyGovernor.submit, PolicyOrderSent, sent over ICM)", l1ChainId, l1.orderTx);
-    add("C-Chain: ICM delivery of the L1 freeze order (Float402ControlReceiver -> treasury.brake, cause ControlPlane)", l1.deliveryChainId ?? f402Chains[0], l1.deliveryTx);
+    console.log(`note: ${g.file} exists but hackathon.json has no l1 block for chain ${l1ChainId}: L1 entries skipped (set l1Bonus/l1 first, owner decision)`);
+    continue;
   }
+  if (l1.PasskeyPolicyGovernor && l1.deployTx && !deployments.some((d) => d.address.toLowerCase() === l1.PasskeyPolicyGovernor.toLowerCase())) {
+    deployments.push({ name: g.name, role: g.role, chainId: l1ChainId, address: l1.PasskeyPolicyGovernor, deployTx: l1.deployTx, verified: false });
+  }
+  const known = new Set((demoTransactions ?? []).map((d) => d.txHash.toLowerCase()));
+  const add = (what, chainId, txHash) => txHash && !known.has(txHash.toLowerCase()) && (demoTransactions = [...(demoTransactions ?? []), { what, chainId, txHash }]);
+  add(g.order, l1ChainId, l1.orderTx);
+  add("C-Chain: ICM delivery of the L1 freeze order (Float402ControlReceiver -> treasury.brake, cause ControlPlane)", l1.deliveryChainId ?? f402Chains[0], l1.deliveryTx);
 }
 
 manifest.deployments = deployments.length ? deployments : manifest.deployments;

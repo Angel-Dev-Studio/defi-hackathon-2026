@@ -289,14 +289,14 @@ export function PaymentsScreen() {
               doneTitle="Brake lifted"
               autoFocus
               onDecline={() => setDialog(false)}
-              onApprove={async (onStep, account) => {
+              onApprove={async (onStep, account, via) => {
                 if (mock) {
                   await new Promise((r) => setTimeout(r, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 300 : 1700));
                   setTimeout(() => { setDialog(false); setTimeout(() => afterRef.current(), 350); }, 1300);
                   return { hash: null, executed: true };
                 }
                 if (!approver || !snap) throw new Error("The treasury owner is not a passkey approver yet.");
-                const r = await approveWithPasskey({ approver, target: snap.treasury.address, data: unbrakeData(agent.address as Address), account: account!, credentialId: localKey?.credentialId ?? null, onStep });
+                const r = await approveWithPasskey({ approver, target: snap.treasury.address, data: unbrakeData(agent.address as Address), account, via, credentialId: localKey?.credentialId ?? null, onStep });
                 f.refresh();
                 return r;
               }}
