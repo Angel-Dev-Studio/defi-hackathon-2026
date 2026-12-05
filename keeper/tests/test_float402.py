@@ -355,6 +355,15 @@ class Adapter(unittest.TestCase):
         self.assertEqual(actions[0]["reason"], "near_limit")
         self.assertEqual(asked, [A])
 
+    def test_agents_braked_by_the_control_plane_are_named_in_the_plan_and_never_braked_again(self):
+        f = _f()
+        chain = self._busy_chain(agents={A: stats(spent_hour=900, spent_day=900, brake=4), B: stats(spent_hour=100, spent_day=300)})
+        asked = []
+        actions, out = _quiet(f.run_float402, chain, send=True, advisor=lambda agent, s, reason: asked.append(agent) or True)
+        self.assertIn(f"already braked {A}: frozen by the L1 control plane", out)
+        self.assertEqual(asked, [], "a braked agent is not asked about again")
+        self.assertNotIn(("brake", A), chain.writes)
+
     def test_second_run_is_a_no_op(self):
         f = _f()
         for chain in (self._busy_chain(), FakeChain(cash=5_000, target=1_000)):
@@ -520,6 +529,7 @@ def _log(signature, topics, data_words, block=0x64):
 CREATED_SIG = "ReceivableCreated(uint256,address,address,uint256,uint64)"
 SETTLED_SIG = "ReceivableSettled(uint256,address,uint256)"
 AGENT_SET_SIG = "AgentSet(address,uint128,uint128,uint128,uint256)"
+BRAKED_SIG = "AgentBraked(address,uint8,address,uint256)"
 DUE = NOW - 3_600
 
 
@@ -538,6 +548,18 @@ class Logs(unittest.TestCase):
         redeemed = _log("Redeemed(address,address,uint256,uint256,bytes32)", ["0x" + aword(A), "0x" + aword(V)],
                         [word(1), word(1), word(0)])
         self.assertIsNone(f.decode_log(redeemed), "other treasury events are ignored")
+
+    def test_agent_braked_decodes_every_cause_including_the_l1_control_plane(self):
+        f = _f()
+        self.assertEqual(f.AGENT_BRAKED_TOPIC, _keccak_hex(BRAKED_SIG))
+        receiver = "0x" + "c4" * 20
+        braked = _log(BRAKED_SIG, ["0x" + aword(A), "0x" + aword(receiver)], [word(4), word(0)])
+        self.assertEqual(f.decode_log(braked), {"event": "AgentBraked", "agent": A, "by": receiver, "cause": 4,
+                                                "causeText": "frozen by the L1 control plane", "attempted": 0})
+        texts = [f.decode_log(_log(BRAKED_SIG, ["0x" + aword(A), "0x" + aword(B)], [word(n), word(7)]))["causeText"]
+                 for n in range(5)]
+        self.assertEqual(texts, ["none", "velocity rule", "sentinel", "owner", "frozen by the L1 control plane"])
+        self.assertEqual(f.brake_cause_text(5), "unknown cause 5", "the enum is append-only: a new value is named, not hidden")
 
 
 def _opt(args, name):

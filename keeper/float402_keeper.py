@@ -26,6 +26,23 @@ VELOCITY_CHOICES = ("Normal", "Brake")
 RECEIVABLE_CREATED_TOPIC = jev_keeper.summary_hash("ReceivableCreated(uint256,address,address,uint256,uint64)")
 RECEIVABLE_SETTLED_TOPIC = jev_keeper.summary_hash("ReceivableSettled(uint256,address,uint256)")
 AGENT_SET_TOPIC = jev_keeper.summary_hash("AgentSet(address,uint128,uint128,uint128,uint256)")
+AGENT_BRAKED_TOPIC = jev_keeper.summary_hash("AgentBraked(address,uint8,address,uint256)")
+
+# IFloat402Treasury.BrakeCause (append-only; K-06 added ControlPlane = 4: a tighten-only freeze ordered from the L1).
+BRAKE_CAUSES = {
+    0: "none",
+    1: "velocity rule",
+    2: "sentinel",
+    3: "owner",
+    4: "frozen by the L1 control plane",
+}
+
+
+def brake_cause_text(cause):
+    """Human text for a BrakeCause value; unknown values are named, never hidden (the enum is append-only)."""
+    if isinstance(cause, int) and not isinstance(cause, bool) and cause in BRAKE_CAUSES:
+        return BRAKE_CAUSES[cause]
+    return f"unknown cause {cause}"
 
 
 def _covered(encumbered, cash, vault_value):
@@ -289,6 +306,19 @@ def decode_log(log):
             "agentId": agent_id,
         }
 
+    if topic0 == AGENT_BRAKED_TOPIC:
+        if len(topics) != 3:
+            raise ValueError("AgentBraked topic sayısı geçersiz.")
+        cause, attempted = _data_words(log.get("data"), 2)
+        return {
+            "event": "AgentBraked",
+            "agent": _topic_address(topics[1]),
+            "by": _topic_address(topics[2]),
+            "cause": cause,
+            "causeText": brake_cause_text(cause),
+            "attempted": attempted,
+        }
+
     return None
 
 
@@ -482,6 +512,10 @@ def run_float402(chain, *, send=False, advisor=None, buffer_bps=DEFAULT_SWEEP_BU
     now = chain.block_time()
 
     stats_by_agent = {agent: chain.agent_stats(agent) for agent in chain.agents()} if advisor is not None else {}
+    for agent, agent_stats in stats_by_agent.items():
+        cause = agent_stats.get("brakeCause", 0)
+        if cause != 0:
+            print(f"{mode} already braked {agent}: {brake_cause_text(cause)}")
     for item in plan_brakes(stats_by_agent, now, advisor):
         agent = item["agent"]
         reason = item["reason"]
