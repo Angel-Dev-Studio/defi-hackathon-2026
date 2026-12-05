@@ -2,7 +2,7 @@
 
 **A card network for AI agents, backed by collateral that keeps earning.** A company's treasury earns yield in ProofVault and backs on-chain credit for its AI agents: every agent spends under hourly and daily limits and a brake that a contract enforces, vendors are paid per call with x402 receipts settled in one transaction, and a vendor's term receivable can be sold for cash today into a liquidity pool.
 
-> **Live demo:** [float402.vercel.app](https://float402.vercel.app) · **Video:** __VIDEO__ · Avalanche Fuji C-Chain · 766 Foundry tests, 74 keeper tests, 38 x402 tests, 109 web tests, 4 relayer tests (all passing, measured 5 Dec 2026)
+> **Live demo:** [float402.vercel.app](https://float402.vercel.app) · **Video:** __VIDEO__ · Avalanche Fuji C-Chain · 781 Foundry tests, 74 keeper tests, 38 x402 tests, 109 web tests, 4 relayer tests (all passing, measured 5 Dec 2026)
 
 AI agents spend. Businesses stay in control. Merchants get paid. Liquidity earns.
 
@@ -129,7 +129,7 @@ Earlier run (historical, Fuji v2 treasury `0xcdd6ce42…d1f0`): its matured rece
 
 What we have today works like account abstraction: the CFO signs an L1 order with a phone passkey (P-256), the governor verifies that signature on chain with the P-256 precompile at `0x100` (active on our L1; measured with `eth_call` on 5 Dec 2026), the user holds no wallet and no gas token (our allow-listed relayer pays the gas), and replay is blocked by a nonce plus a chain ID and governor address bound into the signed challenge.
 
-It is **not ERC-4337**:
+The live CFO flow (governor #3) is **not ERC-4337**:
 - There is no standard `IAccount` / `UserOperation` interface and no EntryPoint; the governor has its own `submit(target, data, auth)`.
 - It is not a general-purpose account: it can only send policy orders.
 - There is no paymaster: the relayer pays from its own balance, with no on-chain accounting.
@@ -140,16 +140,16 @@ What we measured on the L1 on 5 Dec 2026 (read-only calls to the managed RPC):
 - The P-256 precompile `0x100` is active (valid vector returns 1, invalid returns empty).
 - `debug_traceCall` and the other `debug_*` methods are disabled, so a standard ERC-4337 bundler could not apply its validation rules (ERC-7562) here. `eth_call` with state override works.
 - EIP-7702 is not active: an `authorizationList` is ignored and there is no `pragueTime` in the chain config. Avalanche's ACP-209 is still "Proposed".
-- No EntryPoint (v0.6 to v0.9) is deployed on the L1, and the canonical CREATE2 deployer is missing, so the canonical addresses are not reachable.
+- Before our own deployment below, no EntryPoint (v0.6 to v0.9) was deployed on the L1, and the canonical CREATE2 deployer is missing, so the canonical addresses are not reachable.
 - The contract-deployer allow-list checks `tx.origin`, so a bundler creating accounts through `initCode` would need the deployer role, or the account must be created beforehand.
 - The FeeManager precompile is not enabled at genesis; adding it needs a network upgrade that the managed node does not let us do. We do not need it: the deployer is NativeMinter admin and the minimum base fee is 1 gwei.
 
-Next step (not built): an ERC-4337 account on the L1 with a self-bundler and a paymaster.
+**ERC-4337 on our L1 (demo, 5 Dec 2026).** We deployed the unmodified EntryPoint v0.7 (eth-infinitism v0.7.0) at `0x91fe9d67045abed0d9de8f999c1128e09bfe3fbd`. It is not at the canonical `0x0000000071727De2…` address because the L1 has no CREATE2 deployer. Next to it run a small P-256 account `0xce3af65cce2014c7dc94b0a2e0e0d317aace8f23`, which checks a WebAuthn-shaped signature over the `userOpHash` with the `0x100` precompile, and a paymaster `0xe9a00df8f5dc957a74b63d03dce9f6a3658177c1` that sponsors only that account. A script of ours is the bundler (`scripts/l1-aa-demo.mjs`): it simulates with `eth_call`, then our allow-listed L1 relayer calls `handleOps`, in [`0x311aba9f…e063`](https://float402.vercel.app/l1/tx/0x311aba9f8ba0f617959df4bd89df013be7e6c19fb9b94807749c548add6ae063) and [`0x86ca6463…38d3`](https://float402.vercel.app/l1/tx/0x86ca64630c8e1644adc731401df6ad277649466a27d74f6f9ded70eb5db438d3). Each `UserOperationEvent` shows `success`, with our paymaster paying the gas (0.000201 and 0.000138 PVLT). The account holds 0 PVLT and is not on the transaction allow-list, yet it wrote two audit notes to `PolicyNoteLog` `0x66d8f786d876dd7924cbf6b766aa41924da48061`. Deploy transactions: EntryPoint `0x5bea39d0…c206`, PolicyNoteLog `0x45b9495f…f4b9`, account `0x6ff78870…5e14`, paymaster `0x6c7dd049…ba54` (full hashes in `contracts/deployments/161901-aa.json` and `hackathon.json`). Tests: 15 in `contracts/test/aa/A1_P256PasskeyAccount.t.sol` against the real EntryPoint v0.7 (wrong key, changed gas or call data, replay, unsponsored account, cost cap). Limits: the key is a software P-256 key held by a script, not the CFO's phone. The bundler is ours and applies no ERC-7562 rules (`debug_traceCall` is disabled on the RPC). The account and the paymaster are unaudited demo code. The live CFO flow (governor #3) is unchanged and is still not ERC-4337. Report: `plan/raporlar/F-37.md`.
 
 ## 4. Built at the event
 
 - **First commit of the project:** 4 Dec 2026, 12:3x Istanbul (UTC+3), commit `6d5cda6`; everything before it is the unmodified template. The first hours produced a LienLink prototype (still in the repo, not part of the product); ProofVault was chosen at 16:59 on 4 Dec; Float402 was built on top of it from about 23:55 the same night (decision recorded in the team log).
-- **Open-source libraries / starter kits:** [Morpho Blue](https://github.com/morpho-org/morpho-blue) (BUSL-1.1, unmodified, testnet use); [OpenZeppelin Contracts 5](https://github.com/OpenZeppelin/openzeppelin-contracts) (ERC-4626, ERC-721, P256, TimelockController, ReentrancyGuard); [forge-std](https://github.com/foundry-rs/forge-std); [viem](https://viem.sh); Next.js (`create-next-app`).
+- **Open-source libraries / starter kits:** [Morpho Blue](https://github.com/morpho-org/morpho-blue) (BUSL-1.1, unmodified, testnet use); [OpenZeppelin Contracts 5](https://github.com/OpenZeppelin/openzeppelin-contracts) (ERC-4626, ERC-721, P256, TimelockController, ReentrancyGuard); [forge-std](https://github.com/foundry-rs/forge-std); [viem](https://viem.sh); Next.js (`create-next-app`); [eth-infinitism account-abstraction v0.7.0](https://github.com/eth-infinitism/account-abstraction) (EntryPoint, BaseAccount, BasePaymaster; GPL-3.0, vendored unmodified for the L1 ERC-4337 demo).
 - **How you used AI:** Claude Code acted as lead engineer: it wrote the shared catalog and interfaces, split the work into task cards and wrote every test first (often with a draft implementation and mutation runs as evidence); Claude sub-agents, Codex, Mistral and Gemini (Antigravity) each implemented one card in its own git worktree, and a card was merged only after its tests passed unchanged and its report was checked. A GPT model reviewed the product and the risk model independently. Every deployment and on-chain transaction is approved by the human owner.
 
 ---
@@ -311,7 +311,7 @@ Security model in one paragraph: no single key can move the company's money (two
 git clone --recursive https://github.com/Angel-Dev-Studio/defi-hackathon-2026.git
 cd defi-hackathon-2026
 cp .env.example .env                                  # your own Fuji-only keys
-(cd contracts && forge build && forge test)           # 766 tests
+(cd contracts && forge build && forge test)           # 781 tests
 (cd x402 && npm ci && npm test)                       # 38 tests
 python -I -B -m unittest discover -s keeper/tests     # 74 tests
 (cd web && npm ci && npm test)                        # 109 tests
@@ -337,7 +337,7 @@ Fuji deployment and the live demo follow the runbook `plan/kartlar/F-08.md` (dep
 
 | Suite | Command | Result |
 |---|---|---|
-| Contracts, all | `cd contracts && forge test` | 766 passed, 0 failed (38 suites) |
+| Contracts, all | `cd contracts && forge test` | 781 passed, 0 failed (39 suites) |
 | of which Float402 | `forge test --match-path "test/float402/*"` | 519 in 22 suites (the 474 of v2 unchanged; v3 adds `K9_Reservation*` 39: reservations and their 5 invariants, `K10_PoolCollectReentrancy` 5: finding C12, `K11_ReservationVector` 1: the TypeScript/Solidity digest vector) |
 | of which ProofVault | `forge test --match-path "test/proofvault/*"` | 216 |
 | of which the early LienLink prototype | (rest) | 31 |
@@ -370,7 +370,7 @@ Fuji deployment and the live demo follow the runbook `plan/kartlar/F-08.md` (dep
 
 | Part | Status |
 |---|---|
-| Treasury, receivables, pool, passkey approver, timelock, control-plane receiver | Works in tests (766/766) and in the local end-to-end rehearsal; live on Fuji as v3 (section 3.1), demo run in section 3.2 |
+| Treasury, receivables, pool, passkey approver, timelock, control-plane receiver | Works in tests (781/781 with the L1 ERC-4337 demo) and in the local end-to-end rehearsal; live on Fuji as v3 (section 3.1), demo run in section 3.2 |
 | x402 agent client and vendor proxy | Works (38 tests; live in the demo driver, including the session reservation: reserve before serving, redeem from the hold, release); the upstream API behind the proxy is a stub in the demo |
 | Keeper (sweep, refill, rebalance, settle, spike brake, release expired reservations) | Works (74 tests; ran with `--send` on Fuji and in the rehearsal); the sweep keeps reserved pay-now cash and counts holds in the 110% rule |
 | Web panel | Works on live Fuji reads (109 tests; the audit log shows the reservation events); EN/TR toggle; wallet-less passkey relay live (gas only, passkey verified on chain); mock dataset only in development, labeled |
@@ -387,7 +387,7 @@ Fuji deployment and the live demo follow the runbook `plan/kartlar/F-08.md` (dep
 
 **Known limitations:** no external audit; not tested on mainnet with real USDC; vendors that do not ask for a reservation can still see the same free funds at the same moment (a released reservation does not refund the agent's buckets); an LP cannot withdraw its share of open receivables during a timelock delay; the setup key stays registered after deployment until two passkeys remove it; x402 vendors that accept Float402 receipts are few today, which is why the demo uses our own proxy.
 
-**Account abstraction:** the wallet-less passkey relay does the job of account abstraction but is not ERC-4337 (no EntryPoint, UserOperation, bundler or paymaster); EIP-7702 is not active on our L1 and standard bundlers cannot run there because `debug_traceCall` is disabled on the managed RPC (measured 5 Dec 2026, section 3.3). An ERC-4337 account with a self-bundler and a paymaster is a next step, not built.
+**Account abstraction:** the wallet-less passkey relay does the job of account abstraction but is not ERC-4337 (no EntryPoint, UserOperation, bundler or paymaster); EIP-7702 is not active on our L1 and standard bundlers cannot run there because `debug_traceCall` is disabled on the managed RPC (measured 5 Dec 2026, section 3.3). A separate ERC-4337 demo (unmodified EntryPoint v0.7, software P-256 key, our own bundler script, single-account paymaster) runs on the L1 (section 3.3); it is unaudited and not connected to the panel or the CFO flow.
 
 **Revenue model (the first two streams are in the code and deployed on Fuji; the third is planned):**
 

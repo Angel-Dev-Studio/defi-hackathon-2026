@@ -248,6 +248,38 @@
       "address": "0xD7EfC0763F70bC2472b591111238c7ed3E75234E",
       "deployTx": "0xfcb5426a19c7514201f5cb9068e48fafa3e83befd4af13e7c5c41f35eb5b5b2c",
       "verified": false
+    },
+    {
+      "name": "EntryPoint v0.7 (eth-infinitism v0.7.0, unmodified; non-canonical address)",
+      "role": "Our L1: ERC-4337 demo entry point; not at the canonical address because the L1 has no CREATE2 deployer",
+      "chainId": 161901,
+      "address": "0x91fe9d67045abed0d9de8f999c1128e09bfe3fbd",
+      "deployTx": "0x5bea39d02a6f34dcffe97ded28be4ccd0a2130da85b45bba823e3e51784dc206",
+      "verified": false
+    },
+    {
+      "name": "PolicyNoteLog (control-plane audit notes)",
+      "role": "Our L1: append-only audit notes; target of the ERC-4337 demo user operations",
+      "chainId": 161901,
+      "address": "0x66d8f786d876dd7924cbf6b766aa41924da48061",
+      "deployTx": "0x45b9495f9b31bffcb3548e953845f73ab1c115d4e78c437d4a03e55daac8f4b9",
+      "verified": false
+    },
+    {
+      "name": "P256PasskeyAccount (ERC-4337 demo account)",
+      "role": "Our L1: smart account that verifies a WebAuthn-shaped P-256 signature over the userOpHash with the 0x100 precompile; software P-256 key in the demo",
+      "chainId": 161901,
+      "address": "0xce3af65cce2014c7dc94b0a2e0e0d317aace8f23",
+      "deployTx": "0x6ff78870f3f2966d727bd17a234f52c0d5225cd9d07007f875110ee8d5465e14",
+      "verified": false
+    },
+    {
+      "name": "SingleAccountPaymaster (ERC-4337 demo)",
+      "role": "Our L1: paymaster that sponsors only the demo account, with a per-operation cost cap",
+      "chainId": 161901,
+      "address": "0xe9a00df8f5dc957a74b63d03dce9f6a3658177c1",
+      "deployTx": "0x6c7dd04948f2957d980026743fe0d82e7e7c69c626f0af6f820ef270a5bdba54",
+      "verified": false
     }
   ],
   "demoTransactions": [
@@ -370,6 +402,16 @@
       "what": "L1: 'freeze the L1-demo agent' signed by the CFO's passkey in the browser, relayed gaslessly (PasskeyPolicyGovernor.submit, PolicyOrderSent)",
       "chainId": 161901,
       "txHash": "0x3b38eb33555ffd835de7e02bf77b4fba6841e1bca5cc0a2923187ea9703eae82"
+    },
+    {
+      "what": "L1 ERC-4337: handleOps by our self-bundler, P-256 account userOp #0, gas paid by our paymaster, PolicyNote written (UserOperationEvent success)",
+      "chainId": 161901,
+      "txHash": "0x311aba9f8ba0f617959df4bd89df013be7e6c19fb9b94807749c548add6ae063"
+    },
+    {
+      "what": "L1 ERC-4337: handleOps, userOp #1 (UserOperationEvent success)",
+      "chainId": 161901,
+      "txHash": "0x86ca64630c8e1644adc731401df6ad277649466a27d74f6f9ded70eb5db438d3"
     }
   ],
   "mocked": [
