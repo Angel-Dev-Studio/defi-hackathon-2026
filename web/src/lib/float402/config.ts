@@ -4,6 +4,7 @@ import chainConfig from "@/config/deployments.json";
 import deployment from "./deployment.json";
 import { cleanTx, cleanUrl, l1State, type L1State } from "./l1.ts";
 import { L1_CONTROL_PLANE } from "./site.ts";
+import { fujiRpcUrls } from "../rpc-transport.ts";
 
 /** Same shape F-08's deploy step writes (card F-07 §2). Everything else is read from the chain. */
 type DeploymentFile = {
@@ -87,17 +88,22 @@ export const deployBlock: bigint | null =
 /** chainId 31337 = a local anvil rehearsal (badge "Local rehearsal"). */
 export const isLocal = file.chainId === 31337;
 
+const fujiDefault = avalancheFuji.rpcUrls.default.http;
+const rpcUrls: string[] = isLocal ? ["http://127.0.0.1:8545"]
+  : chainConfig.cChain.chainId === file.chainId ? fujiRpcUrls(chainConfig.cChain, fujiDefault) : [...fujiDefault];
+
 export const network = {
   chainId: file.chainId,
   name: isLocal ? "Local anvil (rehearsal)" : chainConfig.cChain.name,
-  rpcUrl: isLocal ? "http://127.0.0.1:8545"
-    : chainConfig.cChain.chainId === file.chainId && chainConfig.cChain.rpcUrl ? chainConfig.cChain.rpcUrl : avalancheFuji.rpcUrls.default.http[0],
+  rpcUrl: rpcUrls[0] ?? fujiDefault[0],
+  /** Ordered Fuji RPCs (F-14); the browser falls back to the next one when a read fails. */
+  rpcUrls,
   explorer: isLocal ? null : (chainConfig.cChain.explorer ?? avalancheFuji.blockExplorers.default.url).replace(/\/$/, ""),
 };
 
 export const chain = isLocal
   ? { ...avalancheFuji, id: 31337, name: "Anvil", rpcUrls: { default: { http: [network.rpcUrl] } }, contracts: {} }
-  : { ...avalancheFuji, id: network.chainId, rpcUrls: { default: { http: [network.rpcUrl] } } };
+  : { ...avalancheFuji, id: network.chainId, rpcUrls: { default: { http: network.rpcUrls } } };
 
 export function explorerAddress(value: string): string | null {
   return network.explorer ? `${network.explorer}/address/${value}` : null;
