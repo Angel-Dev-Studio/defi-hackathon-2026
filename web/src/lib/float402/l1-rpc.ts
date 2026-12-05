@@ -183,7 +183,7 @@ export function decodeL1Log(log: L1Log): DecodedLog | null {
     const args: Record<string, string> = {};
     const raw = (d.args ?? {}) as Record<string, unknown>;
     for (const [k, v] of Object.entries(raw)) args[k] = typeof v === "object" && v !== null ? JSON.stringify(v, (_k, x) => (typeof x === "bigint" ? x.toString() : x)) : String(v);
-    return { name: d.eventName as string, args };
+    return { name: String(d.eventName), args };
   } catch {
     return null;
   }
