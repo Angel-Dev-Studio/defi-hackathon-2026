@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <title>Float402 · Avalanche DeFi Hackathon</title>
+  <link rel="stylesheet" href="slaytlar.css">
+</head>
+<body>
+  <main>
+    <article class="slide arc cover" aria-labelledby="s1">
+      <header>
+        <p class="eyebrow"><span lang="en">Avalanche DeFi Hackathon</span> · Ödemeler · Borç verme ve getiri</p>
+        <h1 id="s1" class="brand">Float402 <img src="../../web/public/brand/float402-mark-dark.svg" alt=""></h1>
+        <p class="deckline">Yapay zekâ ajanlarına tek kasadan şirket kartı</p>
+        <p class="byline">Serdar Arif · Angel Dev Studio</p>
+        <p class="event-detail">Avalanche <em>Fuji</em> · 5 Aralık 2026 · Arkhaus İstanbul</p>
+      </header>
+    </article>
+
+    <article class="slide problem" aria-labelledby="s2">
+      <header>
+        <p class="eyebrow">01 · Problem</p>
+        <h2 id="s2">Peşin ödeme yapay zekâ girişiminin nakdini kilitliyor, ajan harcamaları faturaya kadar büyüyebiliyor.</h2>
+      </header>
+      <div class="stats">
+        <div><strong>5 hizmet</strong><p>Örnekte peşin ödeme yapılan hizmet sayısı</p></div>
+        <div><strong>3.000 $</strong><p>Örnekte tek sağlayıcıda atıl kalan nakit</p></div>
+      </div>
+      <p class="source">Kaynak: <a href="https://github.com/Angel-Dev-Studio/defi-hackathon-2026#float402">Proje belgesindeki beş sağlayıcılı örnek</a></p>
+      <footer>~10 sn · Pazar ihtiyacı ve problem %20 · Proje belgesi §5</footer>
+    </article>
+
+    <article class="slide solution" aria-labelledby="s3">
+      <header>
+        <p class="eyebrow">02 · Çözüm</p>
+        <h2 id="s3"><em>Float402</em> her ajana<br>ayrı bütçe verir</h2>
+      </header>
+      <ul class="benefits">
+        <li>Saatlik ve günlük limit tek kasada uygulanır.</li>
+        <li>Çağrılar tek işlemde topluca tahsil edilir.</li>
+        <li>Satıcı, vadeli alacağını havuza satabilir.</li>
+      </ul>
+      <figure class="capture">
+        <a href="https://float402.vercel.app/panel?lang=tr"><img src="panel.png" alt="Float402’nin canlı Türkçe hazine panelinde Fuji teminatı, ajan limitleri ve işlem geçmişi"></a>
+        <figcaption>Fuji’de canlı hazine paneli</figcaption>
+      </figure>
+      <footer>~10 sn · Yenilik ve özgünlük %5 · Proje belgesi §6</footer>
+    </article>
+
+    <article class="slide comparison" aria-labelledby="s4">
+      <header>
+        <p class="eyebrow">03 · Öncesi / Sonrası</p>
+        <h2 id="s4"><em>Float402</em> ile ne değişiyor</h2>
+      </header>
+      <div class="compare-grid">
+        <section class="card compare-card">
+          <p class="label">Bugün</p>
+          <h3>Ön ödeme ve fatura</h3>
+          <dl class="rows">
+            <div><dt>Kontrol</dt><dd>Sınır ajana talimatla iletilir</dd></div>
+            <div><dt>Maliyet</dt><dd>Kart ödemesinde sabit ücret</dd></div>
+            <div><dt>Takip</dt><dd>Aşım aylık faturada fark edilir</dd></div>
+          </dl>
+        </section>
+        <span class="arrow" aria-hidden="true">→</span>
+        <section class="card compare-card warm">
+          <p class="label">Float402 ile</p>
+          <h3>Tek kasa, toplu tahsilat</h3>
+          <dl class="rows">
+            <div><dt>Kontrol</dt><dd>Saatlik ve günlük limit zincirde</dd></div>
+            <div><dt>Maliyet</dt><dd>Çağrı başına &lt; 0,0001 $¹</dd></div>
+            <div><dt>Takip</dt><dd>Fren ve tahsilat zincirde izlenir</dd></div>
+          </dl>
+        </section>
+      </div>
+      <p class="cost-note">¹ 100 çağrı için tek tahsilatın işlem ücreti, C-Chain ana ağ fiyatlarıyla hesaplandı.</p>
+      <footer>~10 sn · Pazar ihtiyacı ve problem %20 · Proje belgesi §5–6</footer>
+    </article>
+
+    <article class="slide avalanche" aria-labelledby="s5">
+      <header>
+        <p class="eyebrow">04 · Neden Avalanche</p>
+        <h2 id="s5">Avalanche ürünün kalbinde</h2>
+      </header>
+      <div class="avalanche-grid">
+        <div class="avalanche-explainer">
+          <section>
+            <h3 class="label">Avalanche ne yapıyor</h3>
+            <p>C-Chain, ajan limitini ve freni uygular. P-256, cihaz imzasını zincirde doğrular.</p>
+          </section>
+          <section>
+            <h3 class="label">Başka bir zincirde neyi kaybederiz</h3>
+            <p>Yerleşik P-256 doğrulamasını ve ICM ile doğrudan C-Chain bağlantısını.</p>
+          </section>
+        </div>
+        <section class="card proof warm">
+          <h3 class="label">Zincir üstü kanıt</h3>
+          <dl class="rows">
+            <div><dt>Ağ</dt><dd>Avalanche Fuji · 43113</dd></div>
+            <div><dt>v3 hazine</dt><dd><a href="https://build.avax.network/explorer/fuji/c-chain/address/0xde7e0d7d04655b466ffbfc1f64cbe4b8b133f51d">0xDE7E…F51D</a></dd></div>
+            <div><dt>Doğrulama</dt><dd><a href="https://api.routescan.io/v2/network/testnet/evm/43113/etherscan?module=contract&amp;action=getsourcecode&amp;address=0xde7e0d7d04655b466ffbfc1f64cbe4b8b133f51d">Routescan’de doğrulandı</a></dd></div>
+            <div><dt>Entegrasyonlar</dt><dd>Chainlink · ERC-8004 · x402 · ICM</dd></div>
+            <div><dt>Kendi L1</dt><dd><a href="https://float402.vercel.app/l1">161901</a> · Yalnız yetkili yöneticiler risk kurallarını sıkılaştırabilir.</dd></div>
+          </dl>
+        </section>
+      </div>
+      <footer>~10 sn · Avalanche entegrasyonu %20 · Proje belgesi §2–3</footer>
+    </article>
+
+    <article class="slide architecture" aria-labelledby="s6">
+      <header>
+        <p class="eyebrow">05 · Teknik mimari</p>
+        <h2 id="s6">Teknik mimari</h2>
+      </header>
+      <div class="architecture-grid">
+        <section class="card component">
+          <h3>İstemci</h3>
+          <ul class="modules"><li>Hazine paneli</li><li>Cüzdan</li><li>Cihaz onayı · passkey</li></ul>
+        </section>
+        <span class="arrow" aria-hidden="true">→</span>
+        <section class="card component">
+          <h3>Zincir dışı</h3>
+          <ul class="modules"><li>Yapay zekâ ajanı</li><li>x402 satıcı geçidi</li><li>Otomatik kasa yönetimi</li></ul>
+        </section>
+        <span class="arrow" aria-hidden="true">→</span>
+        <section class="card component warm onchain">
+          <h3>Avalanche <em>Fuji · 43113</em></h3>
+          <div class="module-columns">
+            <div><p class="label">Sözleşmeler</p><ul class="modules"><li>Hazine · limit ve fren</li><li>ProofVault · getiri kasası</li></ul></div>
+            <div><p class="label">Entegrasyonlar</p><ul class="modules"><li>Chainlink · fiyat</li><li>ERC-8004 · itibar</li></ul></div>
+          </div>
+        </section>
+      </div>
+      <div class="architecture-notes">
+        <section class="note">
+          <h3>Kendi L1 ⇄ ICM ⇄ C-Chain</h3>
+          <p>Emir teslimi yerel Avalanche ağında uçtan uca, Fuji’de bekliyor.</p>
+        </section>
+        <section class="note">
+          <h3>Güvenlik · Ajan limiti ve zincir üstü fren</h3>
+          <p>781 sözleşme · 74 kasa görevi · 41 x402<br>119 uygulama · 4 aktarım testi</p>
+        </section>
+      </div>
+      <footer>~10 sn · Teknik uygulama ve güvenlik %25 · Proje belgesi §8</footer>
+    </article>
+
+    <article class="slide business" aria-labelledby="s7">
+      <header>
+        <p class="eyebrow">06 · İş modeli</p>
+        <h2 id="s7">Kim öder, ne için, ne kadar</h2>
+      </header>
+      <div class="business-grid">
+        <section class="card business-card">
+          <h3 class="label">Kim öder</h3>
+          <ul><li><strong>Satıcılar</strong></li><li>Erken ödeme havuzu</li><li>Finans ekipleri</li></ul>
+        </section>
+        <section class="card business-card">
+          <h3 class="label">Ne için</h3>
+          <ul><li><strong>Tahsilat</strong></li><li>Finansman kârından pay</li><li>Panel aboneliği</li></ul>
+        </section>
+        <section class="card business-card violet">
+          <h3 class="label">Ne kadar</h3>
+          <ul><li><strong>%0,3</strong> <span class="fee-status">Fuji’de canlı</span></li><li>%10</li><li>Planlanıyor</li></ul>
+        </section>
+      </div>
+      <div class="customer">
+        <p><b>İlk müşteri</b> · Birden çok ücretli yapay zekâ API’si kullanan girişimler</p>
+        <p><b>Sonraki 3 ay</b> · Team1/ScaleX hibe başvurusu ve bir şirketle pilot</p>
+      </div>
+      <footer>~10 sn · İş planı %10 · Proje belgesi §6, §13</footer>
+    </article>
+
+    <article class="slide team" aria-labelledby="s8">
+      <header>
+        <p class="eyebrow">07 · Ekip</p>
+        <h2 id="s8">Neden bu ekip?</h2>
+      </header>
+      <section class="card team-card">
+        <div class="avatar" aria-hidden="true">SA</div>
+        <h3>Serdar Arif</h3>
+        <p class="label">Ürün sahibi</p>
+        <p>Angel Dev Studio</p>
+      </section>
+      <p class="team-after"><b>Hackathondan sonra</b> · Devam ediyoruz, haftada 20+ saat</p>
+      <footer>~5 sn · Sunum %10 · Proje belgesi §14</footer>
+    </article>
+
+    <article class="slide arc demo" aria-labelledby="s9">
+      <header>
+        <p class="eyebrow">08 · Canlı demo</p>
+        <h2 id="s9">Şimdi canlı demo</h2>
+        <p class="deckline"><a href="https://float402.vercel.app">float402.vercel.app</a></p>
+      </header>
+      <ol class="demo-grid">
+        <li class="card demo-card"><h3 class="label">1 · Kullanıcı adımı</h3><p>Ajan çağrı başına <em>öder.</em></p></li>
+        <li class="card demo-card"><h3 class="label">2 · İşlem</h3><p>Fuji’de tahsilat.<br>Limit aşılırsa <em>aynı işlemde fren.</em></p></li>
+        <li class="card demo-card"><h3 class="label">3 · Sonuç</h3><p><a href="https://testnet.snowtrace.io/tx/0xd9ef6eb365c74f1c3a63af10d011e28214e879e5bedd24627018c2bc8c733dba">Snowtrace’te işlem,</a><br>panelde <em>bakiye.</em></p></li>
+      </ol>
+      <div class="note demo-disclosure">
+        <p><b>Gerçek:</b> Fuji sözleşmeleri, Chainlink ve <a href="https://build.avax.network/explorer/fuji/c-chain/tx/0x8e6478688b9d3e9c0222181e303903e3606fba0714f276b5e41f321f7c55466e">bir Boundless turu</a>.</p>
+        <p><b>Taslak:</b> Demo ajanı betikle çalışır, satıcı hizmeti sabit yanıt verir. Fuji’de getiri <em>%0</em>.</p>
+      </div>
+    </article>
+
+    <article class="slide arc thanks" aria-labelledby="s10">
+      <header>
+        <p class="eyebrow">Teşekkürler</p>
+        <h2 id="s10" class="brand">Float402 <img src="../../web/public/brand/float402-mark-dark.svg" alt=""></h2>
+        <p class="deckline">Ajanlarınız harcar. Limiti şirketiniz belirler.</p>
+      </header>
+      <div class="links-grid">
+        <section class="card link-card"><h3 class="label">GitHub</h3><a href="https://github.com/Angel-Dev-Studio/defi-hackathon-2026">github.com/Angel-Dev-Studio/<wbr>defi-hackathon-2026</a></section>
+        <section class="card link-card"><h3 class="label">Canlı demo</h3><a href="https://float402.vercel.app">float402.vercel.app</a></section>
+        <section class="card link-card"><h3 class="label">Sözleşme</h3><a href="https://build.avax.network/explorer/fuji/c-chain/address/0xde7e0d7d04655b466ffbfc1f64cbe4b8b133f51d">0xDE7E…F51D · Fuji</a></section>
+        <section class="card link-card"><h3 class="label">İletişim</h3><a href="https://github.com/Angel-Dev-Studio">github.com/Angel-Dev-Studio</a></section>
+      </div>
+    </article>
+  </main>
+</body>
+</html>
