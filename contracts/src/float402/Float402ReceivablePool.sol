@@ -13,21 +13,26 @@ import {IFloat402Collateral, IFloat402PoolCoverage} from "./IFloat402Collateral.
 import {IFloat402Credit} from "./IFloat402Credit.sol";
 import {IFloat402ReceivablePool} from "./IFloat402ReceivablePool.sol";
 import {IFloat402Receivables} from "./IFloat402Receivables.sol";
+import {IFloat402PoolRevenue} from "./IFloat402Revenue.sol";
 import {IFloat402Settlement} from "./IFloat402Settlement.sol";
 import {IFloat402Treasury} from "./IFloat402Treasury.sol";
 
 /// @notice ERC-4626 pool that buys delivered vendor receivables at a discount and parks idle cash in ProofVault.
-contract Float402ReceivablePool is ERC4626, ReentrancyGuard, IFloat402ReceivablePool, IFloat402PoolCoverage {
+contract Float402ReceivablePool is ERC4626, ReentrancyGuard, IFloat402ReceivablePool, IFloat402PoolCoverage, IFloat402PoolRevenue {
     using SafeERC20 for IERC20;
 
     uint256 public constant override MAX_OPEN = 50;
     uint256 private constant BPS = 10_000;
+    uint16 public constant override MAX_PROTOCOL_SHARE_BPS = 2_000;
 
     address public immutable override proofVault;
     address public override owner;
     address public override operator;
     uint16 public override baseRateBps;
     uint16 public override maxTenorDays;
+    // K-07: protocol share of the realized discount (owner = timelock sets it; snapshotted per position at sell)
+    uint16 public override protocolShareBps;
+    address public override feeRecipient;
 
     mapping(address => bool) public override treasuryAllowed;
     mapping(address => uint256) public override maxExposure;
@@ -50,6 +55,7 @@ contract Float402ReceivablePool is ERC4626, ReentrancyGuard, IFloat402Receivable
     OpenKey[] private _openKeys;
     mapping(address => mapping(uint256 => uint256)) private _openIndexPlusOne;
     mapping(address => mapping(uint256 => Position)) private _positions;
+    mapping(address => mapping(uint256 => uint16)) public override positionShareBps;
 
     constructor(address asset_, address proofVault_, address owner_)
         ERC20("Float402 Receivable Pool", "f402LP")
@@ -99,6 +105,13 @@ contract Float402ReceivablePool is ERC4626, ReentrancyGuard, IFloat402Receivable
         baseRateBps = baseRateBps_;
         maxTenorDays = maxTenorDays_;
         emit ParamsSet(baseRateBps_, maxTenorDays_);
+    }
+
+    function setProtocolShare(uint16 shareBps, address feeRecipient_) external override onlyOwner {
+        if (shareBps > MAX_PROTOCOL_SHARE_BPS || feeRecipient_ == address(0)) revert InvalidConfig();
+        protocolShareBps = shareBps;
+        feeRecipient = feeRecipient_;
+        emit ProtocolShareSet(shareBps, feeRecipient_);
     }
 
     function openPositions() external view override returns (uint256) {
@@ -160,6 +173,8 @@ contract Float402ReceivablePool is ERC4626, ReentrancyGuard, IFloat402Receivable
         if (q.advance > liquidAssets()) revert InsufficientLiquidity();
 
         _recordPosition(treasury, id, q, r.dueAt, newExposure);
+        uint16 shareBps = protocolShareBps; // K-07 D7: snapshot, a later change never reprices this position
+        if (shareBps != 0) positionShareBps[treasury][id] = shareBps;
 
         IERC721(rcvAddr).transferFrom(msg.sender, address(this), id);
         if (q.advance != 0) {
@@ -180,6 +195,9 @@ contract Float402ReceivablePool is ERC4626, ReentrancyGuard, IFloat402Receivable
         _removePosition(treasury, id);
         exposure[treasury] -= pos.entitled;
 
+        uint256 shareBps = positionShareBps[treasury][id];
+        if (shareBps != 0) delete positionShareBps[treasury][id];
+
         received = stillExists
             ? IFloat402Credit(treasury).settle(id)
             : IFloat402Settlement(treasury).settledPaid(id);
@@ -191,6 +209,22 @@ contract Float402ReceivablePool is ERC4626, ReentrancyGuard, IFloat402Receivable
         }
 
         emit Collected(treasury, id, received, refund);
+
+        // K-07 D8: protocol share of the realized discount, never on a loss (kept = received - refund)
+        uint256 profit = received - refund > pos.advance ? received - refund - pos.advance : 0;
+        uint256 share = profit * shareBps / BPS;
+        if (share != 0) {
+            _ensureCash(share);
+            IERC20(asset()).safeTransfer(feeRecipient, share);
+            emit ProtocolShareCharged(treasury, id, profit, share);
+        }
+    }
+
+    /// @dev K-07 D9: the protocol share still owed on a position settled on the treasury but not collected yet.
+    function _owedShare(Position storage pos, uint256 paid, uint256 shareBps) private view returns (uint256) {
+        if (shareBps == 0) return 0;
+        uint256 kept = Math.min(paid, pos.entitled);
+        return kept > pos.advance ? (kept - pos.advance) * shareBps / BPS : 0;
     }
 
     function parkIdle(uint256 assets) external override nonReentrant onlyOperator {
@@ -230,14 +264,17 @@ contract Float402ReceivablePool is ERC4626, ReentrancyGuard, IFloat402Receivable
             }
 
             Position storage pos = _positions[tr][id];
+            uint256 shareBps = positionShareBps[tr][id];
             if (IFloat402Receivables(lastRcv).exists(id)) {
-                gross += lastCoverage == 1e18 ? _accruedValue(pos) : Math.mulDiv(_accruedValue(pos), lastCoverage, 1e18);
+                uint256 accrued = _accruedValue(pos, shareBps);
+                gross += lastCoverage == 1e18 ? accrued : Math.mulDiv(accrued, lastCoverage, 1e18);
             } else {
                 uint256 paid = IFloat402Settlement(tr).settledPaid(id);
                 uint256 entitled = pos.entitled;
                 if (paid > entitled) {
                     pendingRefunds += paid - entitled;
                 }
+                pendingRefunds += _owedShare(pos, paid, shareBps);
             }
         }
 
@@ -262,10 +299,12 @@ contract Float402ReceivablePool is ERC4626, ReentrancyGuard, IFloat402Receivable
 
             if (!IFloat402Receivables(lastRcv).exists(id)) {
                 uint256 paid = IFloat402Settlement(tr).settledPaid(id);
-                uint256 entitled = _positions[tr][id].entitled;
+                Position storage pos = _positions[tr][id];
+                uint256 entitled = pos.entitled;
                 if (paid > entitled) {
                     pendingRefunds += paid - entitled;
                 }
+                pendingRefunds += _owedShare(pos, paid, positionShareBps[tr][id]);
             }
         }
 
@@ -308,11 +347,14 @@ contract Float402ReceivablePool is ERC4626, ReentrancyGuard, IFloat402Receivable
         q.advance = q.entitled - q.discount;
     }
 
-    function _accruedValue(Position storage pos) private view returns (uint256) {
+    /// @dev K-07 D9: accrues from advance to netEntitled = entitled - floor((entitled - advance) * shareBps / 10_000), the
+    ///      value the LPs keep after the protocol share (shareBps 0: exactly the pre-K-07 formula).
+    function _accruedValue(Position storage pos, uint256 shareBps) private view returns (uint256) {
         uint256 entitled = pos.entitled;
+        uint256 advance = pos.advance;
+        if (shareBps != 0) entitled -= (entitled - advance) * shareBps / BPS;
         uint64 dueAt = pos.dueAt;
         if (block.timestamp >= dueAt) return entitled;
-        uint256 advance = pos.advance;
         uint256 boughtAt = pos.boughtAt;
         if (block.timestamp <= boughtAt) return advance;
         return advance + ((entitled - advance) * (block.timestamp - boughtAt)) / (uint256(dueAt) - boughtAt);

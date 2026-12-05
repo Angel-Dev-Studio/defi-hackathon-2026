@@ -18,7 +18,10 @@ SPIKE_MIN_BPS = 2_000
 SPIKE_RECENT_BPS = 8_000  # K-05b: hourly-bucket drain must be >= 80% of the daily-bucket drain (a fresh burst)
 ADVICE_MIN_BPS = 7_000
 DEFAULT_SWEEP_BUFFER_BPS = 1_000
-DEFAULT_LOG_CHUNK = 2_000
+# K-07: the public Fuji RPC caps eth_getLogs at 100 blocks (-32602 "block range too large", measured 5 Dec);
+# cast --query-size N asks for inclusive N-block ranges (measured: 0-99, 100-199, ...), so 100 fits the cap.
+DEFAULT_LOG_CHUNK = 100
+DEFAULT_LOG_TIMEOUT = 600  # seconds for the whole chunked scan (one request per 100 blocks since FLOAT402_FROM_BLOCK)
 BPS = 10_000
 MIN_VAULT_COVERAGE_BPS = 11_000  # IFloat402Collateral.MIN_VAULT_COVERAGE_BPS (K-02): vault-held collateral must be 110% covered
 
@@ -344,6 +347,9 @@ class CastChain:
         chunk_raw = str(config.get("FLOAT402_LOG_CHUNK", DEFAULT_LOG_CHUNK)).strip()
         if not re.fullmatch(r"[1-9]\d*", chunk_raw):
             raise ValueError("FLOAT402_LOG_CHUNK pozitif tam sayı olmalı.")
+        timeout_raw = str(config.get("FLOAT402_LOG_TIMEOUT", DEFAULT_LOG_TIMEOUT)).strip()
+        if not re.fullmatch(r"[1-9]\d*", timeout_raw):
+            raise ValueError("FLOAT402_LOG_TIMEOUT pozitif tam sayı (saniye) olmalı.")
 
         self.config = config
         self.run = run
@@ -351,6 +357,7 @@ class CastChain:
         self.treasury = treasury
         self.from_block = from_block
         self.log_chunk = int(chunk_raw)
+        self.log_timeout = int(timeout_raw)
         self._decoded_logs = None
 
     def _call_words(self, to, signature, count, *addresses):
@@ -389,7 +396,7 @@ class CastChain:
                     str(self.log_chunk),
                     "--rpc-url=" + self.rpc_url,
                 ],
-                timeout=60,
+                timeout=self.log_timeout,
             )
             entries = json.loads(raw)
             if not isinstance(entries, list):

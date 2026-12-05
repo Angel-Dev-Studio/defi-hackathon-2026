@@ -82,7 +82,8 @@ Bilinen sınır: tek okumayla, bir ajanın günün ilk aktif saati de patlama gi
 | `FLOAT402_TREASURY` | Zorunlu. Float402Treasury sözleşme adresi. |
 | `FLOAT402_FROM_BLOCK` | Zorunlu. Hazine sözleşmesinin dağıtıldığı blok numarası (tek parçalı log taraması başlangıcı). |
 | `FLOAT402_SWEEP_BUFFER_BPS` | İsteğe bağlı (varsayılan `1000` = `%10`). Nakit çekmecesi üst bant payı (`[target, target + buffer]`). |
-| `FLOAT402_LOG_CHUNK` | İsteğe bağlı (varsayılan `2000`). `cast logs --query-size` blok dilimi büyüklüğü. |
+| `FLOAT402_LOG_CHUNK` | İsteğe bağlı (varsayılan `100`). `cast logs --query-size` blok dilimi büyüklüğü. Genel Fuji RPC `eth_getLogs` aralığını 100 blokla sınırlar (-32602 "block range too large", 5 Ara ölçüldü); cast N için N bloklu kapalı aralık ister (0-99, 100-199...). |
+| `FLOAT402_LOG_TIMEOUT` | İsteğe bağlı (varsayılan `600` saniye). Bütün parçalı log taramasının süresi (her 100 blok bir istek); tarama kısa kalsın diye `FLOAT402_FROM_BLOCK` hazinenin dağıtıldığı blok olmalı. cast `--json` hata verince hatayı stdout'a JSON olarak yazar; keeper artık bu metni gösterir ("çıkış kodu 1: ... block range too large ..."). |
 | `BOUNDLESS_API_KEY` | İsteğe bağlı. Doluysa hız danışmanı Jev'i Boundless üzerinden çağırır (`BOUNDLESS_MODEL` gerekir). |
 | `BOUNDLESS_MODEL` | Boundless model kimliği (`BOUNDLESS_API_KEY` varken zorunlu). |
 | `BOUNDLESS_BASE_URL` | İsteğe bağlı (varsayılan `https://api.boundlessapi.com/v1`). |

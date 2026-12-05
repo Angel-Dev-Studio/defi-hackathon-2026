@@ -47,6 +47,19 @@ import {MockReputation} from "../test/float402/mocks/ReputationMocks.sol";
 ///           USDC_ADDRESS, PROOFVAULT_ADDRESS, REPUTATION_REGISTRY, VENDOR_AGENT_ID   (Fuji defaults from repo notes)
 ///           TIMELOCK_DELAY (default 120 seconds), POOL_SEED_USDC (10e6), TREASURY_FUND_USDC (100e6), POOL_MAX_EXPOSURE (500e6)
 ///           WRITE_DEPLOYMENT=false          dry run: do not write the deployments JSON
+///         K-07 protocol revenue and demo term unit (all optional; with the defaults no extra transaction is sent, the deploy
+///         is the pre-K-07 transaction list):
+///           PROTOCOL_FEE_BPS (0, max 100)   settlement fee the company treasury charges vendors on every redeem
+///           FEE_RECIPIENT (deployer)        where the fee and the pool's protocol share go (0x0 = deployer)
+///           POOL_PROTOCOL_SHARE_BPS (0, max 2000)  protocol share of the pool's realized discount; set while the deployer
+///                                           still owns the pool, i.e. BEFORE the pool goes to the timelock
+///           TERM_UNIT_SECONDS (86400, 60..86400)  seconds per term day of the company treasury (demo: 60 = a 1-day term
+///                                           matures in one minute); set before the first receivable, then frozen
+///           TERM_DAYS (1, 1..365)           the term vendor's terms in term days. With a short unit keep TERM_DAYS * unit
+///                                           longer than the gap between the driver's calls and sell phases (the pool only
+///                                           buys a receivable that is not due yet): e.g. 30 x 60 s = 30 minutes
+///         The deployer is the treasuries' protocol role (msg.sender of their constructors). Fuji demo values: 30 / deployer /
+///         1000 / 60 with TERM_DAYS 30 (a 30-day term that matures in 30 minutes).
 ///         Usage: forge script script/DeployFloat402.s.sol --rpc-url <rpc> --broadcast
 ///         Then:  node scripts/float402-deployments.mjs <chainId>   (adds deploy tx hashes and writes the web/driver config)
 contract DeployFloat402 is Script {
@@ -67,7 +80,7 @@ contract DeployFloat402 is Script {
     uint128 constant DAILY_LIMIT = 2_000_000;
     uint128 constant HOURLY_LIMIT = 100_000;
     uint128 constant PER_RECEIPT_MAX = 100_000;
-    uint32 constant TERM_DAYS = 1; // the term vendor is paid after one day (the shortest term)
+    uint32 constant TERM_DAYS = 1; // default: the term vendor is paid after one term day (the shortest term); env TERM_DAYS
     uint16 constant HOLDBACK_BPS = 1_000;
     // the L1-demo agent: small limits (adds only 0.05 USDC to floatTarget); it exists to be frozen from the L1
     uint128 constant L1_AGENT_DAILY = 50_000;
@@ -100,6 +113,11 @@ contract DeployFloat402 is Script {
         bytes32 backupY;
         bytes32 cfoX; // zero when no real CFO passkey is given
         bytes32 cfoY;
+        uint16 feeBps; // K-07
+        address feeRecipient;
+        uint16 poolShareBps;
+        uint32 termUnit;
+        uint32 termDays; // the term vendor's terms, in term days of termUnit seconds
     }
 
     struct Out {
@@ -148,6 +166,11 @@ contract DeployFloat402 is Script {
 
         // initial configuration while the deployer still owns everything (nobody has deposited yet)
         _configureTreasury(q, o);
+        // K-07: protocol revenue and the demo term unit (the deployer is the treasury's protocol role and still the pool owner;
+        // nothing is sent for a default value, so a default deploy is the pre-K-07 transaction list)
+        if (q.feeBps != 0) o.treasury.setProtocolFee(q.feeBps, q.feeRecipient);
+        if (q.termUnit != 1 days) o.treasury.setTermUnit(q.termUnit);
+        if (q.poolShareBps != 0) o.pool.setProtocolShare(q.poolShareBps, q.feeRecipient);
         // K-06: the receiver becomes the treasury's tighten-only control plane (owner-only setter; the deployer is still the
         // owner here, the same setup phase as setRoles / setAgent; after the handoff it would be a critical approver call)
         o.treasury.setControlPlane(address(o.receiver));
@@ -244,6 +267,21 @@ contract DeployFloat402 is Script {
         q.cfoX = vm.envOr("CFO_PASSKEY_X", bytes32(0));
         q.cfoY = vm.envOr("CFO_PASSKEY_Y", bytes32(0));
         require((q.cfoX == bytes32(0)) == (q.cfoY == bytes32(0)), "CFO_PASSKEY_X and _Y go together");
+
+        uint256 fee = vm.envOr("PROTOCOL_FEE_BPS", uint256(0));
+        uint256 share = vm.envOr("POOL_PROTOCOL_SHARE_BPS", uint256(0));
+        uint256 unit = vm.envOr("TERM_UNIT_SECONDS", uint256(1 days));
+        require(fee <= 100, "PROTOCOL_FEE_BPS: at most 100 (1%)");
+        require(share <= 2_000, "POOL_PROTOCOL_SHARE_BPS: at most 2000 (20%)");
+        require(unit >= 60 && unit <= 1 days, "TERM_UNIT_SECONDS: 60 .. 86400");
+        q.feeBps = uint16(fee);
+        q.poolShareBps = uint16(share);
+        q.termUnit = uint32(unit);
+        uint256 termDays = vm.envOr("TERM_DAYS", uint256(TERM_DAYS));
+        require(termDays >= 1 && termDays <= 365, "TERM_DAYS: 1 .. 365");
+        q.termDays = uint32(termDays);
+        q.feeRecipient = vm.envOr("FEE_RECIPIENT", q.deployer);
+        if (q.feeRecipient == address(0)) q.feeRecipient = q.deployer;
     }
 
     function _keyFromEnv(string memory xName, string memory yName, uint256 placeholder)
@@ -278,10 +316,10 @@ contract DeployFloat402 is Script {
         t.setAgentVendor(q.agent, address(o.vendorTreasury), true);
         // agentId only (pay-now stays pay-now): lets the CFO write a payment-proof-gated ERC-8004 rating for this vendor the same day
         t.setVendorTerms(address(o.vendorTreasury), IFloat402Credit.VendorTerms(0, 0, q.vendorAgentId));
-        // term vendor: a plain wallet paid after TERM_DAYS; the receivable it gets can be sold to the pool
+        // term vendor: a plain wallet paid after q.termDays term days; the receivable it gets can be sold to the pool
         t.setVendor(q.termVendor, true);
         t.setAgentVendor(q.agent, q.termVendor, true);
-        t.setVendorTerms(q.termVendor, IFloat402Credit.VendorTerms(TERM_DAYS, HOLDBACK_BPS, q.vendorAgentId));
+        t.setVendorTerms(q.termVendor, IFloat402Credit.VendorTerms(q.termDays, HOLDBACK_BPS, q.vendorAgentId));
         t.setReputationRegistry(o.registry);
         // the L1-demo agent: may pay the pay-now vendor; the L1 freeze order brakes it (cause ControlPlane) when delivered
         if (q.l1Agent != address(0)) {
@@ -315,6 +353,13 @@ contract DeployFloat402 is Script {
         require(address(o.receiver.teleporter()) == q.teleporter, "receiver teleporter");
         require(o.receiver.peer() == address(0), "receiver peer must be unset at deploy");
         require(o.approver.isTargetAllowed(address(o.receiver)), "receiver not an approver target");
+        // K-07
+        require(o.treasury.protocol() == q.deployer, "treasury.protocol() != deployer");
+        require(o.treasury.feeBps() == q.feeBps, "treasury.feeBps");
+        require(q.feeBps == 0 || o.treasury.feeRecipient() == q.feeRecipient, "treasury.feeRecipient");
+        require(o.treasury.termUnit() == q.termUnit, "treasury.termUnit");
+        require(o.pool.protocolShareBps() == q.poolShareBps, "pool.protocolShareBps");
+        require(q.poolShareBps == 0 || o.pool.feeRecipient() == q.feeRecipient, "pool.feeRecipient");
     }
 
     function _log(Out memory o) internal view {
@@ -358,7 +403,13 @@ contract DeployFloat402 is Script {
         vm.serializeUint(k, "timelockDelay", q.delay);
         vm.serializeUint(k, "poolSeed", q.seed);
         vm.serializeUint(k, "treasuryFund", q.fund);
-        vm.serializeUint(k, "termDays", TERM_DAYS);
+        vm.serializeUint(k, "termDays", q.termDays);
+        // K-07: one term day lasts termUnit seconds (86400 = real days); fee/share in basis points
+        vm.serializeUint(k, "termUnit", q.termUnit);
+        vm.serializeUint(k, "feeBps", q.feeBps);
+        vm.serializeUint(k, "protocolShareBps", q.poolShareBps);
+        vm.serializeAddress(k, "protocol", q.deployer);
+        vm.serializeAddress(k, "feeRecipient", q.feeRecipient);
         vm.serializeUint(k, "vendorAgentId", q.vendorAgentId);
         vm.serializeUint(k, "agentDailyLimit", DAILY_LIMIT);
         vm.serializeUint(k, "agentHourlyLimit", HOURLY_LIMIT);

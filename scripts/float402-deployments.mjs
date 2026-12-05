@@ -15,6 +15,10 @@
 // the L1 blockchainID) and writes the web fields "Float402ControlReceiver" and "l1" (F-10 reads exactly this shape).
 // The L1 explorer base URL is not known in the repo: L1_EXPLORER_URL env or --l1-explorer, else orderTxUrl is null.
 //
+// K-07: checks the protocol revenue settings and the term unit on chain (treasury.protocol() == deployer, feeBps,
+// feeRecipient, termUnit, pool.protocolShareBps / feeRecipient) and writes feeBps, protocolShareBps, termUnit and
+// feeRecipient into the web config (a pre-K-07 deployments JSON has none of them: fee 0, share 0, termUnit 86400, null).
+//
 // Needs Foundry's `cast` on PATH. Never reads a key. Exit code 1 when an on-chain check fails.
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
@@ -172,6 +176,16 @@ if (rpc) {
       console.log("note: no L1 governor JSON yet (scripts/f402-fuji-run.mjs l1): receiver.peer() is expected to be unset");
     }
   }
+  // K-07 protocol revenue + demo term unit (deployments written by the K-07 deploy script carry termUnit)
+  if (dep.termUnit !== undefined) {
+    check("treasury.protocol() == deployer", call(T, "protocol()(address)"), dep.protocol);
+    check("treasury.feeBps()", call(T, "feeBps()(uint16)"), dep.feeBps);
+    if (Number(dep.feeBps) > 0) check("treasury.feeRecipient()", call(T, "feeRecipient()(address)"), dep.feeRecipient);
+    check("treasury.termUnit() (seconds per term day)", call(T, "termUnit()(uint32)"), dep.termUnit);
+    check("pool.protocolShareBps()", call(P, "protocolShareBps()(uint16)"), dep.protocolShareBps);
+    if (Number(dep.protocolShareBps) > 0) check("pool.feeRecipient()", call(P, "feeRecipient()(address)"), dep.feeRecipient);
+    if (Number(dep.termUnit) !== 86400) console.log(`note: DEMO term unit: one term day = ${dep.termUnit} s (label it in the UI and README)`);
+  }
   // informational (not a check): is the software setup key still an approver key? (`harden` removes it)
   if (dep.setupKeyX) {
     const setupKey = call(A, "isKey(bytes32,bytes32)(bool)", dep.setupKeyX, dep.setupKeyY);
@@ -195,6 +209,12 @@ if (webPath) {
       { address: dep.termVendor, label: "Term vendor", pricePerCall: pricePerCall },
     ],
     receiptFeedUrl: feedUrl,
+    // K-07: protocol revenue (basis points) and the term unit (seconds per term day; 86400 = real days, 60 = demo minutes)
+    feeBps: Number(dep.feeBps ?? 0),
+    protocolShareBps: Number(dep.protocolShareBps ?? 0),
+    termUnit: Number(dep.termUnit ?? 86400),
+    termDays: Number(dep.termDays ?? 1),
+    feeRecipient: dep.feeRecipient ?? null,
     // F-08b: K-06 control plane + our L1 (F-10 reads exactly these keys; null = not there yet)
     Float402ControlReceiver: dep.Float402ControlReceiver ?? null,
     l1: {
