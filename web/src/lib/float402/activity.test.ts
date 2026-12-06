@@ -64,3 +64,20 @@ test("the three audit lines exist in EN and TR with the same placeholders", () =
   assert.deepEqual(ph(en["audit.reservationUsed"]), ["amount", "remaining", "vendor"]);
   assert.deepEqual(ph(en["audit.reservationReleased"]), ["amount", "vendor"]);
 });
+
+test("L1 freeze order: an agent deployment.json labels \"L1 demo agent\" stays eligible (6a5db52 regression)", async () => {
+  const { l1FreezeAgents } = await import("./activity.ts");
+  const drobe = getAddress("0xEa0Ce5397744B26f3c773496eBb087D8674437e6");
+  const l1 = getAddress("0xA3776c6627d141e5E65E346130B2681e85dD820c");
+  const set = (agent: typeof drobe, dailyLimit: bigint, block: bigint) =>
+    ({ ...roundTrip("AgentSet", { agent, dailyLimit, hourlyLimit: 1n, perReceiptMax: 1n, agentId: 0n }), blockNumber: block });
+  const items = [set(l1, 50_000n, 9n), set(drobe, 2_000_000n, 8n)].map((l) => toActivity(l)!);
+  // the live v3 deployment.json lists both: the Drobe agent is a main agent, the L1 demo agent is the one to freeze
+  const config = [{ address: drobe, label: "Drobe try-on agent" }, { address: l1, label: "L1 demo agent" }];
+  assert.deepEqual(l1FreezeAgents(items, config), [{ address: l1, dailyLimit: 50_000n }]);
+  // older deployments: the L1 agent is not in deployment.json at all
+  assert.deepEqual(l1FreezeAgents(items, [config[0]]), [{ address: l1, dailyLimit: 50_000n }]);
+  // a removed agent (daily limit 0) and a main agent are never offered
+  const removed = [set(l1, 0n, 10n), ...[set(l1, 50_000n, 9n), set(drobe, 2_000_000n, 8n)]].map((l) => toActivity(l)!);
+  assert.deepEqual(l1FreezeAgents(removed, config), []);
+});

@@ -1081,6 +1081,8 @@
 
 /* approvals: the detail sheet starts at the top edge of the queue panel; label and value rows centre on one line */
 .ap-d{align-items:flex-start}
+/* approvals on a short desktop screen: the view scrolls instead of clipping the sheet buttons (the L1 order sheet is tall); phones unchanged */
+@media (min-width:981px){.view-ap{overflow-y:auto}.view-ap .ap{flex:1 0 auto}}
 .facts div,.txs dl div{align-items:center}
 
 /* L1 viewer key/value rows (moved from inline style so phones can stack them) */

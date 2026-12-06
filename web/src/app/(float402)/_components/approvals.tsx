@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Address, Hex } from "viem";
 import { shortAddress } from "@/lib/format";
 import type { Activity } from "@/lib/float402/events";
+import { l1FreezeAgents } from "@/lib/float402/activity";
 import { configAgents, isDeployed, controlReceiverAddress, l1Deployment } from "@/lib/float402/config";
 import { creationOptions, spkiToXY } from "@/lib/float402/passkey";
 import { brakeCauseText, usdc } from "@/lib/float402/format";
@@ -18,18 +19,9 @@ import {
 } from "./passkey";
 import { Addr, c, CheckIcon, FingerprintPaths, KeyIcon, Tx, utcDate, utcTime } from "./ui";
 
-/** F-12: agents the L1 may freeze = active agents on the treasury (AgentSet, newest first) that are not the demo's main agents
- *  from deployment.json; on the live deployment that is the dedicated L1-demo agent (F-08b decision 3). */
+/** F-12: agents the L1 may freeze; on the live deployment that is the dedicated L1-demo agent (F-08b decision 3). */
 function l1Agents(items: Activity[]): { address: Address; dailyLimit: bigint }[] {
-  const main = new Set(configAgents.map((a) => a.address.toLowerCase()));
-  const seen = new Set<string>();
-  const out: { address: Address; dailyLimit: bigint }[] = [];
-  for (const x of items) {
-    if (x.kind !== "agentSet" || seen.has(x.agent.toLowerCase())) continue;
-    seen.add(x.agent.toLowerCase());
-    if (x.dailyLimit > 0n && !main.has(x.agent.toLowerCase())) out.push({ address: x.agent, dailyLimit: x.dailyLimit });
-  }
-  return out;
+  return l1FreezeAgents(items, configAgents);
 }
 
 const L1_KEY = "l1-freeze";
@@ -126,6 +118,13 @@ export function ApprovalsScreen() {
   const [localKey] = useLocalKey();
   const pending = usePendingApprovals(f.live ? f.snap.data : undefined, f.live ? f.activity.items : []);
   const [sel, setSel] = useState<string | null>(null);
+  const detailRef = useRef<HTMLElement>(null);
+  // phones (<=980px) show the detail sheet above the queue (css .ap-d order -1): bring the picked item's sheet into view
+  useEffect(() => {
+    if (sel === null || !window.matchMedia("(max-width: 980px)").matches) return;
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    detailRef.current?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+  }, [sel]);
   const ap = snap?.approver ?? null;
 
   const items: Item[] = [];
@@ -182,7 +181,7 @@ export function ApprovalsScreen() {
     : null;
 
   return (
-    <main className={c("view")} data-screen="passkey" aria-labelledby="p-h">
+    <main className={c("view", "view-ap")} data-screen="passkey" aria-labelledby="p-h">
       <div className={c("vhead")}>
         <div>
           <h1 id="p-h">{t("appr.h1")}</h1>
@@ -229,7 +228,7 @@ export function ApprovalsScreen() {
           </div>
         </section>
 
-        <section className={c("ap-d")} data-beat-key="passkey" aria-label={t("appr.detail")}>
+        <section ref={detailRef} className={c("ap-d")} data-beat-key="passkey" aria-label={t("appr.detail")}>
           <div className={c("sheet")}>
             {sel === L1_KEY && l1Agent && l1Deployment.governor && controlReceiverAddress ? (
               <Sheet
@@ -242,7 +241,8 @@ export function ApprovalsScreen() {
                   [t("appr.fOrder"), t("appr.fOrderV")],
                   [t("sheet.agent"), <>{t("entity.l1Agent")} <Addr key="a" value={l1Agent.address} live /></>],
                   [t("appr.fOurL1"), `${l1Name} · ${t("l1.chainId")} ${l1Deployment.chainId ?? "–"}`],
-                  [t("l1.governor"), <span key="g" className={c("mono")}>{shortAddress(l1Deployment.governor)}{l1Status?.nonce ? ` · ${t("appr.nextOrder", { n: l1Status.nonce })}` : ""}</span>],
+                  // address (mono, no wrap) and the order number apart, so the line can wrap on a phone instead of widening the page
+                  [t("l1.governor"), <span key="g"><span className={c("mono")}>{shortAddress(l1Deployment.governor)}</span>{l1Status?.nonce ? ` · ${t("appr.nextOrder", { n: l1Status.nonce })}` : ""}</span>],
                   [t("appr.fGovKey"), l1KeyMatch === null ? t("appr.keyChecked") : l1KeyMatch ? t("appr.keyThis") : t("appr.keyOther")],
                   [t("appr.fReaches"), t("appr.fReachesV")],
                 ]}

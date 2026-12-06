@@ -76,3 +76,21 @@ export function toActivity(log: RawLog): Activity | null {
     default: return null;
   }
 }
+
+/** deployment.json label of the dedicated L1-demo agent (F-08b decision 3). */
+const L1_DEMO_LABEL = "l1 demo agent";
+
+/** F-12: agents the L1 may freeze = active agents on the treasury (AgentSet, newest first, daily limit > 0) that are not
+ *  the demo's main agents from deployment.json. An agent deployment.json labels "L1 demo agent" stays eligible: 6a5db52
+ *  listed it there for its panel name, which had hidden the L1 freeze order. */
+export function l1FreezeAgents(items: Activity[], configAgents: { address: Address; label: string }[]): { address: Address; dailyLimit: bigint }[] {
+  const main = new Set(configAgents.filter((a) => a.label.trim().toLowerCase() !== L1_DEMO_LABEL).map((a) => a.address.toLowerCase()));
+  const seen = new Set<string>();
+  const out: { address: Address; dailyLimit: bigint }[] = [];
+  for (const x of items) {
+    if (x.kind !== "agentSet" || seen.has(x.agent.toLowerCase())) continue;
+    seen.add(x.agent.toLowerCase());
+    if (x.dailyLimit > 0n && !main.has(x.agent.toLowerCase())) out.push({ address: x.agent, dailyLimit: x.dailyLimit });
+  }
+  return out;
+}
